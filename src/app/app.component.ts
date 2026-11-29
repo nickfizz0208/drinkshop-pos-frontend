@@ -30,6 +30,7 @@ import { MaterialAdminComponent } from './features/material-admin/material-admin
 import { ToppingAdminComponent } from './features/topping-admin/topping-admin.component';
 import { RuleAdminComponent } from './features/rule-admin/rule-admin.component';
 import { PrepBatchComponent } from './features/prep-batch/prep-batch.component';
+import { ShiftCashComponent } from './features/orders/shift-cash.component';
 
 /** 總部帳號看不到的門市頁面。 */
 /** 只有總部帳號能用的頁面。 */
@@ -44,7 +45,8 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   selector: 'app-root',
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
-    RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent],
+    RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent,
+    ShiftCashComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -55,6 +57,7 @@ export class AppComponent {
   private readonly orders = inject(OrdersStateService);
   private readonly store = inject(StoreOpsStateService);
   readonly money = money;
+  cashReviewOpen = false;
 
   /** 橫幅上的頁面標題。 */
   get pageTitle(): string { return VIEW_TITLES[this.ui.view]; }
@@ -70,7 +73,7 @@ export class AppComponent {
   get consumptionAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   /** 總部營運報表只限 HQ 總部帳號；其他帳號選單不顯示、也切不過去。 */
   get isHq(): boolean { return this.api.staff()?.level === 'HQ'; }
-  /** 總部帳號不用門市的打卡、班表、檢核表、盤點、物料消耗、備料：選單不顯示、也切不過去。 */
+  /** 總部帳號不用門市的打卡、班表、檢核表、盤點、備料：選單不顯示、也切不過去。 */
   private hiddenForHq(view: WorkspaceView): boolean { return this.isHq && HQ_HIDDEN_VIEWS.includes(view); }
   /** 配方：登入的帳號都能看（店長、總部可編輯，頁面內與後端控制）。 */
   get canViewRecipes(): boolean { return !this.ui.preview && !!this.api.staff(); }
@@ -278,6 +281,7 @@ export class AppComponent {
     this.resetSession();
   }
   private resetSession(): void {
+    this.cashReviewOpen = false;
     this.api.logout(); this.pos.reset(); this.orders.reset(); this.store.reset();
     this.ui.preview = true; this.ui.loginOpen = false; this.ui.password = '';
     this.ui.error = ''; this.ui.notice = ''; this.ui.view = 'pos';
