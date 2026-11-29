@@ -108,7 +108,7 @@ export const SUGAR_LABELS: Record<Sugar, string> = {
 export function isHotOrWarm(value: TempIce): boolean { return value === 'HOT' || value === 'WARM'; }
 export const SOURCE_LABELS: Record<Source, string> = { DINE_IN: '內用', TAKE_OUT: '外帶', PHONE_DELIVERY: '電話外送', UBER_EATS: 'Uber Eats' };
 export const PAYMENT_LABELS: Record<Payment, string> = { CASH: '現金', CREDIT_CARD: '信用卡', LINE_PAY: 'LINE Pay', UBER_EATS: 'Uber Eats' };
-export const STATUS_LABELS: Record<string, string> = { PENDING: '待製作', MAKING: '製作中', DONE: '待取餐', PICKED_UP: '已取餐', CANCELLED: '已取消', WASTED: '已損耗' };
+export const STATUS_LABELS: Record<string, string> = { PENDING: '未完成', MAKING: '製作中', DONE: '待取餐', PICKED_UP: '已完成', CANCELLED: '已取消', WASTED: '已損耗' };
 
 // 計算轉整數分，顯示用 money 格式化元；兩者用途不同。
 export function cents(value: number): number { return Math.round(value * 100); }
@@ -134,7 +134,11 @@ export interface DeliveryRoute {
   label: string | null; distanceM: number; polylines: string[];
 }
 /** 這張外送單使用的送達位置；addressNote 有值代表「只用於這張單」的臨時位置。 */
-export interface Delivery { lat: number; lng: number; distanceM: number; addressNote?: string; }
+export interface Delivery {
+  lat: number; lng: number; distanceM: number; addressNote?: string;
+  /** 只用於這張單的送達地址（畫面顯示用，不送後端）；沒有＝用會員地址。 */
+  displayAddress?: string;
+}
 export interface DeliverySelection { member: Member; delivery: Delivery | null; }
 export type MemberUpdate = Pick<Member, 'name' | 'address' | 'lat' | 'lng' | 'note'>;
 export function distanceText(meters: number): string {

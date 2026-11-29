@@ -281,10 +281,10 @@ export class HqReportComponent implements OnInit {
     switch (status) {
       case 'COMPLETED':
       case 'DONE': return '已完成';
-      case 'PICKED_UP': return '已取餐';
+      case 'PICKED_UP': return '已完成';
       case 'PREPARING':
       case 'MAKING': return '製作中';
-      case 'PENDING': return '待製作';
+      case 'PENDING': return '未完成';
       case 'CANCELLED': return '已取消';
       default: return status;
     }

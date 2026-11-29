@@ -6,6 +6,8 @@ import { StaffOption } from '../models/schedule';
 import { HqDetailQuery, HqDetails } from '../models/hq-detail';
 import { RecipeDetail, RecipeMaterialOption, RecipeSummary, RecipeUpdate } from '../models/recipe';
 import { HqReportResponse, HqStore } from '../models/hq-report';
+import { AdminInventory, AdminPrep, InventoryForm, MaterialCategories, PrepForm } from '../models/material-admin';
+import { AdminRule, AdminTopping, LiquidSettings, RuleForm, RuleList, ToppingForm } from '../models/hq-menu';
 import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, StoreForm } from '../models/store-admin';
 import { DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff } from '../models/pos';
 import { DailyShift, Inventory, RawWastageRequest, WastageSummary } from '../models/store-ops';
@@ -64,8 +66,10 @@ export class PosApiService {
   }
   menu(): Promise<Menu> { return this.wait(this.http.get<Menu>('/api/menu', { headers: this.headers })); }
   rules(): Promise<Rule[]> { return this.wait(this.http.get<Rule[]>('/api/rules', { headers: this.headers })); }
-  recipes(): Promise<RecipeSummary[]> {
-    return this.wait(this.http.get<RecipeSummary[]>('/api/recipes', { headers: this.headers }));
+  /** archived：連封存的飲品也列出來（只有總部有效）。 */
+  recipes(archived = false): Promise<RecipeSummary[]> {
+    const params: Record<string, string> = archived ? { archived: 'true' } : {};
+    return this.wait(this.http.get<RecipeSummary[]>('/api/recipes', { headers: this.headers, params }));
   }
   recipe(productId: number): Promise<RecipeDetail> {
     return this.wait(this.http.get<RecipeDetail>(`/api/recipes/${productId}`, { headers: this.headers }));
@@ -84,6 +88,69 @@ export class PosApiService {
     if (query.size) params['size'] = query.size;
     if (query.storeIds?.length) params['storeIds'] = query.storeIds.join(',');
     return this.wait(this.http.get<HqDetails>('/api/hq-reports/details', { headers: this.headers, params }));
+  }
+  /** 總部原料、半成品主檔。 */
+  adminInventories(): Promise<AdminInventory[]> {
+    return this.wait(this.http.get<AdminInventory[]>('/api/hq-materials/inventories', { headers: this.headers }));
+  }
+  createAdminInventory(form: InventoryForm): Promise<AdminInventory> {
+    return this.wait(this.http.post<AdminInventory>('/api/hq-materials/inventories', form, { headers: this.headers }));
+  }
+  updateAdminInventory(id: number, form: InventoryForm): Promise<AdminInventory> {
+    return this.wait(this.http.put<AdminInventory>(`/api/hq-materials/inventories/${id}`, form, { headers: this.headers }));
+  }
+  adminPreps(): Promise<AdminPrep[]> {
+    return this.wait(this.http.get<AdminPrep[]>('/api/hq-materials/preps', { headers: this.headers }));
+  }
+  createAdminPrep(form: PrepForm): Promise<AdminPrep> {
+    return this.wait(this.http.post<AdminPrep>('/api/hq-materials/preps', form, { headers: this.headers }));
+  }
+  updateAdminPrep(id: number, form: PrepForm): Promise<AdminPrep> {
+    return this.wait(this.http.put<AdminPrep>(`/api/hq-materials/preps/${id}`, form, { headers: this.headers }));
+  }
+  materialCategories(): Promise<MaterialCategories> {
+    return this.wait(this.http.get<MaterialCategories>('/api/hq-materials/categories', { headers: this.headers }));
+  }
+  /** 總部加料主檔。 */
+  adminToppings(): Promise<AdminTopping[]> {
+    return this.wait(this.http.get<AdminTopping[]>('/api/hq-materials/toppings', { headers: this.headers }));
+  }
+  createAdminTopping(form: ToppingForm): Promise<AdminTopping> {
+    return this.wait(this.http.post<AdminTopping>('/api/hq-materials/toppings', form, { headers: this.headers }));
+  }
+  updateAdminTopping(id: number, form: ToppingForm): Promise<AdminTopping> {
+    return this.wait(this.http.put<AdminTopping>(`/api/hq-materials/toppings/${id}`, form, { headers: this.headers }));
+  }
+  /** 飲品使用中／封存（總部）。 */
+  setProductState(productId: number, active: boolean): Promise<{ productId: number; archived: boolean }> {
+    return this.wait(this.http.put<{ productId: number; archived: boolean }>(`/api/hq-materials/products/${productId}/state`, { active }, { headers: this.headers }));
+  }
+  /** 冰量表（總部）。 */
+  liquidSettings(): Promise<LiquidSettings> {
+    return this.wait(this.http.get<LiquidSettings>('/api/hq-materials/liquid-settings', { headers: this.headers }));
+  }
+  saveLiquidSettings(settings: LiquidSettings): Promise<LiquidSettings> {
+    return this.wait(this.http.put<LiquidSettings>('/api/hq-materials/liquid-settings', settings, { headers: this.headers }));
+  }
+  /** 飲品哪些配方材料隨冰量（其他的照固定份數）。 */
+  setProductLiquid(productId: number, materials: { kind: 'INVENTORY' | 'PREP'; id: number }[]): Promise<void> {
+    return this.wait(this.http.put<void>(`/api/hq-materials/products/${productId}/liquid`, { materials }, { headers: this.headers }));
+  }
+  /** 點餐衝突規則（總部）。 */
+  adminRules(): Promise<RuleList> {
+    return this.wait(this.http.get<RuleList>('/api/hq-materials/rules', { headers: this.headers }));
+  }
+  createAdminRule(form: RuleForm): Promise<AdminRule> {
+    return this.wait(this.http.post<AdminRule>('/api/hq-materials/rules', form, { headers: this.headers }));
+  }
+  updateAdminRule(id: number, form: RuleForm): Promise<AdminRule> {
+    return this.wait(this.http.put<AdminRule>(`/api/hq-materials/rules/${id}`, form, { headers: this.headers }));
+  }
+  setAdminRuleEnabled(id: number, enabled: boolean): Promise<AdminRule> {
+    return this.wait(this.http.put<AdminRule>(`/api/hq-materials/rules/${id}/enabled`, { enabled }, { headers: this.headers }));
+  }
+  deleteAdminRule(id: number): Promise<void> {
+    return this.wait(this.http.delete<void>(`/api/hq-materials/rules/${id}`, { headers: this.headers }));
   }
   /** 總部分店管理（055）。 */
   adminStores(): Promise<AdminStore[]> {
@@ -133,6 +200,10 @@ export class PosApiService {
   orders(date: string): Promise<OrderSummary[]> { return this.wait(this.http.get<OrderSummary[]>('/api/orders', { headers: this.headers, params: { date } })); }
   order(id: number): Promise<Order> { return this.wait(this.http.get<Order>(`/api/orders/${id}`, { headers: this.headers })); }
   create(request: CreateOrder): Promise<Order> { return this.wait(this.http.post<Order>('/api/orders', request, { headers: this.headers })); }
+  /** 已收款、還沒完成的訂單直接完成（結帳就完成以前留下來的）。 */
+  completeOrder(id: number): Promise<Order> {
+    return this.wait(this.http.post<Order>(`/api/orders/${id}/complete`, {}, { headers: this.headers }));
+  }
   collect(id: number, payment: Payment, receivedCash?: number): Promise<Order> {
     return this.wait(this.http.post<Order>(`/api/orders/${id}/collect`, { payment, ...(receivedCash !== undefined ? { receivedCash } : {}) }, { headers: this.headers }));
   }
@@ -190,6 +261,10 @@ export class PosApiService {
   // 外送路線：geocode 與路線都由後端呼叫 HERE
   memberRoute(phone: string): Promise<DeliveryRoute> {
     return this.wait(this.http.get<DeliveryRoute>(`/api/members/${encodeURIComponent(phone)}/route`, { headers: this.headers }));
+  }
+  /** 地址 → 路線（只用於這張單，會員資料不變）。 */
+  routeToAddress(address: string): Promise<DeliveryRoute> {
+    return this.wait(this.http.post<DeliveryRoute>('/api/route/address', { address }, { headers: this.headers }));
   }
   routeTo(lat: number, lng: number): Promise<DeliveryRoute> {
     return this.wait(this.http.post<DeliveryRoute>('/api/route', { lat, lng }, { headers: this.headers }));

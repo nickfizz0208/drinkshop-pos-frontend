@@ -80,12 +80,22 @@
       <!-- 分店管理（055）：新增、修改、停用分店與修改紀錄 -->
       <button type="button" class="rail-link" [class.active]="ui.view === 'store-admin'" [disabled]="ui.busy"
         (click)="switchView('store-admin')"><app-icon name="shopping-bag" />分店管理</button>
+      <!-- 原料、半成品主檔：總部統一，每間店共用；半成品頁可設定配方（材料與製作步驟） -->
+      <button type="button" class="rail-link" [class.active]="ui.view === 'hq-inventory'" [disabled]="ui.busy"
+        (click)="switchView('hq-inventory')"><app-icon name="package" />原料</button>
+      <button type="button" class="rail-link" [class.active]="ui.view === 'hq-preps'" [disabled]="ui.busy"
+        (click)="switchView('hq-preps')"><app-icon name="leaf" />半成品</button>
+      <!-- 加料主檔、點餐衝突規則（禁止加料、互斥、上限、固定溫度冰量甜度） -->
+      <button type="button" class="rail-link" [class.active]="ui.view === 'hq-toppings'" [disabled]="ui.busy"
+        (click)="switchView('hq-toppings')"><app-icon name="plus" />加料</button>
+      <button type="button" class="rail-link" [class.active]="ui.view === 'hq-rules'" [disabled]="ui.busy"
+        (click)="switchView('hq-rules')"><app-icon name="ban" />衝突設定</button>
       }
-      <!-- 配方：登入的帳號都能看；店長、總部可編輯 -->
+      <!-- 飲品（配方）：登入的帳號都能看；店長、總部可編輯 -->
       @if (canViewRecipes) {
       <button type="button" class="rail-link" [class.active]="ui.view === 'recipes'"
         [attr.aria-current]="ui.view === 'recipes' ? 'page' : null" [disabled]="ui.busy"
-        (click)="switchView('recipes')"><app-icon name="receipt-text" />配方</button>
+        (click)="switchView('recipes')"><app-icon name="receipt-text" />飲品</button>
       }
     </nav>
   </aside>
@@ -154,6 +164,10 @@
       @case ('material-consumption') { @if (consumptionAllowed) { <app-material-consumption /> } }
       @case ('hq-report') { @if (isHq) { <app-hq-report /> } }
       @case ('store-admin') { @if (isHq) { <app-store-admin /> } }
+      @case ('hq-inventory') { @if (isHq) { <app-material-admin mode="inventory" /> } }
+      @case ('hq-preps') { @if (isHq) { <app-material-admin mode="prep" /> } }
+      @case ('hq-toppings') { @if (isHq) { <app-topping-admin /> } }
+      @case ('hq-rules') { @if (isHq) { <app-rule-admin /> } }
       @case ('recipes') { @if (canViewRecipes) { <app-recipes /> } }
       }
       }

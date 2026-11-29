@@ -80,6 +80,9 @@ h1, h2, h3, p { margin-top: 0; }
 .alert.warning { background: #fff8e9; color: #855a25; border-color: #efdfbd; }
 .field { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; margin-bottom: 17px; }
 .field input, .field textarea { font-weight: 400; }
+/* 欄位標題和後面的小字說明（選填、單位說明）排在同一行，太長才換行 */
+.field > .label-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; }
+.field > .label-line small { font-weight: 400; }
 .modal-body { padding: 23px 28px; }
 .modal-footer { position: sticky; bottom: 0; z-index: 1; padding: 19px 28px; border-top: 1px solid var(--border-color); display: flex; gap: 12px; justify-content: space-between; align-items: center; background: #fafcf8; }
 .form-intro { font-size: 14px; color: var(--text-muted); margin-bottom: 22px; }

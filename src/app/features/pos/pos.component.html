@@ -20,14 +20,16 @@
         @if (state.source === 'PHONE_DELIVERY' && state.member) {
         <article class="member-card">
           <div class="member-card-info">
-            <span>{{ state.member.address || '未建檔地址' }}：</span>
+            <span>{{ state.deliveryAddress || '未建檔地址' }}：</span>
             @if (state.delivery) {
             <span class="member-card-route">{{ state.distanceText(state.delivery.distanceM) }}{{
-              state.delivery.addressNote ? ' / 本單使用臨時位置' : '' }}</span>
+              state.delivery.addressNote ? (state.delivery.displayAddress ? ' / 本單使用臨時地址' : ' / 本單使用臨時位置') : '' }}</span>
             }
           </div>
           <button type="button" class="text-button" [disabled]="!!state.pending || ui.busy"
-            (click)="state.memberPickerOpen = true">更換</button>
+            (click)="state.editDeliveryAddress()">修改地址</button>
+          <button type="button" class="text-button" [disabled]="!!state.pending || ui.busy"
+            (click)="state.changeMember()">更換</button>
         </article>
         }
       </div>
@@ -139,10 +141,11 @@
         <legend>溫度冰量</legend>
         <div class="choice-row">@for (value of state.tempIceOptions; track value) { <button
             [class.selected]="state.selection.tempIce === value"
-            [disabled]="!!state.locked['tempIce'] || (!current.hot_allowed && state.isHotOrWarm(value))"
+            [disabled]="!!state.locked['tempIce'] || (!current.hot_allowed && state.isHotOrWarm(value)) || !!state.tempIceLocked[value]"
+            [attr.title]="state.tempIceLocked[value] ? state.tempIceLocked[value] + '（先移除加料）' : null"
             [attr.aria-pressed]="state.selection.tempIce === value" (click)="state.choose('tempIce', value)">{{
             state.tempIces[value] }}</button> }</div>@if (state.locked['tempIce']) { <p class="field-hint">{{
-          state.locked['tempIce'] }}</p> }
+          state.locked['tempIce'] }}</p> }@if (state.tempIceLockHint) { <p class="field-hint">{{ state.tempIceLockHint }}（先移除加料才能選）</p> }
       </fieldset>
     <!-- 加料、客製同一行左右排列（手機改成上下） -->
     <div class="extra-fields">
@@ -311,5 +314,6 @@
 </app-modal>
 }
 @if (state.memberPickerOpen) {
-<app-member-selector (selected)="state.onMemberSelected($event)" (dismissed)="state.memberPickerOpen = false" />
+<app-member-selector [editMember]="state.editingAddress ? state.member : null" [editAddress]="state.deliveryAddress"
+  (selected)="state.onMemberSelected($event)" (dismissed)="state.onMemberDismissed()" />
 }

@@ -1,0 +1,123 @@
+<section class="hq-page" aria-label="加料">
+  <div class="card toolbar">
+    <div class="toolbar-head">
+      <p class="count">共 {{ toppings.length }} 項加料</p>
+      <button type="button" class="button primary small" [disabled]="loading" (click)="open(null)">＋ 新增加料</button>
+    </div>
+    <div class="filters">
+      <input type="search" aria-label="搜尋" placeholder="搜尋名稱或用料" [(ngModel)]="keyword">
+      <button type="button" class="button secondary small toggle-archived" [class.active]="showArchived"
+        [attr.aria-pressed]="showArchived" (click)="showArchived = !showArchived">顯示封存</button>
+      <button type="button" class="button secondary small" (click)="load()" [disabled]="loading">重新整理</button>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="card error-box" role="alert">
+      <p>{{ error }}</p>
+      <button type="button" class="button secondary small" (click)="load()">重試</button>
+    </div>
+  }
+  @if (loading && !toppings.length) {
+    <div class="card state-box" role="status">正在載入…</div>
+  } @else {
+    <ul class="item-cards" aria-label="加料">
+      @for (t of filtered; track t.toppingId) {
+        <li class="item-card" [class.off]="!t.onSale">
+          <button type="button" class="item-main" (click)="open(t)">
+            <span class="item-title">
+              <strong>{{ t.name }}</strong>
+              <span class="price">{{ price(t) }}</span>
+              <span class="pill" [attr.data-state]="stateOf(t)">{{ stateLabels[stateOf(t)] }}</span>
+            </span>
+            <span class="item-body">每份用料：{{ materialText(t) }}{{ t.prepId !== null ? '（半成品）' : '' }}</span>
+            <span class="item-meta">
+              每杯最多 {{ t.maxQty }} 份@if (Number(t.liquidDeduct)) {・每份扣液體 {{ Number(t.liquidDeduct) }} 毫升}@if (t.free) { 　<span class="tag">可組合・首份免費</span> }
+            </span>
+            @for (r of rulesFor(t); track r.ruleId) { <small class="rule-line">⚠ {{ r.message }}</small> }
+          </button>
+          <div class="item-actions">
+            <button type="button" class="button secondary small" [attr.aria-label]="'編輯 ' + t.name" (click)="open(t)">編輯</button>
+          </div>
+        </li>
+      } @empty {
+        <li class="card state-box">沒有符合條件的加料。</li>
+      }
+    </ul>
+  }
+</section>
+
+@if (formOpen) {
+  <app-modal [closeOnBackdrop]="false" [title]="editing ? '編輯 ' + editing.name : '新增加料'" subtitle="加料主檔" [busy]="saving" (dismissed)="close()">
+    <form class="modal-body" (ngSubmit)="save()">
+      @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
+      <fieldset [disabled]="saving">
+        <div class="form-row">
+          <label class="field">名稱
+            <input name="name" [(ngModel)]="form.name" maxlength="30" required placeholder="例如 波霸">
+          </label>
+          <label class="field">價格（元，每份）
+            <input name="price" type="number" min="0" step="1" [(ngModel)]="form.price" required placeholder="例如 10">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field"><span class="label-line">用料 <small class="muted">加一份扣哪個原料或半成品</small></span>
+            <select name="material" [(ngModel)]="materialKey" required>
+              <option value="" disabled>選擇原料或半成品</option>
+              <optgroup label="半成品">
+                @for (p of preps; track p.prepId) {
+                  <option [value]="'p:' + p.prepId">{{ p.name }}{{ p.onSale ? '' : '（封存）' }}</option>
+                }
+              </optgroup>
+              <optgroup label="原料">
+                @for (i of inventories; track i.inventoryId) {
+                  <option [value]="'i:' + i.inventoryId">{{ i.name }}{{ i.onSale ? '' : '（封存）' }}</option>
+                }
+              </optgroup>
+            </select>
+          </label>
+          <label class="field"><span class="label-line">每份用量 <small class="muted">加一份扣多少用料</small></span>
+            <span class="qty-line">
+              <input name="materialQty" type="number" min="0.001" step="0.001" [(ngModel)]="form.materialQty" required placeholder="例如 0.3">
+              <span class="unit" [title]="selectedUnitNote">{{ selectedUnit || '單位' }}@if (selectedUnitNote) {<small>（{{ selectedUnitNote }}）</small>}</span>
+            </span>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field"><span class="label-line">每杯最多幾份 <small class="muted">整杯加料加起來最多 5 份</small></span>
+            <select name="maxQty" [(ngModel)]="form.maxQty">
+              @for (n of maxQtyChoices; track n) { <option [ngValue]="n">{{ n }} 份</option> }
+            </select>
+          </label>
+          <label class="field"><span class="label-line">每份扣液體（毫升） <small class="muted">從飲品的茶湯、鮮奶（冰量表）扣，0＝不扣</small></span>
+            <input name="liquidDeduct" type="number" min="0" step="0.001" [(ngModel)]="form.liquidDeduct" placeholder="例如 100">
+          </label>
+        </div>
+        <label class="check-field">
+          <input type="checkbox" name="free" [(ngModel)]="form.free"> 可組合飲品・首份免費
+          <small class="muted">點餐頁會排出「{{ form.name || '加料' }}＋飲品」的組合；奶茶、鮮奶分類的第一份不用錢。</small>
+        </label>
+        <fieldset class="group-field">
+          <legend>狀態</legend>
+          <div class="choice-options" role="radiogroup" aria-label="狀態">
+            @for (s of states; track s) {
+              <label [class.selected]="stateOf(form) === s" [class.archived]="s === 'archived'">
+                <input type="radio" name="state" [value]="s" [checked]="stateOf(form) === s" (change)="setState(s)">
+                {{ stateLabels[s] }}
+              </label>
+            }
+          </div>
+          <small class="muted">
+            @if (stateOf(form) === 'active') { 每間店都可以用；要不要停售由各店在停售管理頁決定。 }
+            @else { 不用了：每間店都不能加，也不出現在停售管理頁。 }
+          </small>
+        </fieldset>
+        <p class="muted small-copy">哪些情況不能加這個加料（例如熱飲、和別的加料擇一），請到「衝突設定」頁設定。</p>
+      </fieldset>
+    </form>
+    <div class="modal-footer">
+      <button type="button" class="button secondary" (click)="close()" [disabled]="saving">取消</button>
+      <button type="button" class="button primary" (click)="save()" [disabled]="saving">{{ saving ? '儲存中…' : (editing ? '儲存' : '新增加料') }}</button>
+    </div>
+  </app-modal>
+}

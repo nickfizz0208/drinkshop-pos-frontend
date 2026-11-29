@@ -26,11 +26,14 @@ import { SALE_EDIT_LEVELS } from './features/sale-status/sale-status-state.servi
 import { MaterialConsumptionComponent } from './features/material-consumption/material-consumption.component';
 import { HqReportComponent } from './features/hq-report/hq-report.component';
 import { StoreAdminComponent } from './features/store-admin/store-admin.component';
+import { MaterialAdminComponent } from './features/material-admin/material-admin.component';
+import { ToppingAdminComponent } from './features/topping-admin/topping-admin.component';
+import { RuleAdminComponent } from './features/rule-admin/rule-admin.component';
 import { PrepBatchComponent } from './features/prep-batch/prep-batch.component';
 
 /** 總部帳號看不到的門市頁面。 */
 /** 只有總部帳號能用的頁面。 */
-const HQ_ONLY_VIEWS: WorkspaceView[] = ['hq-report', 'store-admin'];
+const HQ_ONLY_VIEWS: WorkspaceView[] = ['hq-report', 'store-admin', 'hq-inventory', 'hq-preps', 'hq-toppings', 'hq-rules'];
 const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep'];
 
 /**
@@ -41,7 +44,7 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   selector: 'app-root',
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
-    RecipesComponent, HqReportComponent, StoreAdminComponent, PrepBatchComponent],
+    RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })

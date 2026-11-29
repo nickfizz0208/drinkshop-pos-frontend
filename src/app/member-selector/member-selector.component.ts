@@ -1,5 +1,5 @@
 import { NumpadButtonComponent } from '../shared/numpad-button.component';
-import { Component, EventEmitter, OnDestroy, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Delivery, DeliveryRoute, DeliverySelection, Member, distanceText } from '../models/pos';
@@ -15,9 +15,13 @@ import { DestinationPickerComponent, PickedLocation } from '../delivery-map/dest
   templateUrl: './member-selector.component.html',
   styleUrl: './member-selector.component.scss'
 })
-export class MemberSelectorComponent implements OnDestroy {
+export class MemberSelectorComponent implements OnInit, OnDestroy {
   private readonly members = inject(MemberService);
   private readonly api = inject(PosApiService);
+  /** 從點餐畫面的「修改地址」打開：直接進到這位會員的路線步驟，並打開地址編輯。 */
+  @Input() editMember: Member | null = null;
+  /** 目前這張單的送達地址（臨時地址或會員地址），帶進地址輸入框。 */
+  @Input() editAddress = '';
   @Output() selected = new EventEmitter<DeliverySelection>();
   @Output() dismissed = new EventEmitter<void>();
 
@@ -51,6 +55,23 @@ export class MemberSelectorComponent implements OnDestroy {
   pickerHint = '';
   saving = false;
   private routeToken = 0;
+
+  // 修改地址：更新會員資料，或只用於這張單
+  addressEditing = false;
+  addressDraft = '';
+  addressError = '';
+  /** 只用於這張單的地址（顯示用）；空字串＝用會員地址。 */
+  tempAddress = '';
+
+  ngOnInit(): void {
+    if (!this.editMember) return;
+    this.member = this.editMember;
+    this.step = 'route';
+    this.addressDraft = this.editAddress || this.editMember.address || '';
+    this.addressError = '';
+    this.addressEditing = true;
+    void this.loadRoute();
+  }
 
   onPhoneInput(input: HTMLInputElement): void {
     const value = input.value.replace(/\D/g, '');
@@ -146,22 +167,89 @@ export class MemberSelectorComponent implements OnDestroy {
   back(): void {
     this.routeToken++;
     this.step = 'search'; this.member = null; this.route = null; this.addressNote = '';
+    this.addressEditing = false; this.tempAddress = '';
     this.routeError = ''; this.routeLoading = false;
   }
 
   private async loadRoute(): Promise<void> {
     const member = this.member!;
     const token = ++this.routeToken;
-    this.routeLoading = true; this.routeError = ''; this.route = null; this.addressNote = '';
+    this.routeLoading = true; this.routeError = ''; this.route = null; this.addressNote = ''; this.tempAddress = '';
     try {
       const route = await this.api.memberRoute(member.phone);
       if (token !== this.routeToken) return;
       this.route = route;
-      if (route.needsReview) this.openPicker('地址只比對到大概位置，請移動地圖確認送達位置。');
+      // 正在改地址時先不跳地圖，改完再說
+      if (route.needsReview && !this.addressEditing) this.openPicker('地址只比對到大概位置，請移動地圖確認送達位置。');
     } catch (error) {
       if (token === this.routeToken) this.routeError = errorMessage(error);
     } finally {
       if (token === this.routeToken) this.routeLoading = false;
+    }
+  }
+
+  /** 這張單目前的送達地址（顯示用）。 */
+  get currentAddress(): string {
+    return this.tempAddress || this.member?.address || '';
+  }
+
+  startEditAddress(): void {
+    this.addressDraft = this.currentAddress;
+    this.addressError = '';
+    this.addressEditing = true;
+  }
+
+  cancelEditAddress(): void {
+    if (this.saving) return;
+    this.addressEditing = false;
+  }
+
+  private draftAddress(): string | null {
+    const address = this.addressDraft.trim();
+    if (!address) { this.addressError = '請輸入地址'; return null; }
+    if (address.length > 255) { this.addressError = '地址最多 255 字'; return null; }
+    return address;
+  }
+
+  /** 更新會員地址：寫回會員資料，舊的送達位置作廢，用新地址重新計算路線。 */
+  async saveMemberAddress(): Promise<void> {
+    const member = this.member;
+    const address = this.draftAddress();
+    if (!member || address === null || this.saving) return;
+    this.saving = true; this.addressError = '';
+    try {
+      // 座標照舊送回：後端看到地址改了、座標沒動，會把舊座標作廢，下次算路線時用新地址重新定位
+      this.member = await this.api.updateMember(member.phone, {
+        name: member.name, address, lat: member.lat ?? null, lng: member.lng ?? null, note: member.note ?? null
+      });
+      this.addressEditing = false;
+      await this.loadRoute();
+    } catch (error) {
+      this.addressError = errorMessage(error);
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  /** 只用於這張單：用新地址算路線，寫在訂單的地址備註；會員資料不變。 */
+  async useAddressForThisOrder(): Promise<void> {
+    const address = this.draftAddress();
+    if (!this.member || address === null || this.saving) return;
+    const token = ++this.routeToken;
+    this.saving = true; this.addressError = '';
+    try {
+      const route = await this.api.routeToAddress(address);
+      if (token !== this.routeToken) return;
+      this.route = route;
+      this.routeError = '';
+      this.tempAddress = address;
+      this.addressNote = `送達地址：${address}`.slice(0, 255);
+      this.addressEditing = false;
+      if (route.needsReview) this.openPicker('新地址只比對到大概位置，請移動地圖確認送達位置。');
+    } catch (error) {
+      if (token === this.routeToken) this.addressError = errorMessage(error);
+    } finally {
+      if (token === this.routeToken) this.saving = false;
     }
   }
 
@@ -181,11 +269,12 @@ export class MemberSelectorComponent implements OnDestroy {
         this.member = updated;
         const route = await this.api.memberRoute(member.phone);
         if (token !== this.routeToken) return;
-        this.route = route; this.addressNote = '';
+        this.route = route; this.addressNote = ''; this.tempAddress = '';
       } else {
         const route = await this.api.routeTo(picked.lat, picked.lng);
         if (token !== this.routeToken) return;
         this.route = { ...route, label: picked.label };
+        this.tempAddress = picked.label;
         this.addressNote = `送達位置：${picked.label}（${picked.lat.toFixed(6)}, ${picked.lng.toFixed(6)}）`.slice(0, 255);
       }
       this.pickerOpen = false;
@@ -200,7 +289,9 @@ export class MemberSelectorComponent implements OnDestroy {
   confirm(): void {
     if (!this.member) return;
     const delivery: Delivery | null = this.route
-      ? { lat: this.route.lat, lng: this.route.lng, distanceM: this.route.distanceM, ...(this.addressNote ? { addressNote: this.addressNote } : {}) }
+      ? { lat: this.route.lat, lng: this.route.lng, distanceM: this.route.distanceM,
+          ...(this.addressNote ? { addressNote: this.addressNote } : {}),
+          ...(this.addressNote && this.tempAddress ? { displayAddress: this.tempAddress } : {}) }
       : null;
     this.selected.emit({ member: this.member, delivery });
   }

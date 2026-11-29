@@ -26,11 +26,11 @@ export class OrdersStateService {
   refundInput: number | null = null;
   orderDate = taipeiDate();
   orderList: OrderSummary[] = [];
-  orderTab: 'active' | 'ready' | 'history' = 'active';
+  /** 結帳就完成：當日訂單（完成、取消）放 history，還沒收款或改版前留下的未完成訂單放 active。 */
+  orderTab: 'active' | 'history' = 'history';
   readonly orderTabs = [
-    { key: 'active', label: '待處理' },
-    { key: 'ready', label: '待取餐' },
-    { key: 'history', label: '當日紀錄' },
+    { key: 'history', label: '當日訂單' },
+    { key: 'active', label: '未完成' },
   ] as const;
   orderLoading = false;
   selectedOrder: Order | null = null;
@@ -46,8 +46,7 @@ export class OrdersStateService {
   private orderLoad = 0;
 
   private tabForOrder(order: OrderSummary): typeof this.orderTab {
-    if (order.status === 'PENDING' || order.status === 'MAKING') return 'active';
-    return order.status === 'DONE' ? 'ready' : 'history';
+    return order.status === 'PENDING' || order.status === 'MAKING' || order.status === 'DONE' ? 'active' : 'history';
   }
 
   matchesOrderTab(order: OrderSummary, tab = this.orderTab): boolean {
@@ -63,7 +62,7 @@ export class OrdersStateService {
     this.orderTab = 'history'; this.selectedOrder = null; void this.loadOrders();
   }
   get emptyOrdersTitle(): string {
-    return this.orderTab === 'active' ? '目前沒有待處理訂單。' : this.orderTab === 'ready' ? '目前沒有待取餐訂單。' : '這一天沒有已結束的訂單。';
+    return this.orderTab === 'active' ? '目前沒有未完成的訂單。' : '這一天還沒有訂單。';
   }
   get hasMadeItems(): boolean {
     if (!this.cancelTarget) return false;
@@ -152,8 +151,23 @@ export class OrdersStateService {
     catch (error) { this.ui.error = errorMessage(error); }
     finally { this.ui.busy = false; }
   }
-  canCancel(item: OrderItem): boolean { return ['PENDING', 'MAKING', 'DONE'].includes(item.status); }
-  canCancelWhole(order: Order): boolean { return order.items.some(item => this.canCancel(item)) && !order.items.some(item => item.status === 'PICKED_UP'); }
+  // 結帳就完成：已完成的也能取消（一律直接取消，不記損耗）
+  canCancel(item: OrderItem): boolean { return ['PENDING', 'MAKING', 'DONE', 'PICKED_UP'].includes(item.status); }
+  canCancelWhole(order: Order): boolean { return order.items.some(item => this.canCancel(item)); }
+  /** 已收款但還沒完成（改版前留下的待製作、製作中訂單）：可以直接按「完成」。 */
+  canComplete(order: Order): boolean {
+    return this.isPaid(order) && order.items.some(item => ['PENDING', 'MAKING', 'DONE'].includes(item.status));
+  }
+  async complete(): Promise<void> {
+    if (!this.selectedOrder || this.ui.busy) return;
+    this.ui.busy = true; this.ui.error = '';
+    try {
+      this.selectedOrder = await this.api.completeOrder(this.selectedOrder.order_id);
+      this.ui.notice = `訂單 #${this.selectedOrder.order_id} 已完成。`;
+      await this.loadOrders();
+    } catch (error) { this.ui.error = errorMessage(error); }
+    finally { this.ui.busy = false; }
+  }
   // null 表示取消整單；指定 item 則取消該列的全部杯數，先預填可退上限。
   openCancel(item: OrderItem | null): void {
     if (!this.selectedOrder || this.ui.busy) return;

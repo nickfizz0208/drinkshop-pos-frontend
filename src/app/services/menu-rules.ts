@@ -77,6 +77,36 @@ export function applyRules(product: Product, original: Selection, rules: Rule[])
   }
   return { selection, blocked, locked, notices };
 }
+/**
+ * 每個溫度冰量按鈕：如果改選它，這杯目前的加料會不會違反規則（禁止加料、只能擇一、加料種類上限）。
+ * 會的話回傳那條規則的提示訊息，點餐頁把按鈕鎖住，店員要先移除加料才能切換。目前選的那個不檢查。
+ */
+export function tempIceLocks(product: Product, selection: Selection, rules: Rule[]): Partial<Record<TempIce, string>> {
+  const locks: Partial<Record<TempIce, string>> = {};
+  const chosen = new Set(selection.toppingIds);
+  if (!chosen.size) return locks;
+  for (const value of Object.keys(TEMP_ICE_LABELS) as TempIce[]) {
+    if (value === selection.tempIce) continue;
+    const next = { ...selection, tempIce: value };
+    for (const rule of rules) {
+      if (!matches(rule, product, next)) continue;
+      const action = rule.action_json;
+      const conflict = rule.rule_type === 'FORBID' ? (action.forbidToppingIds ?? []).some(id => chosen.has(id))
+        : rule.rule_type === 'MUTEX' ? (action.toppingIds ?? []).filter(id => chosen.has(id)).length > 1
+        : rule.rule_type === 'MAX_COUNT' ? action.maxDistinct !== undefined && chosen.size > action.maxDistinct
+        : false;
+      if (conflict) { locks[value] = rule.message; break; }
+    }
+  }
+  return locks;
+}
+
+/** 這杯現在最嚴的加料種類上限規則（沒有就是 null），點餐頁顯示它的提示訊息。 */
+export function toppingLimitRule(product: Product, selection: Selection, rules: Rule[]): Rule | null {
+  return rules.filter(rule => rule.rule_type === 'MAX_COUNT' && matches(rule, product, selection) && rule.action_json.maxDistinct !== undefined)
+    .reduce<Rule | null>((best, rule) => !best || rule.action_json.maxDistinct! < best.action_json.maxDistinct! ? rule : best, null);
+}
+
 // 多條上限同時成立時取最小值；這裡限制的是加料種類數，不是杯數。
 export function toppingLimit(product: Product, selection: Selection, rules: Rule[]): number {
   // 上限算加料「種類」：同一種加兩份只算一種（比較時用 new Set(toppingIds).size）

@@ -23,7 +23,7 @@ describe('POS 工作台', () => {
   const staff = signal<Staff | null>(null);
   beforeEach(async () => {
     sessionStorage.clear(); staff.set(null);
-    api = jasmine.createSpyObj<PosApiService>('PosApiService', ['login', 'logout', 'refreshStaff', 'menu', 'rules', 'orders', 'order', 'create', 'collect', 'status', 'statusAll', 'cancel', 'upload', 'photo', 'shiftToday', 'staffOptions', 'openShift', 'shift', 'closeShift', 'reopenShift', 'recipes', 'recipe', 'updateRecipe'], { staff });
+    api = jasmine.createSpyObj<PosApiService>('PosApiService', ['login', 'logout', 'refreshStaff', 'menu', 'rules', 'orders', 'order', 'create', 'collect', 'status', 'statusAll', 'completeOrder', 'cancel', 'upload', 'photo', 'shiftToday', 'staffOptions', 'openShift', 'shift', 'closeShift', 'reopenShift', 'recipes', 'recipe', 'updateRecipe'], { staff });
     api.refreshStaff.and.resolveTo();
     api.menu.and.resolveTo(PREVIEW_MENU); api.rules.and.resolveTo(PREVIEW_RULES); api.orders.and.resolveTo([]);
     api.login.and.callFake(async () => { staff.set({ staffId: 3, username: 'test', name: '門市 POS', level: 'POS' }); });
@@ -426,35 +426,59 @@ describe('POS 工作台', () => {
     expect(dialog.textContent).toContain('1.5 份');
   });
 
-  it('依序顯示待處理、待取餐、當日紀錄，各分頁只計入符合狀態的訂單', () => {
+  it('店長點飲品直接進編輯，取消就關閉視窗', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    app = fixture.componentInstance;
+    await signIn();
+    staff.set({ staffId: 5, username: 'boss', name: '店長', level: 'MANAGER' });
+    api.recipes.and.resolveTo([recipe]);
+    api.recipe.and.resolveTo(recipe);
+    await app.switchView('recipes');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.recipe-row').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.querySelector('form.recipe-edit')).not.toBeNull();
+    expect(dialog.textContent).toContain('儲存配方');
+    [...dialog.querySelectorAll<HTMLButtonElement>('.recipe-actions button')].find(b => b.textContent?.includes('取消'))!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  it('結帳就完成：先顯示當日訂單（完成、取消），還沒完成的放在「未完成」', () => {
     const fixture = TestBed.createComponent(AppComponent);
     ui.preview = false; ui.view = 'orders';
     orders.orderList = ['PENDING', 'MAKING', 'DONE', 'PICKED_UP', 'CANCELLED'].map((status, i) => ({ ...ORDER, order_id: i + 1, status }));
     fixture.detectChanges();
-    expect(orders.visibleOrders.map(o => o.status)).toEqual(['PENDING', 'MAKING']);
-    expect(orders.orderCount('active')).toBe(2); expect(orders.orderCount('ready')).toBe(1); expect(orders.orderCount('history')).toBe(2);
-    expect(fixture.nativeElement.querySelectorAll('.order-row').length).toBe(2);
-    const tabs = fixture.nativeElement.querySelectorAll('.order-tabs button') as NodeListOf<HTMLButtonElement>;
-    expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['待處理 2', '待取餐 1', '當日紀錄 2']);
-    tabs[1].click(); fixture.detectChanges(); expect(orders.visibleOrders[0].status).toBe('DONE');
-    expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
-    tabs[2].click(); fixture.detectChanges();
     expect(orders.visibleOrders.map(o => o.status)).toEqual(['PICKED_UP', 'CANCELLED']);
-    expect(fixture.nativeElement.querySelectorAll('.order-row').length).toBe(2);
+    expect(orders.orderCount('history')).toBe(2); expect(orders.orderCount('active')).toBe(3);
+    const tabs = fixture.nativeElement.querySelectorAll('.order-tabs button') as NodeListOf<HTMLButtonElement>;
+    expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['當日訂單 2', '未完成 3']);
+    tabs[1].click(); fixture.detectChanges();
+    expect(orders.visibleOrders.map(o => o.status)).toEqual(['PENDING', 'MAKING', 'DONE']);
+    expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('.order-row').length).toBe(3);
   });
-  it('完成製作及取餐會移出目前頁籤並清空明細，紀錄仍存在', async () => {
-    await signIn(); const ready: Order = { ...ORDER, status: 'DONE' };
-    orders.selectedOrder = ORDER; orders.orderList = [ORDER]; api.statusAll.and.resolveTo(ready); api.orders.and.resolveTo([ready]);
-    await orders.advanceAll('DONE');
-    expect(orders.visibleOrders.length).toBe(0); expect(orders.selectedOrder).toBeNull(); expect(ui.notice).toContain('待取餐');
-    orders.selectOrderTab('ready'); expect(orders.visibleOrders.length).toBe(1);
-    orders.selectedOrder = ready; const picked: Order = { ...ready, status: 'PICKED_UP' };
-    api.statusAll.and.resolveTo(picked); api.orders.and.resolveTo([picked]); await orders.advanceAll('PICKED_UP');
-    expect(orders.visibleOrders.length).toBe(0); expect(orders.selectedOrder).toBeNull(); expect(ui.notice).toContain('當日紀錄');
+  it('已收款的未完成訂單按「完成」，移到當日訂單', async () => {
+    await signIn(); orders.orderTab = 'active';
+    const paid: Order = { ...ORDER, payment_status: 'PAID', items: [{ item_id: 1, product_name: '紅茶', size: 'M', temp_ice: 'LESS', sugar: 'S5', qty: 1, unit_price: 25, status: 'MAKING', note: null, reason: null, approved_by: null, photo_url: null, toppings: [] }] };
+    orders.selectedOrder = paid; orders.orderList = [paid];
+    expect(orders.canComplete(paid)).toBeTrue();
+    expect(orders.canComplete({ ...paid, payment_status: 'UNPAID' })).toBeFalse();
+    const done: Order = { ...paid, status: 'PICKED_UP', items: paid.items.map(i => ({ ...i, status: 'PICKED_UP' as const })) };
+    api.completeOrder.and.resolveTo(done); api.orders.and.resolveTo([done]);
+    await orders.complete();
+    expect(api.completeOrder).toHaveBeenCalledWith(8);
+    expect(orders.visibleOrders.length).toBe(0); expect(orders.selectedOrder).toBeNull();
     orders.selectOrderTab('history'); expect(orders.visibleOrders[0].order_id).toBe(8);
+    // 已完成的也能取消
+    expect(orders.canCancel(done.items[0])).toBeTrue();
   });
   it('部分取消仍留在工作列表，整張取消才移至紀錄', async () => {
-    await signIn(); prepareCancel();
+    await signIn(); orders.orderTab = 'active'; prepareCancel();
     orders.cancelReason = '配料不足';
     const partial: Order = { ...orders.selectedOrder!, status: 'PENDING' };
     api.cancel.and.resolveTo(partial); api.orders.and.resolveTo([partial]); await orders.confirmCancel();

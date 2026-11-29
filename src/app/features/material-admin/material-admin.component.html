@@ -1,0 +1,270 @@
+<section class="material-admin" [attr.aria-label]="tab === 'inventory' ? '原料' : '半成品'">
+  <div class="card toolbar">
+    <div class="toolbar-head">
+      <p class="count">共 {{ tab === 'inventory' ? inventories.length : preps.length }} 項{{ tab === 'inventory' ? '原料' : '半成品' }}</p>
+      <button type="button" class="button primary small" [disabled]="loading"
+        (click)="tab === 'inventory' ? openInventory(null) : openPrep(null)">＋ 新增{{ tab === 'inventory' ? '原料' : '半成品' }}</button>
+    </div>
+    <div class="filters">
+      <input type="search" aria-label="搜尋" [placeholder]="tab === 'prep' ? '搜尋名稱（全部分類）' : '搜尋名稱或分類'" [(ngModel)]="keyword">
+      @if (tab === 'inventory') {
+        <select aria-label="篩選分類" [(ngModel)]="categoryFilter">
+          <option [ngValue]="null">全部分類</option>
+          @for (c of tabCategories; track c) { <option [ngValue]="c">{{ c || '未分類' }}</option> }
+        </select>
+      }
+      <button type="button" class="button secondary small toggle-archived" [class.active]="showArchived"
+        [attr.aria-pressed]="showArchived" (click)="toggleArchived()">顯示封存</button>
+      <button type="button" class="button secondary small" (click)="load()" [disabled]="loading">重新整理</button>
+    </div>
+    @if (tab === 'prep') {
+      <div class="category-chips" role="tablist" aria-label="半成品分類">
+        @for (c of tabCategories; track c) {
+          <button type="button" role="tab" class="category-chip" [class.active]="!searching && categoryFilter === c"
+            [attr.aria-selected]="!searching && categoryFilter === c" (click)="selectCategory(c)">
+            {{ c || '未分類' }} <small>{{ countIn(c) }}</small>
+          </button>
+        }
+      </div>
+      @if (searching) {
+        <p class="search-note" role="status">「{{ keyword.trim() }}」的搜尋結果：{{ filteredPreps.length }} 項（全部分類）</p>
+      }
+    }
+  </div>
+
+  @if (error) {
+    <div class="card error-box" role="alert">
+      <p>{{ error }}</p>
+      <button type="button" class="button secondary small" (click)="load()">重試</button>
+    </div>
+  }
+  @if (loading && !inventories.length && !preps.length) {
+    <div class="card state-box" role="status">正在載入…</div>
+  }
+
+  @if (tab === 'inventory') {
+    <div class="card table-card">
+      <div class="table-wrap">
+        <table class="data-table inventory-table">
+          <colgroup>
+            <col class="w-name"><col class="w-category"><col class="w-unit"><col class="w-pack"><col class="w-cost">
+            <col class="w-usage"><col class="w-status"><col class="w-action">
+          </colgroup>
+          <thead>
+            <tr><th>原料</th><th>分類</th><th>單位</th><th>包裝</th><th class="num">成本</th><th class="gap">用在</th><th>狀態</th><th><span class="sr-only">操作</span></th></tr>
+          </thead>
+          <tbody>
+            @for (i of filteredInventories; track i.inventoryId) {
+              <tr [class.off]="!i.onSale" tabindex="0" (click)="openInventory(i)" (keydown.enter)="openInventory(i)">
+                <td><strong>{{ i.name }}</strong></td>
+                <td>{{ i.category || '未分類' }}</td>
+                <td><span class="inline">{{ i.baseUnit }}@if (sizeText(i)) { <small class="unit-note" [title]="sizeText(i)">{{ sizeText(i) }}</small> }</span></td>
+                <td><span class="inline">{{ packText(i) }}@if (i.displayByPack) { <small class="tag">包裝顯示</small> }</span></td>
+                <td class="num">{{ i.unitCost !== null ? '$' + i.unitCost + ' / ' + i.baseUnit : '—' }}</td>
+                <td class="usage gap">{{ usage(i) }}</td>
+                <td>
+                  <span class="inline">
+                    <span class="pill" [attr.data-state]="stateOf(i)">{{ stateLabels[stateOf(i)] }}</span>
+                  </span>
+                </td>
+                <td class="num"><span class="link-text">編輯 ›</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">沒有符合條件的原料。</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <ul class="prep-cards" aria-label="半成品">
+      @for (p of filteredPreps; track p.prepId) {
+        <li class="prep-card" [class.off]="!p.onSale">
+          <button type="button" class="prep-main" (click)="openPrep(p)">
+            <span class="prep-title">
+              <strong>{{ p.name }}</strong>
+              <span class="pill" [attr.data-state]="stateOf(p)">{{ stateLabels[stateOf(p)] }}</span>
+            </span>
+            @if (sizeText(p) || searching) {
+              <small class="prep-meta">{{ searching ? (p.category || '未分類') : '' }}{{ searching && sizeText(p) ? '・' : '' }}{{ sizeText(p) ? '每份 ' + sizeText(p) : '' }}</small>
+            }
+            <span class="prep-recipe" [class.muted]="!p.ingredients.length">{{ ingredientText(p) }}</span>
+            <small class="prep-usage">用在：{{ usage(p) }}</small>
+          </button>
+          <button type="button" class="button secondary small prep-edit" [attr.aria-label]="'編輯 ' + p.name" (click)="openPrep(p)">編輯</button>
+        </li>
+      } @empty {
+        <li class="card state-box">沒有符合條件的半成品。</li>
+      }
+    </ul>
+  }
+</section>
+
+<datalist id="inventory-categories">
+  @for (c of categories.inventory; track c) { <option [value]="c"></option> }
+</datalist>
+<datalist id="prep-categories">
+  @for (c of categories.prep; track c) { <option [value]="c"></option> }
+</datalist>
+
+<!-- 原料表單 -->
+@if (inventoryFormOpen) {
+  <app-modal [closeOnBackdrop]="false" [wide]="true" [title]="inventoryEditing ? '編輯 ' + inventoryEditing.name : '新增原料'" subtitle="原料主檔" [titleNote]="usageNote(inventoryEditing)" [busy]="saving" (dismissed)="closeInventory()">
+    <form class="modal-body prep-form" (ngSubmit)="saveInventory()">
+      <fieldset class="prep-columns" [disabled]="saving">
+        <!-- 左欄：基本資料、成本、狀態 -->
+        <div class="prep-col prep-info">
+          @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
+          <div class="form-row">
+            <label class="field">名稱
+              <input name="name" [(ngModel)]="inventoryForm.name" maxlength="50" required placeholder="例如 檸檬">
+            </label>
+            <label class="field">分類
+              <input name="category" [(ngModel)]="inventoryForm.category" maxlength="20" list="inventory-categories" placeholder="例如 水果（可留空）">
+            </label>
+          </div>
+          <label class="field"><span class="label-line">成本（每{{ inventoryForm.baseUnit || '基本單位' }}，元） <small class="muted">選填，算報廢和盤點差異金額用</small></span>
+            <input name="unitCost" type="number" min="0" step="0.01" [(ngModel)]="inventoryForm.unitCost" placeholder="例如 4.5">
+          </label>
+          <fieldset class="state-field compact" title="使用中：每間店都可以用，要不要停售由各店決定">
+            <legend>狀態</legend>
+            <div class="state-options" role="radiogroup" aria-label="狀態">
+              @for (s of states; track s) {
+                <label class="state-option" [class.selected]="stateOf(inventoryForm) === s" [attr.data-state]="s">
+                  <input type="radio" name="state" [value]="s" [checked]="stateOf(inventoryForm) === s" (change)="setState(inventoryForm, s)">
+                  {{ stateLabels[s] }}
+                </label>
+              }
+            </div>
+          </fieldset>
+          @if (stateOf(inventoryForm) === 'archived') {
+            <p class="archived-note">封存：每間店都不能用，用到它的半成品、飲品、加料會連動停售，也不出現在停售管理頁。</p>
+          }
+        </div>
+
+        <!-- 右欄：單位、大小、包裝 -->
+        <div class="prep-col prep-info unit-col">
+          <div class="form-row">
+            <label class="field">基本單位
+              <input name="baseUnit" [(ngModel)]="inventoryForm.baseUnit" maxlength="10" required placeholder="例如 顆">
+            </label>
+            <label class="field"><span class="label-line">每{{ inventoryForm.baseUnit || '單位' }}大小</span>
+              <span class="size-input">
+                <input name="unitSize" type="number" min="0.001" step="0.001" [(ngModel)]="inventoryForm.unitSize" placeholder="例如 1000">
+                <select name="unitSizeUnit" [(ngModel)]="inventoryForm.unitSizeUnit" aria-label="大小的單位">
+                  @for (u of sizeUnits; track u) { <option [ngValue]="u">{{ sizeUnitLabels[u] }}</option> }
+                </select>
+              </span>
+            </label>
+          </div>
+          @if (inventoryForm.unitNote && !inventoryForm.unitSize) { <p class="old-note">原本的備註：{{ inventoryForm.unitNote }}（請改填大小）</p> }
+          @if (baseUnitChanged) {
+            <p class="alert warning">改基本單位不會換算現有的帳面、盤點、報廢數量（例如從「包」改成「克」，帳面的 10 會變成 10 克）。</p>
+          }
+          <div class="form-row">
+            <label class="field"><span class="label-line">包裝單位 <small class="muted">選填</small></span>
+              <input name="packUnit" [(ngModel)]="inventoryForm.packUnit" maxlength="10" placeholder="例如 箱">
+            </label>
+            <label class="field">每{{ inventoryForm.packUnit || '包裝單位' }}幾{{ inventoryForm.baseUnit || '個' }}
+              <input name="perPack" type="number" min="0.01" step="0.01" [(ngModel)]="inventoryForm.perPack" placeholder="例如 40">
+            </label>
+          </div>
+          <label class="check-field">
+            <input type="checkbox" name="displayByPack" [(ngModel)]="inventoryForm.displayByPack" [disabled]="!inventoryForm.packUnit || !inventoryForm.perPack">
+            基本單位與包裝單位並列
+          </label>
+        </div>
+      </fieldset>
+    </form>
+    <div class="modal-footer">
+      <button type="button" class="button secondary" (click)="closeInventory()" [disabled]="saving">取消</button>
+      <button type="button" class="button primary" (click)="saveInventory()" [disabled]="saving">{{ saving ? '儲存中…' : (inventoryEditing ? '儲存' : '新增原料') }}</button>
+    </div>
+  </app-modal>
+}
+
+<!-- 半成品表單 -->
+@if (prepFormOpen) {
+  <app-modal [closeOnBackdrop]="false" [wide]="true" [title]="prepEditing ? '編輯 ' + prepEditing.name : '新增半成品'" [subtitleHidden]="true" subtitle="" [titleNote]="usageNote(prepEditing)" [busy]="saving" (dismissed)="closePrep()">
+    <form class="modal-body prep-form" (ngSubmit)="savePrep()">
+      <fieldset class="prep-columns" [disabled]="saving">
+        <!-- 左欄：基本資料、製作步驟、狀態 -->
+        <div class="prep-col prep-info">
+          @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
+          <div class="form-row">
+            <label class="field">名稱
+              <input name="name" [(ngModel)]="prepForm.name" maxlength="30" required placeholder="例如 紅茶湯">
+            </label>
+            <label class="field">分類
+              <input name="category" [(ngModel)]="prepForm.category" maxlength="20" list="prep-categories" placeholder="例如 茶湯（可留空）">
+            </label>
+          </div>
+          <label class="field"><span class="label-line">每份大小 <small class="muted">選填</small></span>
+            <span class="size-input">
+              <input name="unitSize" type="number" min="0.001" step="0.001" [(ngModel)]="prepForm.unitSize" placeholder="例如 10000">
+              <select name="unitSizeUnit" [(ngModel)]="prepForm.unitSizeUnit" aria-label="大小的單位">
+                @for (u of sizeUnits; track u) { <option [ngValue]="u">{{ sizeUnitLabels[u] }}</option> }
+              </select>
+            </span>
+            @if (prepForm.unitNote && !prepForm.unitSize) { <small class="old-note">原本的備註：{{ prepForm.unitNote }}（請改填大小）</small> }
+          </label>
+          <label class="field steps-field"><span class="label-line">製作步驟 <small class="muted">選填</small></span>
+            <textarea name="steps" rows="5" maxlength="2000" [(ngModel)]="prepForm.steps" placeholder="例如 每桶 10 包茶包，煮 8 分鐘"></textarea>
+          </label>
+          <fieldset class="state-field">
+            <legend>狀態（封存後將不再顯示於各分店並強制停售）</legend>
+            <div class="state-options" role="radiogroup" aria-label="狀態">
+              @for (s of states; track s) {
+                <label class="state-option" [class.selected]="stateOf(prepForm) === s" [attr.data-state]="s">
+                  <input type="radio" name="state" [value]="s" [checked]="stateOf(prepForm) === s" (change)="setState(prepForm, s)">
+                  {{ stateLabels[s] }}
+                </label>
+              }
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- 右欄：配方材料（材料多時只有這一欄自己捲） -->
+        <div class="prep-col prep-lines">
+          <div class="lines-head">
+            <span>配方材料 <small class="muted">做一份的用量；原料用基本單位、半成品用份</small></span>
+            <button type="button" class="button secondary small" (click)="addLine()" [disabled]="lines.length >= 30">＋ 新增材料</button>
+          </div>
+          <div class="lines-scroll">
+            @if (!lines.length) { <p class="muted small-copy">還沒有材料。可以先存，之後再補。</p> }
+            @for (line of lines; track $index; let i = $index) {
+              <div class="line-row">
+                <select [name]="'line-key-' + i" [(ngModel)]="line.key" aria-label="材料">
+                  <option value="" disabled>選擇原料或半成品</option>
+                  <optgroup label="原料">
+                    @for (inv of inventories; track inv.inventoryId) {
+                      <option [value]="'i:' + inv.inventoryId" [disabled]="takenByOther('i:' + inv.inventoryId, i)">{{ optionLabel(inv) }}</option>
+                    }
+                  </optgroup>
+                  <optgroup label="半成品">
+                    @for (p of prepChoices; track p.prepId) {
+                      <option [value]="'p:' + p.prepId" [disabled]="takenByOther('p:' + p.prepId, i)">{{ optionLabel(p) }}</option>
+                    }
+                  </optgroup>
+                </select>
+                <span class="qty">
+                  <input type="number" [name]="'line-qty-' + i" min="0.001" step="0.001" [(ngModel)]="line.qty" aria-label="用量">
+                  <span class="unit" [title]="lineUnitNote(line.key) ? lineUnit(line.key) + '：' + lineUnitNote(line.key) : ''">{{ lineUnit(line.key) }}@if (lineUnitNote(line.key)) {<small>（{{ lineUnitNote(line.key) }}）</small>}</span>
+                </span>
+                <label class="link" title="這項材料停售時，這個半成品跟著停售">
+                  <input type="checkbox" [name]="'line-link-' + i" [(ngModel)]="line.link"> 連動停售
+                </label>
+                <button type="button" class="icon-button small" aria-label="移除這項材料" (click)="removeLine(i)">×</button>
+              </div>
+            }
+          </div>
+          <p class="field-hint">半成品可以用其他半成品做，但不能繞圈，最多 3 層。</p>
+        </div>
+      </fieldset>
+    </form>
+    <div class="modal-footer">
+      <button type="button" class="button secondary" (click)="closePrep()" [disabled]="saving">取消</button>
+      <button type="button" class="button primary" (click)="savePrep()" [disabled]="saving">{{ saving ? '儲存中…' : (prepEditing ? '儲存' : '新增半成品') }}</button>
+    </div>
+  </app-modal>
+}

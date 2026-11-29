@@ -1,0 +1,167 @@
+<section class="hq-page" aria-label="衝突設定">
+  <div class="card toolbar">
+    <div class="toolbar-head">
+      <p class="count">共 {{ rules.length }} 條規則</p>
+      <button type="button" class="button primary small" [disabled]="loading" (click)="open(null)">＋ 新增規則</button>
+    </div>
+    <div class="filters">
+      <input type="search" aria-label="搜尋" placeholder="搜尋提示訊息或加料" [(ngModel)]="keyword">
+      <select aria-label="篩選類型" [(ngModel)]="typeFilter">
+        <option [ngValue]="null">全部類型</option>
+        @for (t of types; track t) { <option [ngValue]="t">{{ typeLabels[t] }}</option> }
+      </select>
+      <button type="button" class="button secondary small" (click)="load()" [disabled]="loading">重新整理</button>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="card error-box" role="alert">
+      <p>{{ error }}</p>
+      <button type="button" class="button secondary small" (click)="load()">重試</button>
+    </div>
+  }
+  @if (loading && !rules.length) {
+    <div class="card state-box" role="status">正在載入…</div>
+  } @else {
+    <ul class="item-cards" aria-label="衝突規則">
+      @for (r of filtered; track r.ruleId) {
+        <li class="item-card" [class.off]="!r.enabled">
+          <button type="button" class="item-main" (click)="open(r)" [disabled]="!r.editable">
+            <span class="item-title">
+              <strong>{{ r.message }}</strong>
+              <span class="pill" [attr.data-state]="r.enabled ? 'active' : 'disabled'">{{ r.enabled ? '啟用' : '停用' }}</span>
+            </span>
+            <span class="item-meta"><span class="tag">{{ typeLabels[r.type] }}</span></span>
+            @if (r.editable) {
+              <span class="when">套用：{{ when(r) }}</span>
+              <span class="item-body">{{ what(r) }}</span>
+            } @else {
+              <span class="item-meta"><span class="tag warn">舊格式</span> 資料庫直接寫入的規則，只能啟用／停用或刪除；要修改請新增一條新的再刪掉這條。</span>
+              <span class="legacy">{{ r.summary }}</span>
+            }
+          </button>
+          <div class="item-actions">
+            @if (r.editable) {
+              <button type="button" class="button secondary small" [attr.aria-label]="'編輯 ' + r.message" (click)="open(r)">編輯</button>
+            }
+            <button type="button" class="button secondary small" [disabled]="busyId !== null" (click)="toggle(r)">
+              {{ busyId === r.ruleId ? '…' : (r.enabled ? '停用' : '啟用') }}
+            </button>
+            @if (!r.editable) {
+              <button type="button" class="button secondary small" (click)="askDelete(r)">刪除</button>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="card state-box">{{ rules.length ? '沒有符合條件的規則。' : '還沒有規則。' }}</li>
+      }
+    </ul>
+  }
+</section>
+
+@if (formOpen) {
+  <app-modal [closeOnBackdrop]="false" [title]="editing ? '編輯規則' : '新增規則'" subtitle="點餐衝突設定" [busy]="saving" (dismissed)="close()">
+    <form class="modal-body" (ngSubmit)="save()">
+      @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
+      <fieldset [disabled]="saving">
+        <fieldset class="group-field">
+          <legend>類型</legend>
+          <div class="choice-options four" role="radiogroup" aria-label="類型">
+            @for (t of types; track t) {
+              <label [class.selected]="form.type === t">
+                <input type="radio" name="type" [value]="t" [checked]="form.type === t" (change)="form.type = t">
+                {{ typeLabels[t] }}
+              </label>
+            }
+          </div>
+          <small class="type-hint">{{ typeHints[form.type] }}</small>
+        </fieldset>
+
+        <fieldset class="group-field">
+          <legend>什麼時候套用</legend>
+          <div class="inline-select">
+            <select name="category" aria-label="飲品分類" [(ngModel)]="form.category">
+              <option [ngValue]="null">全部飲品</option>
+              @for (c of categories; track c) { <option [ngValue]="c">{{ c }}分類</option> }
+            </select>
+          </div>
+          <small class="muted">溫度冰量（不選＝不限）</small>
+          <div class="chip-checks" role="group" aria-label="溫度冰量">
+            @for (t of tempIces; track t) {
+              <label [class.selected]="form.tempIceIn.includes(t)">
+                <input type="checkbox" [name]="'temp-' + t" [checked]="form.tempIceIn.includes(t)" (change)="form.tempIceIn = toggleIn(form.tempIceIn, t)">
+                {{ tempIceLabels[t] }}
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        @switch (form.type) {
+          @case ('MAX_COUNT') {
+            <label class="field">一杯最多幾種加料
+              <select name="maxDistinct" [(ngModel)]="form.maxDistinct">
+                @for (n of maxChoices; track n) { <option [ngValue]="n">{{ n }} 種</option> }
+              </select>
+            </label>
+          }
+          @case ('AUTO_ADJUST') {
+            <div class="form-row">
+              <label class="field">固定溫度冰量
+                <select name="setTempIce" [(ngModel)]="form.setTempIce">
+                  <option [ngValue]="null">不固定</option>
+                  @for (t of tempIces; track t) { <option [ngValue]="t">{{ tempIceLabels[t] }}</option> }
+                </select>
+              </label>
+              <label class="field">固定甜度
+                <select name="setSugar" [(ngModel)]="form.setSugar">
+                  <option [ngValue]="null">不固定</option>
+                  @for (s of sugars; track s) { <option [ngValue]="s">{{ sugarLabels[s] }}</option> }
+                </select>
+              </label>
+            </div>
+          }
+          @default {
+            <fieldset class="group-field">
+              <legend>{{ form.type === 'FORBID' ? '不能加的加料' : '互斥的加料（只能選一種）' }}</legend>
+              <div class="chip-checks" role="group" [attr.aria-label]="form.type === 'FORBID' ? '不能加的加料' : '互斥的加料'">
+                @for (t of toppings; track t.id) {
+                  <label [class.selected]="form.toppingIds.includes(t.id)">
+                    <input type="checkbox" [name]="'topping-' + t.id" [checked]="form.toppingIds.includes(t.id)" (change)="form.toppingIds = toggleIn(form.toppingIds, t.id)">
+                    {{ t.name }}
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+        }
+
+        <label class="field"><span class="label-line">提示訊息 <small class="muted">點餐時店員會看到，例如「紅萱粉粿限冷飲」</small></span>
+          <input name="message" [(ngModel)]="form.message" maxlength="200" required>
+        </label>
+        <label class="check-field">
+          <input type="checkbox" name="enabled" [(ngModel)]="form.enabled"> 啟用
+        </label>
+      </fieldset>
+    </form>
+    <div class="modal-footer">
+      @if (editing) {
+        <button type="button" class="button secondary danger" (click)="askDelete(editing)" [disabled]="saving">刪除</button>
+      }
+      <button type="button" class="button secondary" (click)="close()" [disabled]="saving">取消</button>
+      <button type="button" class="button primary" (click)="save()" [disabled]="saving">{{ saving ? '儲存中…' : (editing ? '儲存' : '新增規則') }}</button>
+    </div>
+  </app-modal>
+}
+
+@if (deleting; as r) {
+  <app-modal title="刪除規則" [subtitle]="r.message" [busy]="saving" (dismissed)="cancelDelete()">
+    <div class="modal-body">
+      @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
+      <p>刪除後點餐就不再套用這條規則，而且不能復原。只是暫時不用的話，可以改成「停用」。</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="button secondary" (click)="cancelDelete()" [disabled]="saving">取消</button>
+      <button type="button" class="button primary" (click)="confirmDelete()" [disabled]="saving">{{ saving ? '刪除中…' : '確定刪除' }}</button>
+    </div>
+  </app-modal>
+}

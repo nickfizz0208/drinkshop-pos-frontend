@@ -1,5 +1,5 @@
 import { Component, Input } from '@angular/core';
-import { RecipeDetail } from '../../models/recipe';
+import { RecipeDetail, recipeUnitText } from '../../models/recipe';
 
 @Component({
   selector: 'app-recipe-content',
@@ -14,8 +14,10 @@ import { RecipeDetail } from '../../models/recipe';
                 <span>
                   <strong>{{ material.name }}</strong>
                   @if (material.kind === 'PREP') { <small class="muted">半成品</small> }
+                  @if (material.liquid) { <small class="liquid-tag">隨冰量</small> }
                 </span>
-                <span class="material-portions muted">{{ material.portions == null ? '份數未設定' : material.portions + ' 份' }}</span>
+                <span class="material-portions muted">{{ material.liquid ? '照冰量表' + (material.portions == null ? '' : '（比例 ' + material.portions + '）')
+                  : material.portions == null ? '份數未設定' : material.portions + ' ' + unitText(material) }}</span>
               </div>
               @if (material.kind === 'PREP' && material.madeFrom.length) {
                 <p class="muted">原料：{{ material.madeFrom.join('、') }}</p>
@@ -47,8 +49,10 @@ import { RecipeDetail } from '../../models/recipe';
     .material-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
     .material-portions { flex: none; font-size: 14px; }
     .recipe-steps { white-space: pre-wrap; line-height: 1.65; }
+    .liquid-tag { padding: 1px 6px; border-radius: 6px; background: #e6f0f7; color: #2d5d7c; font-size: 12px; }
   `
 })
 export class RecipeContentComponent {
   @Input({ required: true }) recipe!: RecipeDetail;
+  readonly unitText = recipeUnitText;
 }

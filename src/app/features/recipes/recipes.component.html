@@ -7,35 +7,40 @@
 </div>
 } @else {
 <div class="recipe-filters">
-  <div class="field">
-    <label for="recipe-search">搜尋飲品</label>
-    <input id="recipe-search" type="search" [(ngModel)]="keyword" placeholder="例如：珍珠奶茶">
+  <div class="search-row">
+    <div class="field">
+      <label for="recipe-search">搜尋飲品 <small class="muted">會搜尋全部分類</small></label>
+      <input id="recipe-search" type="search" [(ngModel)]="keyword" placeholder="例如：珍珠奶茶">
+    </div>
+    @if (isHq) {
+    <button type="button" class="button secondary toggle-archived" [class.active]="showArchived"
+      [attr.aria-pressed]="showArchived" (click)="toggleArchived()">顯示封存</button>
+    <button type="button" class="button secondary" (click)="openLiquid()">冰量表</button>
+    }
   </div>
-  <div class="field">
-    <label for="recipe-category">分類</label>
-    <select id="recipe-category" [(ngModel)]="category">
-      <option value="">全部分類</option>
-      @for (name of categories; track name) {
-      <option [value]="name">{{ name }}</option>
-      }
-    </select>
+  <div class="category-chips" role="tablist" aria-label="飲品分類">
+    @for (name of categories; track name) {
+    <button type="button" role="tab" class="category-chip" [class.active]="!searching && category === name"
+      [attr.aria-selected]="!searching && category === name" (click)="selectCategory(name)">
+      {{ name }} <small>{{ countIn(name) }}</small>
+    </button>
+    }
   </div>
+  @if (searching) {
+  <p class="search-note" role="status">「{{ keyword.trim() }}」的搜尋結果：{{ visibleRecipes.length }} 項（全部分類）</p>
+  }
 </div>
 
 <ul class="recipe-list" aria-label="飲品配方">
   @for (recipe of visibleRecipes; track recipe.productId) {
-  <li class="recipe-item" [class.has-edit]="isHq">
+  <li class="recipe-item" [class.has-edit]="isHq" [class.archived]="recipe.archived">
     <button type="button" class="recipe-row" (click)="open(recipe)">
-      <span><strong>{{ recipe.name }}</strong><small>{{ recipe.category }}</small></span>
+      <span><strong>{{ recipe.name }}</strong>@if (recipe.archived) { <span class="archived-pill">封存</span> }@if (searching) { <small>{{ recipe.category }}</small> }</span>
       @if (recipe.recipeStatus === 'MISSING') {
       <span class="missing-label">材料未建檔</span>
       }
       <app-icon name="arrow-right" />
     </button>
-    @if (isHq) {
-    <button type="button" class="button secondary small recipe-quick-edit"
-      (click)="openForEdit(recipe, $event)">編輯</button>
-    }
   </li>
   } @empty {
   <li class="recipe-state">{{ recipes.length ? '找不到符合條件的飲品。' : '目前沒有可查看的飲品。' }}</li>
@@ -44,7 +49,7 @@
 }
 
 @if (selected; as recipe) {
-<app-modal [title]="recipe.name" [subtitle]="recipe.category" [busy]="saving" (dismissed)="close()">
+<app-modal [closeOnBackdrop]="!draft" [title]="recipe.name" [subtitle]="recipe.category" [busy]="saving" (dismissed)="close()">
   <div class="modal-body recipe-detail">
     @if (detail; as data) {
     @if (draft; as form) {
@@ -62,8 +67,14 @@
             <input #portionInput type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01"
               [name]="material.kind + material.id" [(ngModel)]="material.portions" placeholder="未設定"><app-numpad-button
               [for]="portionInput" [label]="material.name + ' 份數'" />
-            <span aria-hidden="true">份</span>
+            <span class="portion-unit" [title]="unitText(material)">{{ unitText(material) }}</span>
         @if (isHq) {
+        <label class="liquid-check" title="勾了的材料照冰量表算用量；好幾項時照份數比例分（例如拿鐵的茶湯、鮮奶）">
+          <input type="checkbox" [name]="'liquid-' + material.kind + material.id" [(ngModel)]="material.liquid"> 隨冰量
+        </label>
+        @if (material.liquid && !material.unitSize) {
+        <small class="liquid-warn">還沒填每單位大小，會照固定份數扣</small>
+        }
         <button type="button" class="button secondary small remove-btn" [disabled]="saving"
           (click)="removeMaterial(material.kind, material.id)">移除</button>
         }
@@ -90,9 +101,26 @@
   <label class="field">製作步驟
     <textarea name="recipeSteps" rows="6" maxlength="4000" [(ngModel)]="form.steps" [disabled]="saving"></textarea>
   </label>
+  @if (isHq) {
+  <fieldset class="state-field" [disabled]="saving">
+    <legend>狀態</legend>
+    <div class="state-options" role="radiogroup" aria-label="狀態">
+      <label [class.selected]="!form.archived">
+        <input type="radio" name="productState" [checked]="!form.archived" (change)="form.archived = false"> 使用中
+      </label>
+      <label class="archived" [class.selected]="form.archived">
+        <input type="radio" name="productState" [checked]="form.archived" (change)="form.archived = true"> 封存
+      </label>
+    </div>
+    <small class="muted">
+      @if (form.archived) { 不賣了：每間店的點餐頁都不會出現，也不出現在停售管理頁；配方頁要按「顯示封存」才看得到。 }
+      @else { 每間店都可以賣；要不要停售、售完由各店在停售管理頁決定。 }
+    </small>
+  </fieldset>
+  }
   @if (saveError) { <p class="alert error" role="alert">{{ saveError }}</p> }
   <div class="recipe-actions">
-    <button type="button" class="button secondary" [disabled]="saving" (click)="cancelEdit()">取消</button>
+    <button type="button" class="button secondary" [disabled]="saving" (click)="cancelFromForm()">取消</button>
     <button type="submit" class="button primary" [disabled]="saving">{{ saving ? '儲存中…' : '儲存配方' }}</button>
   </div>
   </form>
@@ -111,6 +139,29 @@
   } @else {
   <p role="status">正在載入配方明細…</p>
   }
+  </div>
+</app-modal>
+}
+@if (liquidOpen) {
+<app-modal [closeOnBackdrop]="false" title="冰量表" subtitle="飲品配方・全店共用" [busy]="liquidSaving" (dismissed)="closeLiquid()">
+  <form class="modal-body liquid-form" (ngSubmit)="saveLiquid()">
+    @if (liquidError) { <p class="alert error" role="alert">{{ liquidError }}</p> }
+    <p class="muted liquid-intro">每種冰量一杯的液體總量（毫升）。配方裡勾「隨冰量」的材料照這裡算，好幾項（例如拿鐵的茶湯、鮮奶）就照配方份數的比例分，再用原料、半成品的「每單位大小」換回它們自己的單位（公克當毫升算）。沒填的冰量、或材料沒填大小，就照配方原本的份數。每份加料扣多少，在加料頁各自設定。</p>
+    @if (liquidLoading) {
+    <p role="status">正在載入…</p>
+    } @else {
+    <fieldset class="liquid-grid" [disabled]="liquidSaving">
+      @for (t of tempIces; track t) {
+      <label class="field">{{ tempIceLabels[t] }}
+        <input type="number" min="0" step="0.001" [name]="'liquid-' + t" [(ngModel)]="liquidAmounts[t]" placeholder="照配方（毫升）">
+      </label>
+      }
+    </fieldset>
+    }
+  </form>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="closeLiquid()" [disabled]="liquidSaving">取消</button>
+    <button type="button" class="button primary" (click)="saveLiquid()" [disabled]="liquidSaving || liquidLoading">{{ liquidSaving ? '儲存中…' : '儲存' }}</button>
   </div>
 </app-modal>
 }

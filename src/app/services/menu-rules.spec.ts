@@ -1,5 +1,5 @@
 import { PREVIEW_MENU, PREVIEW_RULES } from './preview-menu';
-import { applyRules, initialSelection, toppingLimit, unitCents } from './menu-rules';
+import { applyRules, initialSelection, tempIceLocks, toppingLimit, toppingLimitRule, unitCents } from './menu-rules';
 import { cents, sizesOf } from '../models/pos';
 
 describe('點餐規則與金額', () => {
@@ -62,5 +62,26 @@ describe('點餐規則與金額', () => {
   it('互斥加料群組會限制其他選項', () => {
     const result = applyRules(PREVIEW_MENU.products[0], { ...initialSelection(), toppingIds: [1] }, [{ rule_id: 99, rule_type: 'MUTEX', condition_json: { always: true }, action_json: { toppingIds: [1, 2] }, message: '同組只能選一種' }]);
     expect(result.blocked[2]).toBe('同組只能選一種');
+  });
+
+  it('已加的料會讓哪些溫度冰量不能選：禁止加料、加料種類上限都會鎖住，原因是規則的提示訊息', () => {
+    const tea = PREVIEW_MENU.products[0];
+    // 加了茶凍（2）：熱、溫被「溫熱飲不可加茶凍」鎖住，冷飲照常
+    const locks = tempIceLocks(tea, { ...initialSelection(), tempIce: 'LESS', toppingIds: [2] }, PREVIEW_RULES);
+    expect(locks.HOT).toBe('溫熱飲不可加茶凍');
+    expect(locks.WARM).toBe('溫熱飲不可加茶凍');
+    expect(locks.NORMAL).toBeUndefined();
+    // 熱飲最多 1 種：冰的加了 2 種，熱被鎖住
+    const hotMax = { rule_id: 98, rule_type: 'MAX_COUNT' as const, condition_json: { tempIceIn: ['HOT' as const] }, action_json: { field: 'toppingIds', maxDistinct: 1 }, message: '熱飲最多加 1 種料' };
+    const locks2 = tempIceLocks(tea, { ...initialSelection(), tempIce: 'LESS', toppingIds: [1, 3, 1] }, [hotMax]);
+    expect(locks2.HOT).toBe('熱飲最多加 1 種料');
+    expect(locks2.WARM).toBeUndefined();
+    // 沒加料就什麼都不鎖
+    expect(tempIceLocks(tea, { ...initialSelection(), toppingIds: [] }, PREVIEW_RULES)).toEqual({});
+  });
+
+  it('種類上限取最嚴的那條，點餐頁顯示它的提示訊息', () => {
+    const rules = [...PREVIEW_RULES, { rule_id: 97, rule_type: 'MAX_COUNT' as const, condition_json: { always: true }, action_json: { field: 'toppingIds', maxDistinct: 2 }, message: '最多兩種' }];
+    expect(toppingLimitRule(PREVIEW_MENU.products[0], initialSelection(), rules)?.message).toBe('最多兩種');
   });
 });

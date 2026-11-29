@@ -7,7 +7,7 @@ import { AfterViewInit, OnDestroy, Component, ElementRef, EventEmitter, Input, O
   standalone: true,
   template: `
     <dialog #dialog (cancel)="cancel($event)" (click)="backdrop($event)" [attr.aria-label]="title"
-      [class.customizer-dialog]="variant === 'customizer'">
+      [class.customizer-dialog]="variant === 'customizer'" [class.wide-dialog]="wide">
       <div class="modal-head">
         <div>
           @if (!subtitleHidden) {
@@ -36,6 +36,10 @@ import { AfterViewInit, OnDestroy, Component, ElementRef, EventEmitter, Input, O
       width: min(760px, calc(100% - 32px));
       overflow: hidden;
     }
+    /* 寬版（左右兩欄的編輯畫面）：標題、內容、按鈕三列，內容區自己捲，整個視窗不捲 */
+    .wide-dialog { width: min(1120px, calc(100vw - 32px)); }
+    .wide-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+    .wide-dialog .modal-head { position: static; padding: 18px 28px 14px; }
     .customizer-dialog .modal-head {
       position: static;
       gap: 12px;
@@ -52,6 +56,10 @@ export class ModalComponent implements AfterViewInit, OnDestroy {
   /** 標題右邊的小字說明，例如「最多加5份料」。 */
   @Input() titleNote = '';
   @Input() variant: 'default' | 'customizer' = 'default';
+  /** 點視窗外的背景要不要關掉視窗。編輯表單設成 false，免得不小心點到外面、改到一半的內容不見；Esc、× 照樣可以關。 */
+  @Input() closeOnBackdrop = true;
+  /** 寬版視窗（左右兩欄的編輯畫面）。 */
+  @Input() wide = false;
   @Output() dismissed = new EventEmitter<void>();
   @ViewChild('dialog', { static: true }) dialog!: ElementRef<HTMLDialogElement>;
   private previousOverflow = '';
@@ -72,5 +80,7 @@ export class ModalComponent implements AfterViewInit, OnDestroy {
   }
   // 阻止 Esc 的原生直接關窗；送單／上傳中 busy=true 時也不能點背景關閉。
   cancel(event: Event): void { event.preventDefault(); if (!this.busy) this.dismissed.emit(); }
-  backdrop(event: MouseEvent): void { if (event.target === this.dialog.nativeElement && !this.busy) this.dismissed.emit(); }
+  backdrop(event: MouseEvent): void {
+    if (this.closeOnBackdrop && event.target === this.dialog.nativeElement && !this.busy) this.dismissed.emit();
+  }
 }

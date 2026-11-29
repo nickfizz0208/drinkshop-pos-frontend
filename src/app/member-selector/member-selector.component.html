@@ -74,8 +74,33 @@
   <div class="modal-body route-step">
     <div class="route-member">
       <span class="member-main"><strong>{{ member.name }}</strong><span>{{ member.phone }}</span></span>
-      <small>{{ route?.label || member.address || '未建檔地址' }}</small>
+      <span class="route-address">
+        <small>{{ tempAddress || route?.label || member.address || '未建檔地址' }}</small>
+        @if (!addressEditing) {
+          <button type="button" class="text-button" [disabled]="routeLoading || saving" (click)="startEditAddress()">修改地址</button>
+        }
+      </span>
+      @if (tempAddress) { <small class="temp-tag">只用於這張單・會員地址：{{ member.address || '未建檔' }}</small> }
     </div>
+    @if (addressEditing) {
+      <form class="address-edit" (ngSubmit)="useAddressForThisOrder()">
+        <label class="field">新的送達地址
+          <input type="text" name="addressDraft" autocomplete="off" maxlength="255" autofocus
+            placeholder="例如：高雄市前鎮區復興四路2號" [(ngModel)]="addressDraft" [disabled]="saving">
+        </label>
+        @if (addressError) { <p class="alert error" role="alert">{{ addressError }}</p> }
+        <div class="address-actions">
+          <button type="button" class="button secondary small" [disabled]="saving" (click)="cancelEditAddress()">取消</button>
+          <button type="button" class="button secondary small" [disabled]="saving || !addressDraft.trim()" (click)="useAddressForThisOrder()">
+            {{ saving ? '計算中…' : '只用於這張單' }}
+          </button>
+          <button type="button" class="button primary small" [disabled]="saving || !addressDraft.trim()" (click)="saveMemberAddress()">
+            {{ saving ? '儲存中…' : '更新會員地址' }}
+          </button>
+        </div>
+        <p class="field-hint">「更新會員地址」會改掉會員資料，以後外送都用新地址；「只用於這張單」只寫在這張訂單的地址備註。</p>
+      </form>
+    }
     @if (routeLoading) {
       <p class="route-status muted small-copy">計算機車路線中…</p>
     } @else if (route) {
@@ -83,17 +108,17 @@
       <div class="route-summary">
         <span>機車路線距離</span><strong>{{ distanceText(route.distanceM) }}</strong>
       </div>
-      @if (addressNote) { <p class="route-note">這張單使用臨時位置，會寫在訂單的地址備註；會員資料不變。</p> }
+      @if (addressNote) { <p class="route-note">這張單使用臨時{{ tempAddress && addressNote.startsWith('送達地址') ? '地址' : '位置' }}，會寫在訂單的地址備註；會員資料不變。</p> }
     }
     @if (routeError) { <p class="alert error" role="alert">{{ routeError }}</p> }
   </div>
   <div class="modal-footer">
     <button type="button" class="button secondary" [disabled]="saving" (click)="back()">← 重新選擇</button>
     <div class="route-actions">
-      <button type="button" class="button secondary" [disabled]="routeLoading || saving" (click)="openPicker()">
+      <button type="button" class="button secondary" [disabled]="routeLoading || saving || addressEditing" (click)="openPicker()">
         {{ route ? '查看／調整位置' : '在地圖上設定位置' }}
       </button>
-      <button type="button" class="button primary" [disabled]="routeLoading || saving" (click)="confirm()">
+      <button type="button" class="button primary" [disabled]="routeLoading || saving || addressEditing" (click)="confirm()">
         {{ route ? '確認外送' : '不使用地圖，直接選取' }}
       </button>
     </div>

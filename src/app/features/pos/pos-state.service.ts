@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
-import { applyRules, initialSelection, toppingLimit, unitCents } from '../../services/menu-rules';
+import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
 import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
@@ -46,6 +46,8 @@ export class PosStateService {
   selection = initialSelection();
   blocked: Record<number, string> = {};
   locked: Record<string, string> = {};
+  /** 溫度冰量按鈕：改選它會讓目前的加料違反規則的，鎖住並記下原因（先移除加料才能選）。 */
+  tempIceLocked: Partial<Record<TempIce, string>> = {};
   adjustment = '';
   checkoutOpen = false;
   payment: Payment = 'CASH';
@@ -55,6 +57,8 @@ export class PosStateService {
   pending: CreateOrder | null = null;
   lastOrder: Order | null = null;
   memberPickerOpen = false;
+  /** 從客人卡片按「修改地址」打開會員視窗：直接改地址。 */
+  editingAddress = false;
   member: Member | null = null;
   /** 外送的送達位置與路線距離；地圖服務失敗而略過時為 null。 */
   delivery: Delivery | null = null;
@@ -133,6 +137,7 @@ export class PosStateService {
     if (sizes.length && !sizes.includes(this.selection.size)) this.selection = { ...this.selection, size: sizes[0] };
     const result = applyRules(this.product, this.selection, this.rules);
     this.selection = result.selection; this.blocked = result.blocked; this.locked = result.locked;
+    this.tempIceLocked = tempIceLocks(this.product, this.selection, this.rules);
     this.adjustment = result.notices.join(' ');
   }
   choose(field: 'size' | 'tempIce' | 'sugar', value: string): void {
@@ -148,8 +153,18 @@ export class PosStateService {
     if (this.toppingCount(id) >= max) return `這種加料最多加 ${max} 份`;
     if (this.selection.toppingIds.length >= MAX_TOPPINGS_PER_CUP) return `一杯最多加 ${MAX_TOPPINGS_PER_CUP} 份加料`;
     const kinds = new Set(this.selection.toppingIds).size;
-    if (this.product && !this.selection.toppingIds.includes(id) && kinds >= toppingLimit(this.product, this.selection, this.rules)) return '已達加料種類上限';
+    const limit = this.product ? toppingLimitRule(this.product, this.selection, this.rules) : null;
+    if (limit && !this.selection.toppingIds.includes(id) && kinds >= limit.action_json.maxDistinct!) return limit.message;
     return '';
+  }
+  /** 溫度冰量下方的提示：哪些被鎖、為什麼，例如「熱、溫、常溫：紅萱粉粿、綠茶凍限冷飲」。 */
+  get tempIceLockHint(): string {
+    const byReason = new Map<string, string[]>();
+    for (const value of this.tempIceOptions) {
+      const reason = this.tempIceLocked[value];
+      if (reason) byReason.set(reason, [...(byReason.get(reason) ?? []), this.tempIces[value]]);
+    }
+    return [...byReason].map(([reason, names]) => `${names.join('、')}：${reason}`).join('；');
   }
   /** 一杯最多幾份加料（給畫面顯示「已加入 3／5 份」）。 */
   readonly maxToppingsPerCup = MAX_TOPPINGS_PER_CUP;
@@ -299,7 +314,20 @@ export class PosStateService {
   }
   onMemberSelected(selection: DeliverySelection): void {
     this.member = selection.member; this.delivery = selection.delivery;
-    this.source = 'PHONE_DELIVERY'; this.memberPickerOpen = false;
+    this.source = 'PHONE_DELIVERY'; this.memberPickerOpen = false; this.editingAddress = false;
+  }
+  /** 客人卡片的「修改地址」。 */
+  editDeliveryAddress(): void {
+    if (!this.member) return;
+    this.editingAddress = true; this.memberPickerOpen = true;
+  }
+  /** 客人卡片的「更換」：重新搜尋會員。 */
+  changeMember(): void {
+    this.editingAddress = false; this.memberPickerOpen = true;
+  }
+  /** 這張單的送達地址（臨時地址優先）。 */
+  get deliveryAddress(): string {
+    return this.delivery?.displayAddress || this.member?.address || '';
   }
   /** 電話外送時送出的會員、路線距離與臨時送達位置。 */
   private deliveryFields(): Pick<CreateOrder, 'memberPhone' | 'distance' | 'addressNote'> {
@@ -310,15 +338,15 @@ export class PosStateService {
       ...(this.delivery?.addressNote ? { addressNote: this.delivery.addressNote } : {})
     };
   }
-  onMemberDismissed(): void { this.memberPickerOpen = false; }
+  onMemberDismissed(): void { this.memberPickerOpen = false; this.editingAddress = false; }
   closeTransient(): void {
-    this.product = null; this.toppingPickerOpen = false; this.optionPickerOpen = false; this.checkoutOpen = false; this.memberPickerOpen = false;
+    this.product = null; this.toppingPickerOpen = false; this.optionPickerOpen = false; this.checkoutOpen = false; this.memberPickerOpen = false; this.editingAddress = false;
   }
   reset(): void {
     this.closeTransient(); this.hereMap.reset();
     this.member = null; this.delivery = null; this.menu = PREVIEW_MENU; this.rules = PREVIEW_RULES;
     this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = 'TAKE_OUT';
     this.category = ''; this.payment = 'CASH'; this.received = null; this.unpaid = false;
-    this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.adjustment = '';
+    this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.tempIceLocked = {}; this.adjustment = '';
   }
 }

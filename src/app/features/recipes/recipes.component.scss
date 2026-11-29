@@ -1,18 +1,14 @@
 @use '../../shared/workspace';
 
-.recipe-filters,
-.recipe-list {
-  max-width: 860px;
-}
-
 .recipe-filters {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 18px;
 
   .field {
     margin-bottom: 0;
+    flex: 1 1 260px;
+    max-width: 480px;
   }
 
   input,
@@ -27,15 +23,180 @@
   padding: 0;
   margin: 0;
   display: grid;
+  /* 占滿頁面寬度：螢幕寬時一排放多張，窄時一張一排 */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+
+.recipe-list > .recipe-state {
+  grid-column: 1 / -1;
+}
+
+/* 編輯配方：使用中／封存（總部） */
+.state-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+
+  legend {
+    font-weight: 650;
+    padding: 0;
+    margin-bottom: 8px;
+  }
+
+  small {
+    font-size: 0.8rem;
+  }
+}
+
+.state-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: #fff;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.selected {
+      background: #e3f1e6;
+      border-color: #1c6b3f;
+      color: #1c6b3f;
+    }
+
+    &.selected.archived {
+      background: #eceeed;
+      border-color: #6b7570;
+      color: #4f5853;
+    }
+
+    &:focus-within {
+      outline: 2px solid var(--primary-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  /* 隱藏的單選鈕：全站 input 預設 width: 100%，要縮到 1px，不然會撐出視窗外 */
+  input {
+    position: absolute;
+    inset: 0;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* 搜尋＋「顯示封存」 */
+.search-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toggle-archived {
+  min-height: 44px;
+
+  &.active {
+    background: #4f5853;
+    border-color: #4f5853;
+    color: #fff;
+  }
+}
+
+.archived-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eceeed;
+  color: #6b7570;
+  font-size: 0.75rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.recipe-item.archived strong {
+  color: #8a978e;
+}
+
+/* 分類：一次只看一個分類 */
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.recipe-row,
+.category-chip {
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-main);
+  font-weight: 600;
+  cursor: pointer;
+
+  small {
+    margin-left: 4px;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  &:hover:not(.active) {
+    background: #f3f8f4;
+  }
+
+  &.active {
+    background: #1c4b35;
+    border-color: #1c4b35;
+    color: #fff;
+
+    small {
+      color: #d8e8dd;
+    }
+  }
+}
+
+.search-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* 卡片：外框在 li 上，編輯按鈕放在卡片裡面 */
+.recipe-item,
 .recipe-state {
   background: white;
   border: 1px solid var(--border-color);
   border-radius: 16px;
+}
+
+.recipe-state {
   padding: 14px 18px;
+}
+
+.recipe-row {
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
 }
 
 .recipe-row {
@@ -109,20 +270,23 @@
 
 .recipe-item {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  overflow: hidden;
+
+  &:hover {
+    background: #f8faf6;
+  }
 
   .recipe-row {
     flex: 1;
+    min-width: 0;
+  }
+
+  .recipe-row:hover {
+    background: transparent;
   }
 }
 
-.recipe-quick-edit {
-  flex-shrink: 0;
-  align-self: center;
-  min-height: 44px;
-  padding-inline: 16px;
-}
 
 .portion-field {
   display: grid;
@@ -132,7 +296,7 @@
   padding-block: 5px;
 
   &.hq-row {
-    grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) auto auto auto auto;
   }
 }
 
@@ -191,7 +355,7 @@
 
 @media (max-width: 480px) {
   .portion-field.hq-row {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
   }
 
   .portion-field.hq-row .material-label {
@@ -202,4 +366,59 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
+}
+/* 編輯配方：隨冰量 */
+.liquid-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+/* 冰量表 */
+.liquid-intro {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.liquid-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+
+  .field {
+    margin-bottom: 12px;
+  }
+}
+
+.liquid-topping {
+  margin-top: 4px;
+}
+
+@media (max-width: 480px) {
+  .liquid-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.liquid-warn {
+  grid-column: 1 / -1;
+  color: #8a6335;
+  font-size: 0.78rem;
+}
+
+/* 份數後面的單位：「包（1公斤）」，太長就截斷 */
+.portion-unit {
+  max-width: 9.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.85rem;
 }
