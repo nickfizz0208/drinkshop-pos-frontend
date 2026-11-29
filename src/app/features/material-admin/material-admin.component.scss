@@ -69,8 +69,25 @@
   text-align: center;
 }
 
+.table-card {
+  container-type: inline-size;
+}
+
 .table-wrap {
-  overflow-x: auto;
+  position: relative;
+  max-height: 55dvh;
+  overflow: auto;
+}
+
+.table-scroll-hint {
+  display: none;
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+@container (width < 730px) {
+  .table-scroll-hint { display: block; }
 }
 
 .data-table {
@@ -80,6 +97,11 @@
   table-layout: fixed;
 
   th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-card-sub);
+    box-shadow: 0 1px var(--border-color);
     text-align: left;
     font-weight: 600;
     color: var(--text-muted);
@@ -102,7 +124,7 @@
 
   /* 成本（靠右）和用在之間留空隙，數字不會黏在一起 */
   .gap {
-    padding-left: 28px;
+    padding-left: 16px;
   }
 
   /* 文字和標籤排在同一行，每列高度一致 */
@@ -179,14 +201,34 @@
 .inventory-table {
   min-width: 980px;
 
-  .w-name { width: 15%; }
-  .w-category { width: 9%; }
-  .w-unit { width: 11%; }
-  .w-pack { width: 17%; }
+  .w-name { width: 16%; }
+  .w-category { width: 8%; }
+  .w-unit { width: 10%; }
+  .w-pack { width: 16%; }
   .w-cost { width: 10%; }
-  .w-usage { width: 16%; }
-  .w-status { width: 15%; }
-  .w-action { width: 7%; }
+  .w-usage { width: 22%; }
+  .w-status { width: 10%; }
+  .w-action { width: 8%; }
+}
+
+@container (730px <= width < 980px) {
+  .inventory-table {
+    min-width: 0;
+
+    .w-pack { width: 15%; }
+    .w-usage { width: 23%; }
+
+    th, td { padding-inline: 6px; }
+    .gap { padding-left: 12px; }
+    td { overflow-wrap: anywhere; }
+    .inline { white-space: normal; }
+    .inline { flex-wrap: wrap; gap: 2px 6px; }
+    .link-text { white-space: nowrap; }
+  }
+}
+
+.inventory-table .cost {
+  white-space: nowrap;
 }
 
 /* 「顯示封存」切換鈕：按下時是深灰底 */

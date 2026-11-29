@@ -64,13 +64,30 @@ th { background: var(--bg-card-sub); font-weight: 600; white-space: nowrap; font
 .t-hot { background: var(--t-hot); } .t-room { background: var(--t-room); } .t-iceFree { background: var(--t-iceFree); } .t-iced { background: var(--t-iced); }
 .s-none { background: var(--s-none); } .s-low { background: var(--s-low); } .s-half { background: var(--s-half); } .s-full { background: var(--s-full); }
 
-.dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.dist-grid { --dist-value-width: 105px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .dist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.dist li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 7.5em; align-items: center; gap: 10px; font-size: 14px; }
+.dist li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) var(--dist-value-width); align-items: center; gap: 10px; font-size: 14px; line-height: 1.5; }
 .dist-track { height: 10px; border-radius: 4px; background: var(--bg-card-sub); overflow: hidden; }
 .dist-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--primary-accent); }
-.dist-val { text-align: end; font-variant-numeric: tabular-nums; }
-.dist-val small { color: var(--text-muted); margin-left: 4px; }
+.dist-val {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  align-items: baseline;
+  gap: 8px;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dist-val small { color: var(--text-muted); }
+.dist-total { flex: 0 0 var(--dist-value-width); font-size: 14px; }
+.dist-total-anchor {
+  justify-self: end;
+  position: relative;
+
+  // 以一位數杯數的文字寬度，對齊右靠欄位中「0 杯」的起點。
+  &::before { content: '0 杯'; visibility: hidden; }
+  .muted { position: absolute; inset-inline-start: 0; }
+}
 
 .mini-switch { display: inline-flex; background: #edf2ee; padding: 3px; border-radius: 10px; gap: 3px; }
 .mini-switch button { border: 0; background: transparent; min-height: 36px; padding: 6px 14px; border-radius: 8px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
@@ -98,5 +115,7 @@ th { background: var(--bg-card-sub); font-weight: 600; white-space: nowrap; font
 }
 @media (max-width: 500px) {
   .detail-filters .period { margin-left: 0; width: 100%; }
-  .dist li { grid-template-columns: 4.5em minmax(0, 1fr) 6.5em; font-size: 13px; }
+  .dist-grid { --dist-value-width: 85px; }
+  .dist-total { font-size: 13px; }
+  .dist li { grid-template-columns: 4.5em minmax(0, 1fr) var(--dist-value-width); font-size: 13px; }
 }

@@ -44,14 +44,15 @@
 
   @if (tab === 'inventory') {
     <div class="card table-card">
-      <div class="table-wrap">
+      <p class="table-scroll-hint" id="inventory-scroll-hint">左右滑動表格可查看其餘欄位</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="原料表格" aria-describedby="inventory-scroll-hint">
         <table class="data-table inventory-table">
           <colgroup>
             <col class="w-name"><col class="w-category"><col class="w-unit"><col class="w-pack"><col class="w-cost">
             <col class="w-usage"><col class="w-status"><col class="w-action">
           </colgroup>
           <thead>
-            <tr><th>原料</th><th>分類</th><th>單位</th><th>包裝</th><th class="num">成本</th><th class="gap">用在</th><th>狀態</th><th><span class="sr-only">操作</span></th></tr>
+            <tr><th>原料</th><th>分類</th><th>單位</th><th>包裝</th><th>成本</th><th class="gap">用在</th><th>狀態</th><th><span class="sr-only">操作</span></th></tr>
           </thead>
           <tbody>
             @for (i of filteredInventories; track i.inventoryId) {
@@ -60,8 +61,8 @@
                 <td>{{ i.category || '未分類' }}</td>
                 <td><span class="inline">{{ i.baseUnit }}@if (sizeText(i)) { <small class="unit-note" [title]="sizeText(i)">{{ sizeText(i) }}</small> }</span></td>
                 <td><span class="inline">{{ packText(i) }}@if (i.displayByPack) { <small class="tag">包裝顯示</small> }</span></td>
-                <td class="num">{{ i.unitCost !== null ? '$' + i.unitCost + ' / ' + i.baseUnit : '—' }}</td>
-                <td class="usage gap">{{ usage(i) }}</td>
+                <td class="cost">{{ i.unitCost !== null ? '$' + i.unitCost + ' / ' + i.baseUnit : '—' }}</td>
+                <td class="usage gap" [title]="usage(i)">{{ usage(i) }}</td>
                 <td>
                   <span class="inline">
                     <span class="pill" [attr.data-state]="stateOf(i)">{{ stateLabels[stateOf(i)] }}</span>

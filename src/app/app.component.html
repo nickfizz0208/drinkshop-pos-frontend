@@ -165,12 +165,36 @@
       @case ('inventory-count') { @if (!isHq) { <app-inventory-count /> } }
       @case ('sale-status') { <app-sale-status /> }
       @case ('material-consumption') { @if (consumptionAllowed) { <app-material-consumption /> } }
-      @case ('hq-report') { @if (isHq) { <app-hq-report /> } }
-      @case ('store-admin') { @if (isHq) { <app-store-admin /> } }
-      @case ('hq-inventory') { @if (isHq) { <app-material-admin mode="inventory" /> } }
-      @case ('hq-preps') { @if (isHq) { <app-material-admin mode="prep" /> } }
-      @case ('hq-toppings') { @if (isHq) { <app-topping-admin /> } }
-      @case ('hq-rules') { @if (isHq) { <app-rule-admin /> } }
+      @case ('hq-report') { @if (isHq) {
+        @defer (on immediate) { <app-hq-report /> }
+        @loading { <p role="status">正在載入營運報表…</p> }
+        @error { <p role="alert">無法載入營運報表，請重新整理。</p> }
+      } }
+      @case ('store-admin') { @if (isHq) {
+        @defer (on immediate) { <app-store-admin /> }
+        @loading { <p role="status">正在載入分店管理…</p> }
+        @error { <p role="alert">無法載入分店管理，請重新整理。</p> }
+      } }
+      @case ('hq-inventory') { @if (isHq) {
+        @defer (on immediate) { <app-material-admin mode="inventory" /> }
+        @loading { <p role="status">正在載入原料…</p> }
+        @error { <p role="alert">無法載入原料，請重新整理。</p> }
+      } }
+      @case ('hq-preps') { @if (isHq) {
+        @defer (on immediate) { <app-material-admin mode="prep" /> }
+        @loading { <p role="status">正在載入半成品…</p> }
+        @error { <p role="alert">無法載入半成品，請重新整理。</p> }
+      } }
+      @case ('hq-toppings') { @if (isHq) {
+        @defer (on immediate) { <app-topping-admin /> }
+        @loading { <p role="status">正在載入加料…</p> }
+        @error { <p role="alert">無法載入加料，請重新整理。</p> }
+      } }
+      @case ('hq-rules') { @if (isHq) {
+        @defer (on immediate) { <app-rule-admin /> }
+        @loading { <p role="status">正在載入衝突設定…</p> }
+        @error { <p role="alert">無法載入衝突設定，請重新整理。</p> }
+      } }
       @case ('recipes') { @if (canViewRecipes) { <app-recipes /> } }
       }
       }

@@ -249,22 +249,26 @@
 
   <div class="dist-grid">
     <div class="card">
-      <div class="card-head"><h3>冷熱冰量</h3><span class="muted">共 {{ d.totalCups }} 杯</span></div>
+      <div class="card-head"><h3>冷熱冰量</h3>
+        <span class="dist-val dist-total"><span class="dist-total-anchor"><span class="muted">共 {{ d.totalCups }} 杯</span></span></span>
+      </div>
       <ul class="dist">
         @for (c of d.tempIce; track c.key) {
         <li><span class="dist-label">{{ tempLabels[c.key] }}</span>
           <span class="dist-track"><span class="dist-fill" [style.width.%]="c.cups / max(d.tempIce) * 100"></span></span>
-          <span class="dist-val">{{ c.cups }} 杯 <small>{{ pct(c.cups, d.totalCups) }}%</small></span></li>
+          <span class="dist-val"><span>{{ c.cups }} 杯</span><small>{{ pct(c.cups, d.totalCups) }}%</small></span></li>
         }
       </ul>
     </div>
     <div class="card">
-      <div class="card-head"><h3>甜度</h3><span class="muted">共 {{ d.totalCups }} 杯</span></div>
+      <div class="card-head"><h3>甜度</h3>
+        <span class="dist-val dist-total"><span class="dist-total-anchor"><span class="muted">共 {{ d.totalCups }} 杯</span></span></span>
+      </div>
       <ul class="dist">
         @for (c of d.sugar; track c.key) {
         <li><span class="dist-label">{{ sugarLabels[c.key] }}</span>
           <span class="dist-track"><span class="dist-fill" [style.width.%]="c.cups / max(d.sugar) * 100"></span></span>
-          <span class="dist-val">{{ c.cups }} 杯 <small>{{ pct(c.cups, d.totalCups) }}%</small></span></li>
+          <span class="dist-val"><span>{{ c.cups }} 杯</span><small>{{ pct(c.cups, d.totalCups) }}%</small></span></li>
         }
       </ul>
     </div>

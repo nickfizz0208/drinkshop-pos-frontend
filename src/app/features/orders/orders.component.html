@@ -22,8 +22,14 @@
             正在讀取訂單…</p> } @else { @for (order of state.visibleOrders; track order.order_id) { <button class="order-row"
             [class.selected]="state.selectedOrder?.order_id === order.order_id" [disabled]="ui.busy"
             (click)="state.showOrder(order.order_id)">
-            <div><strong>#{{ order.order_id }}</strong><span class="status-tag" [attr.data-status]="order.status">{{
-                state.statuses[order.status] || order.status }}</span></div>
+            <div class="order-row-heading">
+              <strong>#{{ order.order_id }}</strong>
+              @if (order.status !== 'CANCELLED' && order.status !== 'WASTED' && !state.isPaid(order)) {
+                <span class="status-tag" data-status="UNPAID">待收款</span>
+              } @else {
+                <span class="status-tag" [attr.data-status]="order.status">{{ state.statuses[order.status] || order.status }}</span>
+              }
+            </div>
             <p>{{ state.sources[order.source] }} / {{ state.paymentText(order) }} / {{ state.time(order.created_at) }}</p>
             <div><span>品項金額</span><strong>保留 {{ state.money(order.total) }}</strong></div>@if (state.isPaid(order)) { <p>淨收款 {{
               state.money(state.netReceived(order)) }}</p> }

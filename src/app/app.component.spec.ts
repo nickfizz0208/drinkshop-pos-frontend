@@ -445,22 +445,30 @@ describe('POS 工作台', () => {
     expect(dialog.textContent).toContain('儲存配方');
     [...dialog.querySelectorAll<HTMLButtonElement>('.recipe-actions button')].find(b => b.textContent?.includes('取消'))!.click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-recipes dialog[open]')).toBeNull();
   });
 
   it('結帳就完成：先顯示當日訂單（完成、取消），還沒完成的放在「未完成」', () => {
     const fixture = TestBed.createComponent(AppComponent);
     ui.preview = false; ui.view = 'orders';
     orders.orderList = ['PENDING', 'MAKING', 'DONE', 'PICKED_UP', 'CANCELLED'].map((status, i) => ({ ...ORDER, order_id: i + 1, status }));
+    orders.orderList[0].payment_status = 'UNPAID';
+    orders.orderList[4].payment_status = 'UNPAID';
     fixture.detectChanges();
     expect(orders.visibleOrders.map(o => o.status)).toEqual(['PICKED_UP', 'CANCELLED']);
     expect(orders.orderCount('history')).toBe(2); expect(orders.orderCount('active')).toBe(3);
     const tabs = fixture.nativeElement.querySelectorAll('.order-tabs button') as NodeListOf<HTMLButtonElement>;
     expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['當日訂單 2', '未完成 3']);
+    const badgeLabels = () => Array.from(
+      fixture.nativeElement.querySelectorAll('.order-row-heading .status-tag') as NodeListOf<HTMLElement>,
+      badge => badge.textContent?.trim()
+    );
+    expect(badgeLabels()).toEqual(['已完成', '已取消']);
     tabs[1].click(); fixture.detectChanges();
     expect(orders.visibleOrders.map(o => o.status)).toEqual(['PENDING', 'MAKING', 'DONE']);
     expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
     expect(fixture.nativeElement.querySelectorAll('.order-row').length).toBe(3);
+    expect(badgeLabels()).toEqual(['待收款', '製作中', '待取餐']);
   });
   it('已收款的未完成訂單按「完成」，移到當日訂單', async () => {
     await signIn(); orders.orderTab = 'active';
@@ -531,9 +539,10 @@ describe('POS 工作台', () => {
     orders.refundInput = 10.25; orders.refundConfirmed = false; await orders.confirmCancel(); expect(api.cancel).not.toHaveBeenCalled();
     orders.refundConfirmed = true; await orders.confirmCancel(); expect(api.cancel.calls.mostRecent().args[2].refundAmount).toBe(10.25);
   });
-  it('取消視窗不再顯示原料損耗估算（飲品不計原料成本）', async () => {
+  it('取消視窗引導店員另行登記原料報廢', async () => {
     prepareCancel(); const view = TestBed.createComponent(OrdersComponent); view.detectChanges(); await view.whenStable(); view.detectChanges();
-    expect(view.nativeElement.textContent).toContain('不計原料成本');
+    expect(view.nativeElement.textContent).toContain('取消後不記飲品損耗');
+    expect(view.nativeElement.textContent).toContain('原料報廢回報');
     expect(view.nativeElement.textContent).not.toContain('原料損耗估算');
   });
   it('稍後收款會使用原訂單編號並更新詳情', async () => {

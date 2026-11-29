@@ -385,27 +385,38 @@
 
 /* 分店篩選與各分店營運比較 */
 .store-filter {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
   margin-top: 12px;
   min-width: 0;
 
   select {
-    flex: 1 1 0;
     min-width: 0;
-    max-width: 200px;
-    min-height: 36px;
-    padding: 4px 8px;
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 12px;
     text-overflow: ellipsis;
   }
   select:disabled { opacity: 0.55; }
-  .button { flex: none; white-space: nowrap; }
+  .button { grid-column: 1 / -1; justify-self: start; }
 }
 
-.store-filter-label { font-weight: 600; flex: none; white-space: nowrap; }
-.store-filter-sep { color: #8a978e; font-size: 1.1rem; flex: none; }
+.store-filter-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .store-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .store-filter { grid-template-columns: minmax(0, 1fr); }
+}
 .store-place { color: #5b6b60; white-space: nowrap; }
 .store-banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 

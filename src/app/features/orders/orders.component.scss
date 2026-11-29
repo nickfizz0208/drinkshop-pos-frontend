@@ -83,6 +83,12 @@
   gap: 12px;
 }
 
+.order-row > .order-row-heading {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .order-row p {
   font-size: 12px;
   color: var(--text-muted);
@@ -102,12 +108,14 @@
   white-space: nowrap;
 }
 
-.status-tag[data-status=MAKING] {
+.status-tag[data-status=MAKING],
+.status-tag[data-status=UNPAID] {
   background: #fff1d7;
   color: var(--warning-color);
 }
 
-.status-tag[data-status=DONE] {
+.status-tag[data-status=DONE],
+.status-tag[data-status=PICKED_UP] {
   background: #e6f3df;
   color: var(--text-muted);
 }

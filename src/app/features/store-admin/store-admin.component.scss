@@ -35,19 +35,40 @@
 
 .group-title { margin: 0 0 10px; font-size: 1rem; small { color: var(--text-muted); font-weight: 400; margin-left: 6px; } }
 
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; max-height: 55dvh; overflow: auto; }
 .store-table {
   width: 100%;
+  min-width: 680px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.9rem;
 
-  th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 8px 10px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
-  td { padding: 10px; border-bottom: 1px solid #eef2ec; vertical-align: middle; }
+  .store-name-col { width: 20%; }
+  .store-city-col { width: 12%; }
+  .store-address-col { width: 30%; }
+  .store-status-col { width: 10%; }
+  .store-action-col { width: 8%; }
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-card-sub);
+    box-shadow: 0 1px var(--border-color);
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+  td { padding: 10px; border-bottom: 1px solid #eef2ec; vertical-align: middle; overflow-wrap: anywhere; }
   tbody tr { cursor: pointer; }
   tbody tr:hover, tbody tr:focus-visible { background: #f3f8f4; outline: none; }
   tr.inactive td { color: #8a978e; }
   .code { margin-left: 8px; font-size: 0.78rem; padding: 1px 6px; border-radius: 6px; background: #eef2ec; color: #4f6356; }
-  .addr { min-width: 180px; small { display: block; color: var(--text-muted); } }
+  .addr small { display: block; color: var(--text-muted); }
+  .center { text-align: center; white-space: nowrap; }
   .num { text-align: right; white-space: nowrap; }
 }
 

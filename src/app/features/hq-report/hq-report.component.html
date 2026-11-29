@@ -21,29 +21,29 @@
       <p class="subtitle" role="status">{{ storeLookupError }}</p>
     } @else {
     <div class="store-filter" role="group" aria-label="選擇分店範圍">
-      <span class="store-filter-label">分店</span>
+      <label class="store-filter-field"><span>區域</span>
       <select aria-label="選擇區域" [ngModel]="selectedRegion" (ngModelChange)="selectRegion($event)" [disabled]="loading">
         <option [ngValue]="null">全部區域（{{ stores.length }} 間）</option>
         @for (r of regions; track r.name) {
           <option [ngValue]="r.name">{{ r.name }}（{{ r.count }}）</option>
         }
-      </select>
-      <span class="store-filter-sep" aria-hidden="true">›</span>
+      </select></label>
+      <label class="store-filter-field"><span>縣市</span>
       <select aria-label="選擇縣市" [ngModel]="selectedCity" (ngModelChange)="selectCity($event)" [disabled]="loading || selectedRegion === null">
         <option [ngValue]="null">{{ selectedRegion === null ? '先選區域' : '全部縣市' }}</option>
         @for (c of cities; track c.key) {
           <option [ngValue]="c.key">{{ c.label }}（{{ c.count }}）</option>
         }
-      </select>
-      <span class="store-filter-sep" aria-hidden="true">›</span>
+      </select></label>
+      <label class="store-filter-field"><span>分店</span>
       <select aria-label="選擇分店" [ngModel]="selectedStoreId" (ngModelChange)="selectStore($event)" [disabled]="loading || selectedCity === null">
         <option [ngValue]="null">{{ selectedCity === null ? '先選縣市' : '全部分店' }}</option>
         @for (st of cityStores; track st.storeId) {
           <option [ngValue]="st.storeId">{{ st.name }}{{ st.active ? '' : '（停用）' }}</option>
         }
-      </select>
+      </select></label>
       @if (selectedRegion !== null) {
-        <button type="button" class="button secondary small" (click)="clearScope()" [disabled]="loading">清除</button>
+        <button type="button" class="button secondary small" (click)="clearScope()" [disabled]="loading">清除分店篩選</button>
       }
     </div>
     }

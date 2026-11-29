@@ -37,16 +37,23 @@
   @for (g of groups; track g.region) {
     <div class="card table-card">
       <h3 class="group-title">{{ g.region }} <small>{{ g.stores.length }} 間</small></h3>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="g.region + '分店清單'">
         <table class="store-table">
+          <colgroup>
+            <col class="store-name-col">
+            <col class="store-city-col">
+            <col class="store-address-col">
+            <col class="store-status-col" span="3">
+            <col class="store-action-col">
+          </colgroup>
           <thead>
             <tr>
               <th>分店</th>
               <th>縣市</th>
               <th>地址／電話</th>
-              <th>員工</th>
-              <th>今天</th>
-              <th>外送座標</th>
+              <th class="center">員工</th>
+              <th class="center">今天</th>
+              <th class="center">外送座標</th>
               <th><span class="sr-only">操作</span></th>
             </tr>
           </thead>
@@ -62,9 +69,9 @@
                   <span>{{ s.address || '—' }}</span>
                   @if (s.phone) { <small>{{ s.phone }}</small> }
                 </td>
-                <td class="num">{{ s.staffCount }}</td>
-                <td><span class="pill" [attr.data-state]="s.active ? (s.todayShift || 'NONE') : 'INACTIVE'">{{ shiftLabel(s) }}</span></td>
-                <td>@if (s.lat !== null) { <span class="ok-text">已設定</span> } @else { <span class="warn-text">未設定</span> }</td>
+                <td class="center">{{ s.staffCount }}</td>
+                <td class="center"><span class="pill" [attr.data-state]="s.active ? (s.todayShift || 'NONE') : 'INACTIVE'">{{ shiftLabel(s) }}</span></td>
+                <td class="center">@if (s.lat !== null) { <span class="ok-text">已設定</span> } @else { <span class="warn-text">未設定</span> }</td>
                 <td class="num"><span class="link-text">查看 ›</span></td>
               </tr>
             }
