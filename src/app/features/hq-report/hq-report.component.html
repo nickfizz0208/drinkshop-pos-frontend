@@ -86,18 +86,6 @@
     }
   </div>
 
-  <div class="report-tabs" role="tablist" aria-label="報表分頁">
-    @for (t of tabs; track t.key) {
-      <button type="button" role="tab" class="report-tab" [class.active]="tab === t.key" [attr.aria-selected]="tab === t.key"
-        (click)="tab = t.key">{{ t.label }}</button>
-    }
-  </div>
-
-  @if (tab !== 'overview') {
-    @if (!rangeError) {
-      <app-hq-detail [view]="tab" [from]="detailFrom" [to]="detailTo" [storeIds]="scopeStoreIds" />
-    }
-  } @else {
   @if (error) {
     <div class="card error-box" role="alert">
       <p>{{ error }}</p>
@@ -232,6 +220,5 @@
         }
       </div>
     </div>
-  }
   }
 </section>
