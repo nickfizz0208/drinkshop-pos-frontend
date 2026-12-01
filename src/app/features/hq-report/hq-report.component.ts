@@ -3,11 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { HqReportResponse, HqStore, HqStoreRow, HqTopProduct, HqTrendPoint } from '../../models/hq-report';
 import { money } from '../../models/pos';
 import { PosApiService, errorMessage, hqFeatureError } from '../../services/pos-api.service';
-import { HqDetailComponent } from './hq-detail/hq-detail.component';
 
 @Component({
   selector: 'app-hq-report',
-  imports: [FormsModule, HqDetailComponent],
+  imports: [FormsModule],
   templateUrl: './hq-report.component.html',
   styleUrl: './hq-report.component.scss'
 })
@@ -23,22 +22,6 @@ export class HqReportComponent implements OnInit {
   readonly MAX_RANGE_DAYS = 92;
   readonly rangePresets: { label: string; days: number }[] = [
     { label: '近 7 天', days: 7 }, { label: '近 14 天', days: 14 }, { label: '近 30 天', days: 30 }, { label: '近 90 天', days: 90 }];
-  /** 分頁：總覽（營收、熱銷、分店比較）、飲品、加料、客製、冷熱甜度。總覽以外都讀 /api/hq-reports/details。 */
-  tab: 'overview' | 'products' | 'toppings' | 'options' | 'tempSugar' = 'overview';
-  readonly tabs: { key: 'overview' | 'products' | 'toppings' | 'options' | 'tempSugar'; label: string }[] = [
-    { key: 'overview', label: '總覽' }, { key: 'products', label: '飲品' }, { key: 'toppings', label: '加料' },
-    { key: 'options', label: '客製' }, { key: 'tempSugar', label: '冷熱甜度' }];
-  /** 細項分頁的期間：日＝那一天；月＝那個月的第一天到最後一天。 */
-  get detailFrom(): string {
-    if (this.mode === 'range') return this.rangeFrom;
-    return this.mode === 'day' ? this.selectedDate : `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}-01`;
-  }
-  get detailTo(): string {
-    if (this.mode === 'range') return this.rangeTo;
-    if (this.mode === 'day') return this.selectedDate;
-    const last = new Date(Number(this.selectedYear), Number(this.selectedMonth), 0).getDate();
-    return `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
-  }
   selectedDate = this.todayString();
   selectedYear = new Date().getFullYear();
   selectedMonth = new Date().getMonth() + 1;
