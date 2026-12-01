@@ -7,6 +7,10 @@
     }
     @if (notice) { <span class="chip success" role="status">✓ {{ notice }}</span> }
     @if (shiftMessage) { <span class="chip pending">● {{ shiftMessage }}</span> }
+    @if (canSetPin && pinSet === false) { <span class="chip pending">● 還沒設定打卡密碼，設定後才能在 POS 機打卡</span> }
+    @if (canSetPin) {
+    <button type="button" class="button small secondary" [disabled]="busy" (click)="openPinForm()">{{ pinSet ? '修改打卡密碼' : '設定打卡密碼' }}</button>
+    }
   </div>
   }
 </div>
@@ -48,6 +52,9 @@
       </div>
       }
     </div>
+    @if (selectedPinMissing) {
+    <p class="hint pin-missing">這位員工還沒設定打卡密碼：請用自己的帳號登入，到「打卡」頁設定後再打卡。</p>
+    }
     }
 
     <button class="button punch-button" [class.primary]="!selectedOnDuty" [class.out]="!!selectedOnDuty"
@@ -89,8 +96,16 @@
           </select>
           <button class="text-button" [disabled]="loading" (click)="changeViewMonth()">重新整理</button>
         }
+        <!-- 防假卡（064）：修改紀錄、重設打卡密碼 -->
+        <button type="button" class="button small secondary" [disabled]="busy" (click)="openAudit()">修改紀錄</button>
+        @if (isManager && pos.staff()?.level === 'MANAGER') {
+        <button type="button" class="button small secondary" [disabled]="busy" (click)="openResetForm()">重設打卡密碼</button>
+        }
       </div>
     </header>
+    @if (staffWithoutPin.length) {
+    <p class="hint pin-missing">還沒設定打卡密碼（不能打卡）：{{ staffWithoutPinNames }}</p>
+    }
 
     @if (sortedRecords.length) {
     <ul class="record-list" [class.month-mode]="viewMode === 'month'">
@@ -201,6 +216,14 @@
     @if (!isPosAccount && c.staffId !== myStaffId) {
     <p class="confirm-warn">⚠ 目前登入的是 {{ pos.staff()?.name }}，不是 {{ c.name }}</p>
     }
+    <!-- 打卡密碼（064）：只有本人知道，防止代打卡 -->
+    <label class="pin-field">{{ c.name }} 的打卡密碼
+      <!-- 不接小鍵盤元件：它會把數字顯示出來，整數模式也會吃掉開頭的 0；平板用系統的數字鍵盤 -->
+      <input type="password" inputmode="numeric" autocomplete="off" maxlength="6"
+          name="punch-pin" [(ngModel)]="c.pin" placeholder="4～6 位數字" [disabled]="busy" (keydown.enter)="punch()"
+          [attr.aria-invalid]="c.error ? true : null">
+    </label>
+    @if (c.error) { <p class="alert error" role="alert">{{ c.error }}</p> }
     <div class="modal-actions">
       <button type="button" class="button secondary" [disabled]="busy" (click)="confirmPunch = null">不是我，取消</button>
       <span class="spacer"></span>
@@ -222,6 +245,9 @@
     @if (!f.onDuty) {
     <label>下班時間<input type="datetime-local" name="out" [(ngModel)]="f.clockOutAt" [disabled]="busy"></label>
     }
+    <label>修改原因<input type="text" name="reason" [(ngModel)]="f.reason" maxlength="100" required
+        placeholder="例如：忘記打下班、系統故障" [disabled]="busy"></label>
+    <p class="muted small">修改、刪除都會留下紀錄（誰、什麼時候、改了什麼、原因），總部查得到。</p>
     <div class="modal-actions">
       <button type="button" class="button danger-outline" [disabled]="busy" (click)="removeRecord()">刪除</button>
       <span class="spacer"></span>
@@ -229,5 +255,77 @@
       <button type="submit" class="button primary" [disabled]="busy">{{ busy ? '儲存中…' : '儲存' }}</button>
     </div>
   </form>
+</app-modal>
+}
+
+<!-- 設定自己的打卡密碼（064） -->
+@if (pinForm; as f) {
+<app-modal title="設定打卡密碼" subtitle="TIME CLOCK · 打卡" [busy]="busy" [closeOnBackdrop]="false" (dismissed)="pinForm = null">
+  <form class="modal-body" (ngSubmit)="savePin()">
+    @if (f.error) { <p class="alert error" role="alert">{{ f.error }}</p> }
+    <p class="muted small">在 POS 機打卡時要輸入這組密碼，請不要告訴別人。4～6 位數字，不能用 0000、1234 這種一猜就中的。</p>
+    <label>登入密碼（確認是本人）<input type="password" name="password" autocomplete="current-password" [(ngModel)]="f.password" [disabled]="busy"></label>
+    <label>新的打卡密碼<input type="password" name="pin" inputmode="numeric" autocomplete="new-password" maxlength="6" [(ngModel)]="f.pin" [disabled]="busy"></label>
+    <label>再輸入一次<input type="password" name="pin2" inputmode="numeric" autocomplete="new-password" maxlength="6" [(ngModel)]="f.pin2" [disabled]="busy"></label>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button type="button" class="button secondary" [disabled]="busy" (click)="pinForm = null">取消</button>
+      <button type="submit" class="button primary" [disabled]="busy">{{ busy ? '儲存中…' : '儲存' }}</button>
+    </div>
+  </form>
+</app-modal>
+}
+
+<!-- 店長重設員工的打卡密碼（064）：只能清掉，員工要自己重新設定 -->
+@if (resetForm; as f) {
+<app-modal title="重設打卡密碼" subtitle="TIME CLOCK · 打卡" [busy]="busy" [closeOnBackdrop]="false" (dismissed)="resetForm = null">
+  <form class="modal-body" (ngSubmit)="resetPin()">
+    @if (f.error) { <p class="alert error" role="alert">{{ f.error }}</p> }
+    <p class="muted small">員工忘記打卡密碼時使用。重設後他要用自己的帳號登入重新設定，設定前不能打卡。這個操作會留在修改紀錄。</p>
+    <label>員工
+      <select name="staff" [(ngModel)]="f.staffId" [disabled]="busy">
+        <option [ngValue]="null">請選擇員工</option>
+        @for (s of staff; track s.staffId) { <option [ngValue]="s.staffId">{{ s.name }}{{ s.clockPinSet === false ? '（未設定）' : '' }}</option> }
+      </select>
+    </label>
+    <label>原因<input type="text" name="reason" maxlength="100" [(ngModel)]="f.reason" placeholder="例如：員工忘記密碼" [disabled]="busy"></label>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button type="button" class="button secondary" [disabled]="busy" (click)="resetForm = null">取消</button>
+      <button type="submit" class="button primary" [disabled]="busy">{{ busy ? '處理中…' : '重設' }}</button>
+    </div>
+  </form>
+</app-modal>
+}
+
+<!-- 打卡修改紀錄（064）：店長修改、刪除打卡，重設打卡密碼 -->
+@if (auditOpen) {
+<app-modal title="打卡修改紀錄" subtitle="TIME CLOCK · 打卡" [wide]="true" (dismissed)="auditOpen = false">
+  <div class="modal-body audit-body">
+    <div class="audit-filter">
+      <input type="month" aria-label="查看月份" [(ngModel)]="auditMonth" (change)="loadAudit()" [disabled]="auditLoading">
+      <span class="muted small">只會新增、不能修改或刪除</span>
+    </div>
+    @if (auditError) { <p class="alert error" role="alert">{{ auditError }}</p> }
+    @if (auditLoading) { <p class="muted">讀取中…</p> }
+    @else if (auditRows.length) {
+    <table class="audit-table">
+      <thead><tr><th>時間</th><th>誰改的</th><th>員工</th><th>動作</th><th>修改前</th><th>修改後</th><th>原因</th></tr></thead>
+      <tbody>
+        @for (a of auditRows; track a.logId) {
+        <tr [class.delete]="a.action === 'DELETE'">
+          <td>{{ auditWhen(a.changedAt) }}</td>
+          <td>{{ a.changedByName }}</td>
+          <td>{{ a.staffName }}@if (a.businessDate) { <small>{{ shortDate(a.businessDate) }}</small> }</td>
+          <td>{{ auditActionLabel(a) }}</td>
+          <td>{{ a.action === 'PIN_RESET' ? '—' : auditRange(a.oldClockInAt, a.oldClockOutAt) }}</td>
+          <td>{{ a.action === 'UPDATE' ? auditRange(a.newClockInAt, a.newClockOutAt) : a.action === 'DELETE' ? '（已刪除）' : '—' }}</td>
+          <td class="reason">{{ a.reason }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+    } @else { <p class="muted">這個月沒有修改紀錄。</p> }
+  </div>
 </app-modal>
 }

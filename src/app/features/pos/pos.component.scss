@@ -987,7 +987,12 @@
 
 .customizer-stepper {
   display: flex;
+  align-items: center;
   gap: 4px;
+  /* 小鍵盤按鈕跟 －、＋ 一樣大 */
+  --numpad-size: 48px;
+  --numpad-radius: var(--radius-sm);
+  --numpad-bg: var(--bg-card);
 }
 
 .customizer-stepper button {
@@ -1037,18 +1042,101 @@
 
 /* ========== 結帳視窗 ========== */
 
-.checkout-summary {
-  margin-bottom: 16px;
+// 左右兩欄：左邊明細、右邊收款。整個視窗不捲；明細太多時只有左欄自己捲
+.checkout-modal {
+  --modal-wide: 900px;
+}
+
+.checkout-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  min-height: 0;
+  padding-block: 18px;
+
+  // 窄螢幕：改成上下一欄，內容區整個捲
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    overflow: auto;
+  }
 }
 
 .checkout-items {
-  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow-wrap: anywhere;
 }
 
 .checkout-items h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
   margin: 0 0 8px;
   font-size: 15px;
+}
+
+.checkout-items h3 small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.checkout-items .checkout-list {
+  min-height: 0;
+  overflow: auto;
+}
+
+.checkout-pay {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+
+  .alert {
+    margin: 0 0 12px;
+  }
+
+  .checkout-summary {
+    margin-bottom: 18px;
+    padding-block: 12px;
+  }
+
+  fieldset {
+    margin-bottom: 16px;
+  }
+
+  .small-copy {
+    margin: 0;
+  }
+}
+
+// 實收現金和預計找零同一行
+.cash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 12px;
+
+  .field {
+    margin: 0;
+  }
+
+  .change-line {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .change-line strong {
+    font-size: 22px;
+    color: var(--text-main);
+  }
 }
 
 .checkout-list {
@@ -1088,32 +1176,4 @@
 
 .checkout-items>.checkout-note {
   margin-top: 8px;
-}
-
-/* ========== 送單成功卡片 ========== */
-
-.success-card {
-  flex: none;
-  background: #eef5e6;
-  border: 1px solid #cfdcbe;
-  padding: 25px;
-  border-radius: 16px;
-  margin-top: 25px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  @media (max-width: 760px) {
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-}
-
-.success-card h2 {
-  font-size: 20px;
-}
-
-.success-card p:last-child {
-  margin: 0;
-  font-size: 14px;
 }

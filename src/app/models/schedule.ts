@@ -1,6 +1,7 @@
 // 排班相關型別：對應後端 /api/schedule 與 /api/staff。時間格式：日期 YYYY-MM-DD，時間 HH:mm:ss。
 
-export interface StaffOption { staffId: number; name: string; level: string; }
+/** clockPinSet：有沒有設定打卡密碼（064）；沒設定的人不能打卡。舊後端沒有這個欄位＝不知道。 */
+export interface StaffOption { staffId: number; name: string; level: string; clockPinSet?: boolean; }
 
 /** 排班標籤（取代班別）：開班、支援、收班、休息…不帶時間，一段班可以貼多個。description 是說明，例如休息半小時。 */
 export interface ScheduleTag { tagId: number; name: string; description: string | null; active: boolean; }

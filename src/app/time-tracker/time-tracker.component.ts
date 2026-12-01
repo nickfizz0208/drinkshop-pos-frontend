@@ -4,12 +4,16 @@ import { ModalComponent } from '../shared/modal.component';
 import { PosApiService, errorMessage } from '../services/pos-api.service';
 import { ScheduleApiService } from '../services/schedule-api.service';
 import { TimeClockApiService } from '../services/time-clock-api.service';
-import { ClockRecord, ShiftStatus } from '../models/time-clock';
+import { ClockAuditEntry, ClockRecord, ShiftStatus } from '../models/time-clock';
 import { StaffOption } from '../models/schedule';
 
-interface EditForm { record: ClockRecord; clockInAt: string; clockOutAt: string; onDuty: boolean; }
-/** 打卡前的確認：大字顯示是誰、上班或下班、現在時間。 */
-interface PunchConfirm { staffId: number; name: string; out: boolean; at: Date; }
+interface EditForm { record: ClockRecord; clockInAt: string; clockOutAt: string; onDuty: boolean; reason: string; }
+/** 打卡前的確認：大字顯示是誰、上班或下班、現在時間；本人輸入打卡密碼（064）。 */
+interface PunchConfirm { staffId: number; name: string; out: boolean; at: Date; pin: string; error: string; }
+/** 設定自己的打卡密碼：再輸入一次登入密碼確認是本人。 */
+interface PinForm { password: string; pin: string; pin2: string; error: string; }
+/** 店長重設員工的打卡密碼。 */
+interface ResetForm { staffId: number | null; reason: string; error: string; }
 
 const newestFirst = (a: ClockRecord, b: ClockRecord) =>
   b.businessDate.localeCompare(a.businessDate) || b.clockInAt.localeCompare(a.clockInAt)
@@ -19,7 +23,8 @@ const MANAGER_LEVELS = ['MANAGER', 'HQ'];
 
 /**
  * 工時管理（打卡）。必須登入。
- * 門市 POS 帳號：左邊選人 → 打卡上班／下班，送出前跳出確認視窗；右邊只看「目前在班」。
+ * 門市 POS 帳號：左邊選人 → 打卡上班／下班，確認視窗輸入本人的打卡密碼（064，防止代打卡）；右邊只看「目前在班」。
+ * 打卡密碼：員工用自己的個人帳號在這一頁設定；店長只能重設（清掉），修改、刪除打卡、重設密碼都要填原因並留紀錄。
  * 個人帳號：不能打卡（要到 POS 機）。店長、總部看所有人的紀錄（可切換日期、修改、刪除）；
  *           其他人只看「目前在班」和「我的紀錄」（工時與薪資相關，不公開別人的）。
  */
@@ -64,6 +69,19 @@ export class TimeTrackerComponent implements OnDestroy {
   editForm: EditForm | null = null;
   editError = '';
 
+  // 打卡密碼（064）
+  /** 自己有沒有設定打卡密碼；null＝不知道（POS、總部帳號，或舊後端）。 */
+  pinSet: boolean | null = null;
+  pinForm: PinForm | null = null;
+  resetForm: ResetForm | null = null;
+
+  // 打卡修改紀錄（064）
+  auditOpen = false;
+  auditMonth = '';
+  auditRows: ClockAuditEntry[] = [];
+  auditLoading = false;
+  auditError = '';
+
   private ticker = setInterval(() => this.now = Date.now(), 60_000);
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -95,6 +113,13 @@ export class TimeTrackerComponent implements OnDestroy {
   get selectedLastOut(): ClockRecord | undefined {
     return [...this.todayRecords].reverse().find(r => r.staffId === this.selectedStaffId && !r.onDuty && !!r.clockOutAt);
   }
+  /** 個人帳號（不是 POS、不是總部）才能設定自己的打卡密碼。 */
+  get canSetPin(): boolean { const level = this.pos.staff()?.level; return !!level && level !== 'POS' && level !== 'HQ'; }
+  /** 選到的人還沒設定打卡密碼（舊後端沒有這個欄位時不提示）。 */
+  get selectedPinMissing(): boolean { return this.staff.find(s => s.staffId === this.selectedStaffId)?.clockPinSet === false; }
+  /** 這間店還沒設定打卡密碼的人（店長提醒用）。 */
+  get staffWithoutPin(): StaffOption[] { return this.staff.filter(s => s.clockPinSet === false); }
+  get staffWithoutPinNames(): string { return this.staffWithoutPin.map(s => s.name).join('、'); }
   get canPunch(): boolean { return this.isPosAccount && (this.shiftStatus === 'OPEN' || !!this.selectedOnDuty) && this.selectedStaffId !== null && !this.busy; }
   get shiftMessage(): string {
     if (!this.isPosAccount) return '';
@@ -134,6 +159,9 @@ export class TimeTrackerComponent implements OnDestroy {
           ? await this.api.monthly(this.viewMonth, this.managerFilterStaffId)
           : (this.viewingToday ? today.records : await this.api.list(this.viewDate));
       } else this.myRecords = (await this.api.mine(this.myMonth)).sort(newestFirst);
+      if (this.canSetPin) {
+        try { this.pinSet = (await this.api.pinStatus()).set; } catch { this.pinSet = null; }
+      }
     } catch (e) { this.error = errorMessage(e); }
     finally { this.loading = false; }
   }
@@ -183,6 +211,8 @@ export class TimeTrackerComponent implements OnDestroy {
     this.businessDate = ''; this.viewDate = ''; this.shiftStatus = 'NONE';
     this.editForm = null; this.confirmPunch = null; this.error = ''; this.notice = '';
     this.myRecords = []; this.myMonth = ''; this.canViewAll = false;
+    this.pinSet = null; this.pinForm = null; this.resetForm = null;
+    this.auditOpen = false; this.auditRows = []; this.auditMonth = ''; this.auditError = '';
   }
 
   // ---------- 打卡 ----------
@@ -191,17 +221,18 @@ export class TimeTrackerComponent implements OnDestroy {
   askPunch(): void {
     const id = this.selectedStaffId;
     if (id === null || !this.canPunch) return;
-    this.confirmPunch = { staffId: id, name: this.staffName(id), out: !!this.selectedOnDuty, at: new Date() };
+    this.confirmPunch = { staffId: id, name: this.staffName(id), out: !!this.selectedOnDuty, at: new Date(), pin: '', error: '' };
   }
 
-  /** 確認後才真正送出；以確認視窗上顯示的人與動作為準。 */
+  /** 確認後才真正送出；以確認視窗上顯示的人與動作為準。密碼錯時視窗不關，清掉密碼讓本人重打。 */
   async punch(): Promise<void> {
     const c = this.confirmPunch;
     if (!c || this.busy) return;
+    if (!/^[0-9]{4,6}$/.test(c.pin)) { c.error = '請輸入 4～6 位數字的打卡密碼'; return; }
     const id = c.staffId, goingOut = c.out;
-    this.busy = true; this.error = '';
+    this.busy = true; this.error = ''; c.error = '';
     try {
-      const r = goingOut ? await this.api.clockOut(id) : await this.api.clockIn(id);
+      const r = goingOut ? await this.api.clockOut(id, c.pin) : await this.api.clockIn(id, c.pin);
       const name = r.staffName ?? this.staffName(id);
       this.flash(goingOut
         ? `${name} 已打卡下班 ${this.time(r.clockOutAt)}，本次 ${this.durationLabel(r)}`
@@ -210,8 +241,75 @@ export class TimeTrackerComponent implements OnDestroy {
       this.selectedStaffId = null;
       this.confirmPunch = null;
       await this.load();
-    } catch (e) { this.error = errorMessage(e); this.confirmPunch = null; }
+    } catch (e) { c.error = errorMessage(e); c.pin = ''; }
     finally { this.busy = false; }
+  }
+
+  // ---------- 打卡密碼（064） ----------
+
+  openPinForm(): void { if (this.canSetPin) this.pinForm = { password: '', pin: '', pin2: '', error: '' }; }
+
+  async savePin(): Promise<void> {
+    const f = this.pinForm;
+    if (!f || this.busy) return;
+    if (!f.password) { f.error = '請輸入登入密碼'; return; }
+    if (!/^[0-9]{4,6}$/.test(f.pin)) { f.error = '打卡密碼要是 4～6 位數字'; return; }
+    if (f.pin !== f.pin2) { f.error = '兩次輸入的打卡密碼不一樣'; return; }
+    this.busy = true; f.error = '';
+    try {
+      await this.api.setPin(f.password, f.pin);
+      this.pinForm = null; this.pinSet = true;
+      this.flash('已設定打卡密碼，之後在 POS 機打卡時輸入');
+    } catch (e) { f.error = errorMessage(e); }
+    finally { this.busy = false; }
+  }
+
+  openResetForm(): void { if (this.isManager) this.resetForm = { staffId: null, reason: '', error: '' }; }
+
+  async resetPin(): Promise<void> {
+    const f = this.resetForm;
+    if (!f || this.busy) return;
+    if (f.staffId === null) { f.error = '請選擇員工'; return; }
+    if (!f.reason.trim()) { f.error = '請填寫原因'; return; }
+    this.busy = true; f.error = '';
+    try {
+      await this.api.resetPin(f.staffId, f.reason.trim());
+      const name = this.staffName(f.staffId);
+      this.resetForm = null;
+      this.flash(`已重設 ${name} 的打卡密碼，請他用自己的帳號登入重新設定`);
+      await this.load();
+    } catch (e) { f.error = errorMessage(e); }
+    finally { this.busy = false; }
+  }
+
+  // ---------- 修改紀錄（064） ----------
+
+  async openAudit(): Promise<void> {
+    this.auditOpen = true;
+    if (!this.auditMonth) this.auditMonth = (this.viewMode === 'month' ? this.viewMonth : this.viewDate || this.businessDate).slice(0, 7);
+    await this.loadAudit();
+  }
+
+  async loadAudit(): Promise<void> {
+    if (!this.auditMonth) return;
+    this.auditLoading = true; this.auditError = '';
+    try { this.auditRows = await this.api.audit(this.auditMonth); }
+    catch (e) { this.auditError = errorMessage(e); this.auditRows = []; }
+    finally { this.auditLoading = false; }
+  }
+
+  auditActionLabel(a: ClockAuditEntry): string {
+    return a.action === 'UPDATE' ? '修改時間' : a.action === 'DELETE' ? '刪除紀錄' : '重設打卡密碼';
+  }
+  /** 09:00–15:00；沒有下班時間＝「在班」。 */
+  auditRange(start: string | null, end: string | null): string {
+    if (!start) return '—';
+    return `${this.time(start)}–${end ? this.time(end) : '在班'}`;
+  }
+  /** 2026-12-01T14:05:33 → 12/1 14:05 */
+  auditWhen(at: string): string {
+    const [, m, d] = at.slice(0, 10).split('-').map(Number);
+    return `${m}/${d} ${this.time(at)}`;
   }
 
   // ---------- 店長修改 ----------
@@ -221,7 +319,7 @@ export class TimeTrackerComponent implements OnDestroy {
     this.editError = '';
     this.editForm = {
       record: r, clockInAt: r.clockInAt.slice(0, 16),
-      clockOutAt: (r.clockOutAt ?? '').slice(0, 16), onDuty: r.onDuty
+      clockOutAt: (r.clockOutAt ?? '').slice(0, 16), onDuty: r.onDuty, reason: ''
     };
   }
 
@@ -231,10 +329,11 @@ export class TimeTrackerComponent implements OnDestroy {
     if (!f.clockInAt) { this.editError = '請填寫上班時間'; return; }
     if (!f.onDuty && !f.clockOutAt) { this.editError = '請填寫下班時間，或勾選「還在班」'; return; }
     if (!f.onDuty && f.clockOutAt < f.clockInAt) { this.editError = '下班時間不能早於上班時間'; return; }
+    if (!f.reason.trim()) { this.editError = '請填寫修改原因（會留在修改紀錄）'; return; }
     this.busy = true; this.editError = '';
     try {
       await this.api.update(f.record.shiftStaffId,
-        { clockInAt: f.clockInAt, clockOutAt: f.onDuty ? null : f.clockOutAt });
+        { clockInAt: f.clockInAt, clockOutAt: f.onDuty ? null : f.clockOutAt, reason: f.reason.trim() });
       this.editForm = null;
       this.flash('已修改打卡紀錄');
       await this.load();
@@ -245,9 +344,10 @@ export class TimeTrackerComponent implements OnDestroy {
   async removeRecord(): Promise<void> {
     const f = this.editForm;
     if (!f || this.busy) return;
+    if (!f.reason.trim()) { this.editError = '請填寫刪除原因（會留在修改紀錄）'; return; }
     this.busy = true; this.editError = '';
     try {
-      await this.api.remove(f.record.shiftStaffId);
+      await this.api.remove(f.record.shiftStaffId, f.reason.trim());
       this.editForm = null;
       this.flash('已刪除打卡紀錄');
       await this.load();

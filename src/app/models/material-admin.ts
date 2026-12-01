@@ -14,9 +14,9 @@ export interface AdminInventory {
   displayByPack: boolean;
   /** 每個基本單位的成本 */
   unitCost: number | null;
-  /** 總部上架：false＝每間店都不能用（停售連動） */
+  /** 總部上架：false＝每間店都不能用（售完連動） */
   onSale: boolean;
-  /** 顯示在停售管理頁 */
+  /** 顯示在售完管理頁 */
   showInSale: boolean;
   usedInPreps: number;
   usedInRecipes: number;
@@ -40,9 +40,9 @@ export interface InventoryForm {
 }
 
 /**
- * 總部的狀態只有兩種（停售是各店在停售管理頁自己決定的）：
+ * 總部的狀態只有兩種（售完是各店在售完管理頁自己決定的）：
  * 使用中＝onSale 且 showInSale；封存＝其他（onSale、showInSale 都存 FALSE；後端也會強制）。
- * 封存：每間店都不能用，用到它的東西連動停售，也不出現在停售管理頁。
+ * 封存：每間店都不能用，用到它的東西連動售完，也不出現在售完管理頁。
  */
 export type MaterialState = 'active' | 'archived';
 
@@ -80,7 +80,7 @@ export interface PrepLine {
   name: string;
   unit: string;
   qty: number;
-  /** 材料停售時，半成品跟著停售 */
+  /** 材料售完時，半成品跟著售完 */
   link: boolean;
 }
 

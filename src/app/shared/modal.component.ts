@@ -37,7 +37,8 @@ import { AfterViewInit, OnDestroy, Component, ElementRef, EventEmitter, Input, O
       overflow: hidden;
     }
     /* 寬版（左右兩欄的編輯畫面）：標題、內容、按鈕三列，內容區自己捲，整個視窗不捲 */
-    .wide-dialog { width: min(1120px, calc(100vw - 32px)); }
+    /* --modal-wide：外層可以把寬版調窄，例如結帳視窗 */
+    .wide-dialog { width: min(var(--modal-wide, 1120px), calc(100vw - 32px)); }
     .wide-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
     .wide-dialog .modal-head { position: static; padding: 18px 28px 14px; }
     .customizer-dialog .modal-head {

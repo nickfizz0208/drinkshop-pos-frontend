@@ -54,7 +54,7 @@
       <app-drink-card [drink]="entry.product" [name]="entry.name" [disabled]="!!state.pending || ui.busy" (choose)="state.openEntry(entry)" />
       } @empty { <div class="empty-menu">
         <h2>目前沒有可以點的飲品</h2>
-        <p>可能都停售了，或還沒有建立飲品。</p>
+        <p>可能都售完了，或還沒有建立飲品。</p>
       </div> }
     </div>
   </section>
@@ -106,15 +106,6 @@
     </div>
   </aside>
 </div>
-@if (state.lastOrder) { <section class="success-card" role="status">
-  <div>
-    <h2>訂單已建立 / #{{ state.lastOrder.order_id }}</h2>
-    <p>合計 {{ state.money(state.lastOrder.total) }} / {{ state.orders.paymentText(state.lastOrder) }} @if
-      (state.lastOrder.payment === 'CASH') {
-      <span> / 找零 {{ state.money(state.lastOrder.change_cash ?? 0) }}</span> }
-    </p>
-  </div><button class="button secondary" [disabled]="ui.busy" (click)="state.showLastOrder()">查看訂單</button>
-</section> }
 
 <!-- 飲品客製：選項受規則控制，加入購物車前仍可調整。 -->
 @if (state.product; as current) {
@@ -261,14 +252,12 @@
 }
 <!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。 -->
 @if (state.checkoutOpen) {
-<app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" (dismissed)="state.checkoutOpen = false">
-  <div class="modal-body">@if (ui.modalError) { <p class="alert ui.error" role="alert">{{ ui.modalError }}</p> }@if
-    (state.pending) {
-    <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p> }<div class="checkout-summary"><span>{{
-        state.sources[state.source] }} / {{
-        state.cups }} 杯</span><strong>{{ state.money(state.totalCents / 100) }}</strong></div>
+<!-- 結帳：左邊點餐明細（品項多時只有這一欄自己捲）、右邊金額與收款；整個視窗不出現捲軸 -->
+<app-modal class="checkout-modal" title="結帳" subtitle="" [wide]="true" [busy]="ui.busy" [subtitleHidden]="true"
+  (dismissed)="state.checkoutOpen = false">
+  <div class="modal-body checkout-body">
     <section class="checkout-items" aria-labelledby="checkout-items-title">
-      <h3 id="checkout-items-title">點餐明細</h3>
+      <h3 id="checkout-items-title">點餐明細<small>{{ state.sources[state.source] }} / {{ state.cups }} 杯</small></h3>
       <ul class="checkout-list" role="list">
         @for (line of state.cart; track line.key) {
         <li>
@@ -287,24 +276,39 @@
       </ul>
       @if (state.orderNote) { <p class="checkout-note">訂單備註：{{ state.orderNote }}</p> }
     </section>
-    <fieldset>
-      <legend>收款時間</legend>
-      <div class="choice-row"><button [class.selected]="!state.unpaid" [disabled]="ui.busy || !!state.pending"
-          (click)="state.unpaid = false">現在收款</button><button [class.selected]="state.unpaid"
-          [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
+
+    <div class="checkout-pay">
+      @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
+      @if (state.pending) { <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p> }
+      <div class="checkout-summary"><span>應收</span><strong>{{ state.money(state.totalCents / 100) }}</strong></div>
+      <fieldset>
+        <legend>收款時間</legend>
+        <div class="choice-row"><button [class.selected]="!state.unpaid" [disabled]="ui.busy || !!state.pending"
+            (click)="state.unpaid = false">現在收款</button><button [class.selected]="state.unpaid"
+            [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
+        </div>
+      </fieldset>
+      @if (!state.unpaid) {
+      <fieldset>
+        <legend>付款方式</legend>
+        <div class="choice-row payments">@for (method of state.paymentOptions; track method) { <button
+            [class.selected]="state.payment === method" [disabled]="ui.busy || !!state.pending"
+            (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button> }</div>
+      </fieldset>
+      @if (state.payment === 'CASH') {
+      <div class="cash-row">
+        <label class="field">實收現金<span class="numpad-field"><input #receivedInput type="number"
+              [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01" placeholder="請輸入收到的金額"
+              [disabled]="ui.busy || !!state.pending"><app-numpad-button [for]="receivedInput" label="實收現金" quickCash
+              [exact]="state.totalCents / 100" /></span></label>
+        <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div>
       </div>
-    </fieldset>@if (!state.unpaid) { <fieldset>
-      <legend>付款方式</legend>
-      <div class="choice-row payments">@for (method of state.paymentOptions; track method) { <button
-          [class.selected]="state.payment === method" [disabled]="ui.busy || !!state.pending"
-          (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button> }</div>
-    </fieldset>@if (state.payment === 'CASH') { <label class="field">實收現金<span class="numpad-field"><input
-          #receivedInput type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
-          placeholder="請輸入收到的金額" [disabled]="ui.busy || !!state.pending"><app-numpad-button [for]="receivedInput"
-          label="實收現金" quickCash [exact]="state.totalCents / 100" /></span></label>
-    <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div> }<p
-      class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p> } @else { <p class="alert warning">
-      本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p> }
+      }
+      <p class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p>
+      } @else {
+      <p class="alert warning">本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p>
+      }
+    </div>
   </div>
   <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
       (click)="state.checkoutOpen = false">返回點餐</button><button class="button primary" [disabled]="ui.busy"

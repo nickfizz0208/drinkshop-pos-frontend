@@ -38,13 +38,13 @@ describe('POS 工作台', () => {
   function addTea(qty = 1): void { pos.openProduct(PREVIEW_MENU.products[0]); pos.selection.qty = qty; pos.addToCart(); }
   async function signIn(): Promise<void> { ui.username = 'test'; ui.password = 'example'; await app.login(); }
 
-  it('回到點餐收銀會重新讀菜單：停售的飲品、加料馬上消失；讀不到就沿用原菜單', async () => {
+  it('回到點餐收銀會重新讀菜單：售完的飲品、加料馬上消失；讀不到就沿用原菜單', async () => {
     await signIn(); await app.switchView('time-tracker');
     const stopped = { products: PREVIEW_MENU.products.slice(1), toppings: [] };
     api.menu.and.resolveTo(stopped);
     await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped);
-    expect(pos.toppingsText([PREVIEW_MENU.toppings[0].topping_id])).toBe('（已停售的加料）');
+    expect(pos.toppingsText([PREVIEW_MENU.toppings[0].topping_id])).toBe('（已售完的加料）');
     api.menu.and.rejectWith(new Error('offline'));
     await app.switchView('time-tracker'); await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped); expect(ui.error).toBe('');
@@ -69,8 +69,8 @@ describe('POS 工作台', () => {
   it('操作成功的提示幾秒後自動消失', () => {
     jasmine.clock().install();
     try {
-      ui.notice = '已儲存停售設定。'; expect(ui.notice).toBe('已儲存停售設定。');
-      jasmine.clock().tick(3900); expect(ui.notice).toBe('已儲存停售設定。');
+      ui.notice = '已儲存售完設定。'; expect(ui.notice).toBe('已儲存售完設定。');
+      jasmine.clock().tick(3900); expect(ui.notice).toBe('已儲存售完設定。');
       jasmine.clock().tick(200); expect(ui.notice).toBe('');
     } finally { jasmine.clock().uninstall(); }
   });
@@ -151,11 +151,11 @@ describe('POS 工作台', () => {
     app.openShiftModal('close'); app.closerId = 7; app.countedCash = 2000; await app.closeShift();
     expect(api.closeShift).not.toHaveBeenCalled(); expect(app.shiftError).toContain('待確認');
   });
-  it('停售管理只有門市 POS、店長看得到；其他帳號選單不顯示、也切不過去', async () => {
+  it('售完管理只有門市 POS、店長看得到；其他帳號選單不顯示、也切不過去', async () => {
     const fixture = TestBed.createComponent(AppComponent); app = fixture.componentInstance;
     await signIn(); fixture.detectChanges();
     const navText = [...fixture.nativeElement.querySelectorAll('.rail-link')].map((b: Element) => b.textContent?.trim()).join(' ');
-    expect(navText).toContain('停售管理'); expect(app.saleAllowed).toBeTrue();
+    expect(navText).toContain('售完管理'); expect(app.saleAllowed).toBeTrue();
     for (const level of ['STAFF', 'TRAINEE', 'HQ']) {
       staff.set({ staffId: 4, username: 'clerk', name: '員工', level });
       expect(app.saleAllowed).toBeFalse();

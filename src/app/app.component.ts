@@ -67,7 +67,7 @@ export class AppComponent {
   get isPos(): boolean { return this.api.staff()?.level === 'POS'; }
   /** 原料報廢回報只限店員、店長的個人帳號；其他帳號選單不顯示、也切不過去。 */
   get storeAllowed(): boolean { return STORE_LEVELS.includes(this.api.staff()?.level ?? ''); }
-  /** 停售管理只限門市 POS、店長；其他帳號選單不顯示、也切不過去。 */
+  /** 售完管理只限門市 POS、店長；其他帳號選單不顯示、也切不過去。 */
   get saleAllowed(): boolean { return SALE_EDIT_LEVELS.includes(this.api.staff()?.level ?? ''); }
   /** 物料消耗只限店長帳號（總部帳號也拿掉了）；其他帳號選單不顯示、也切不過去。 */
   get consumptionAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
@@ -302,8 +302,8 @@ export class AppComponent {
     if (view === 'orders' && !this.ui.preview && !this.shiftLocked) await this.orders.loadOrders();
   }
   /**
-   * 每次回到點餐收銀都重新讀菜單：停售管理改過（不論在哪台機器改）都會馬上反映。
-   * 讀不到就沿用目前的菜單，不打擾員工；停售的品項送單時後端也會擋。
+   * 每次回到點餐收銀都重新讀菜單：售完管理改過（不論在哪台機器改）都會馬上反映。
+   * 讀不到就沿用目前的菜單，不打擾員工；售完的品項送單時後端也會擋。
    */
   private async refreshMenu(): Promise<void> {
     if (this.ui.preview || !this.isPos) return;
