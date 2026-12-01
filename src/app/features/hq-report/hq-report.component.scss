@@ -353,9 +353,11 @@
 }
 
 /* 分店篩選與各分店營運比較 */
+// 區域、縣市、分店、清除按鈕排同一行；按鈕對齊下拉選單底部
 .store-filter {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
   gap: 10px 12px;
   margin-top: 12px;
   min-width: 0;
@@ -368,7 +370,7 @@
     text-overflow: ellipsis;
   }
   select:disabled { opacity: 0.55; }
-  .button { grid-column: 1 / -1; justify-self: start; }
+  .button { justify-self: start; }
 }
 
 .store-filter-field {
@@ -379,8 +381,14 @@
   font-weight: 600;
 }
 
+.store-filter > .button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
 @media (max-width: 800px) {
   .store-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .store-filter > .button { grid-column: 1 / -1; }
 }
 
 @media (max-width: 520px) {

@@ -30,14 +30,14 @@
       </select></label>
       <label class="store-filter-field"><span>縣市</span>
       <select aria-label="選擇縣市" [ngModel]="selectedCity" (ngModelChange)="selectCity($event)" [disabled]="loading || selectedRegion === null">
-        <option [ngValue]="null">{{ selectedRegion === null ? '先選區域' : '全部縣市' }}</option>
+        <option [ngValue]="null">{{ selectedRegion === null ? '請先選擇區域' : '全部縣市' }}</option>
         @for (c of cities; track c.key) {
           <option [ngValue]="c.key">{{ c.label }}（{{ c.count }}）</option>
         }
       </select></label>
       <label class="store-filter-field"><span>分店</span>
       <select aria-label="選擇分店" [ngModel]="selectedStoreId" (ngModelChange)="selectStore($event)" [disabled]="loading || selectedCity === null">
-        <option [ngValue]="null">{{ selectedCity === null ? '先選縣市' : '全部分店' }}</option>
+        <option [ngValue]="null">{{ selectedCity === null ? '請先選擇縣市' : '全部分店' }}</option>
         @for (st of cityStores; track st.storeId) {
           <option [ngValue]="st.storeId">{{ st.name }}{{ st.active ? '' : '（停用）' }}</option>
         }
@@ -124,7 +124,7 @@
       <div class="card table-card store-card">
         <div class="card-head">
           <h3>{{ scopeLabel }}・各分店營運狀況（{{ periodLabel(data) }}）</h3>
-          <span class="card-hint">點分店可只看該店</span>
+          <span class="card-hint">點選分店查看該店營收</span>
         </div>
         <div class="table-wrap">
           <table class="order-table store-table">
@@ -199,7 +199,7 @@
 
       <div class="card chart-card">
         <div class="card-head">
-          <h3>熱銷飲品排行（賣出的品項）</h3>
+          <h3>熱銷飲品排行</h3>
         </div>
         @if (data.topProducts.length) {
           <ul class="rank-list">

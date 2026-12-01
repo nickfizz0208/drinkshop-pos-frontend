@@ -5,7 +5,7 @@
       <div>
         <h2>分店管理</h2>
         <p class="subtitle">
-          共 {{ stores.length }} 間，啟用 {{ activeCount }} 間，今天營業中 {{ openTodayCount }} 間
+          共 {{ stores.length }} 間，啟用 {{ activeCount }} 間，營業中 {{ openTodayCount }} 間
         </p>
       </div>
       <button type="button" class="button primary small" (click)="openCreate()" [disabled]="loading || !!error">＋ 新增分店</button>
@@ -51,7 +51,7 @@
               <th>縣市</th>
               <th>地址／電話</th>
               <th class="center">員工</th>
-              <th class="center">今天</th>
+              <th class="center">狀態</th>
               <th><span class="sr-only">操作</span></th>
             </tr>
           </thead>
@@ -166,8 +166,11 @@
 
 <!-- 新增／修改分店 -->
 @if (formMode) {
-  <app-modal [title]="formMode === 'create' ? '新增分店' : '編輯 ' + (detail?.store?.name ?? '')" subtitle="分店管理" [busy]="saving" (dismissed)="closeForm()">
-    <form class="modal-body store-form" (ngSubmit)="save()">
+  <!-- 編輯：左邊分店資料、右邊店長帳號，整個視窗不捲（店長很多時只有右欄自己捲）；新增只有左邊 -->
+  <app-modal class="store-edit-modal" [title]="formMode === 'create' ? '新增分店' : '編輯 ' + (detail?.store?.name ?? '')" subtitle="分店管理"
+    [wide]="formMode === 'edit' && !!detail" [closeOnBackdrop]="false" [busy]="saving" (dismissed)="closeForm()">
+    <div class="modal-body store-edit" [class.two-col]="formMode === 'edit' && !!detail">
+    <form class="store-form" (ngSubmit)="save()">
       @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
       <fieldset [disabled]="saving">
         <div class="form-row">
@@ -218,7 +221,7 @@
     </form>
     <!-- 店長帳號：只在編輯時出現；新增是馬上建立，不用按下面的「儲存」 -->
     @if (formMode === 'edit' && detail) {
-    <section class="modal-body manager-section" aria-labelledby="manager-title">
+    <section class="manager-section" aria-labelledby="manager-title">
       <div class="manager-head">
         <h3 id="manager-title" class="section-title">店長帳號</h3>
         @if (!managerForm) {
@@ -240,7 +243,7 @@
                 @if (m.active) {
                   @if (deactivatingManagerId !== m.staffId) {
                     <button type="button" class="button danger-outline small" [disabled]="managerSaving || saving"
-                      (click)="deactivatingManagerId = m.staffId; managerReason = ''; managerError = ''">停用</button>
+                      (click)="deactivatingManagerId = m.staffId; managerReason = ''; managerError = ''; managerForm = null">停用</button>
                   }
                 } @else {
                   <button type="button" class="button secondary small" [disabled]="managerSaving || saving || !detail.store.active"
@@ -289,6 +292,7 @@
       }
     </section>
     }
+    </div>
     <div class="modal-footer">
       <button type="button" class="button secondary" (click)="closeForm()" [disabled]="saving">取消</button>
       <button type="button" class="button primary" (click)="save()" [disabled]="saving">{{ saving ? '儲存中…' : (formMode === 'create' ? '新增分店' : '儲存') }}</button>

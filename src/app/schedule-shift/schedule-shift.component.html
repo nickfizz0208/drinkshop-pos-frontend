@@ -64,7 +64,7 @@
       {{ exporting ? '匯出中…' : '⤓ 匯出 Excel' }}</button>
     }
     @if (week && (week.published || canEdit)) {
-    <span class="my-summary"><b class="mine-dot"></b>{{ myDays ? '本週上班天數： ' + myDays + ' 天' : '本週你沒有排班' }}</span>
+    <span class="my-summary"><b class="mine-dot"></b>{{ myDays ? '本週上班天數： ' + myDays + ' 天' : '本週尚未排班' }}</span>
     }
   </div>
   @if (week && canEdit) {
@@ -72,7 +72,7 @@
     <span class="status-pill" [class]="'status-pill ' + statusClass">{{ statusLabel }}</span>
     <button class="button secondary small" [disabled]="busy" (click)="openTags()">標籤設定</button>
     <button class="button secondary small" [disabled]="busy || hasEntries"
-      [title]="hasEntries ? '本週已有排班，只有空白的週才能複製上週' : ''" (click)="copyPrevious()">複製上週</button>
+      [title]="hasEntries ? '本週已排班，只有空白的週才能複製上週' : ''" (click)="copyPrevious()">複製上週</button>
     <button class="button primary small" [disabled]="busy || !canPublish"
       [title]="publishBlockedReason" (click)="confirmPublish = true">
       {{ publishLabel }}</button>
@@ -86,7 +86,7 @@
 } @else if (week && !canEdit && !week.published) {
 <div class="empty-state">
   <h3>本週班表尚未發布</h3>
-  <p>店長發布後就會顯示在這裡。</p>
+  <p>店長發布後會顯示在此。</p>
 </div>
 } @else if (week && mode === 'day') {
 <!-- 日檢視：一位員工一列，橫向時間軸 -->
@@ -239,7 +239,7 @@
 @if (confirmPublish && week) {
 <app-modal [title]="week.published ? '發布本週的修改？' : '發布本週班表？'" subtitle="PUBLISH · 發布" [busy]="busy" (dismissed)="confirmPublish = false">
   <div class="modal-body">
-    <p>{{ rangeLabel() }} 共 {{ week.entries.length }} 個班。發布後所有員工看到的就是這個版本；之後再修改，要再發布一次員工才看得到。</p>
+    <p>本次發布 {{ rangeLabel() }} 共 {{ week.entries.length }} 個班。如再次修改，仍需再次發布。</p>
     <div class="modal-actions">
       <span class="spacer"></span>
       <button class="button secondary" [disabled]="busy" (click)="confirmPublish = false">取消</button>
@@ -253,7 +253,7 @@
 @if (tagsOpen) {
 <app-modal title="標籤設定" subtitle="" [busy]="busy" (dismissed)="closeTags()">
   <div class="modal-body">
-    <p class="muted small-copy">標籤不帶時間，排班時可以多選。改名會套用到所有用到這個標籤的班；不用的標籤請停用，舊排班仍會顯示。</p>
+    <p class="muted small-copy">標籤僅用於標示，不影響排班；不用的標籤請停用，舊班表仍會顯示。</p>
     <ul class="template-list">
       @for (t of tags; track t.tagId) {
       <li [class.inactive]="!t.active">
@@ -273,7 +273,7 @@
       <label>名稱<input type="text" name="tname" [(ngModel)]="tf.name" maxlength="20" placeholder="例如：開班" required
           [disabled]="busy"></label>
       <label>說明（選填）<input type="text" name="tdesc" [(ngModel)]="tf.description" maxlength="100"
-          placeholder="例如：這段班可以中間休息半小時" [disabled]="busy"></label>
+          placeholder="例如：休半小" [disabled]="busy"></label>
       @if (tf.tagId !== null) {
       <label class="check"><input type="checkbox" name="tactive" [(ngModel)]="tf.active" [disabled]="busy"> 啟用</label>
       }

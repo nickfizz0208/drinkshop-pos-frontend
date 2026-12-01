@@ -250,6 +250,7 @@ export class StoreAdminComponent implements OnInit {
 
   openManagerForm(): void {
     this.managerForm = { username: '', name: '', password: '' };
+    this.deactivatingManagerId = null;   // 一次只做一件事，視窗才不會太長
     this.managerError = ''; this.managerNotice = '';
   }
 

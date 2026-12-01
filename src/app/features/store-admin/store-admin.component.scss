@@ -148,7 +148,6 @@
 .log-entry { margin-top: 16px; }
 
 /* 店長帳號（編輯分店時） */
-.manager-section { border-top: 1px solid var(--border-color); }
 .manager-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .manager-head .section-title { margin: 0; }
 .manager-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
@@ -160,3 +159,22 @@
 .manager-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .manager-row .spacer { flex: 1; }
 .manager-deactivate { display: flex; gap: 8px; margin-top: 8px; input { flex: 1; min-width: 0; } .button { flex: none; white-space: nowrap; } }
+
+/* 分店編輯：左右兩欄，視窗本身不捲 */
+.store-edit-modal { --modal-wide: 960px; }
+.store-edit.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  min-height: 0;
+  overflow: hidden;
+  padding-block: 18px;
+  > .store-form, > .manager-section { min-height: 0; overflow: auto; }
+  > .manager-section { padding-left: 28px; border-left: 1px solid var(--border-color); }
+}
+.store-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+@media (max-width: 760px) {
+  .store-edit.two-col { grid-template-columns: minmax(0, 1fr); overflow: auto;
+    > .store-form, > .manager-section { overflow: visible; }
+    > .manager-section { padding-left: 0; border-left: 0; padding-top: 18px; border-top: 1px solid var(--border-color); } }
+}
