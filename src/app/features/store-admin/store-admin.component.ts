@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal.component';
 import { PosApiService, errorMessage, hqFeatureError } from '../../services/pos-api.service';
-import { AUDIT_LABELS, AdminStore, AdminStoreDetail, CityOption, GeocodeResult, StoreForm } from '../../models/store-admin';
+import { AUDIT_LABELS, AdminStore, AdminStoreDetail, CityOption, StoreForm } from '../../models/store-admin';
 
 /** 區域順序（和後端 StoreRegion 一致）。 */
 const REGIONS = ['北部', '中部', '南部', '東部', '離島', '未設定'];
@@ -10,7 +10,7 @@ const REGIONS = ['北部', '中部', '南部', '東部', '離島', '未設定'];
 /**
  * 總部分店管理（055，只限 HQ）：分店清單、新增、修改、停用／重新啟用、修改紀錄。
  * 分店不能刪除；代碼建立後不能改。停用的分店帳號不能登入，報表照樣看得到。
- * 地址可以用 HERE 查座標（外送起點），查到的結果只帶進表單，按儲存才會存檔。
+ * 填寫地址儲存時會自動向 HERE 查座標供外送地圖使用，不需手動填寫。
  */
 @Component({
   selector: 'app-store-admin',
@@ -47,9 +47,6 @@ export class StoreAdminComponent implements OnInit {
   form: StoreForm = this.emptyForm();
   formError = '';
   saving = false;
-  geocoding = false;
-  geocodeResult: GeocodeResult | null = null;
-  geocodeError = '';
 
   ngOnInit(): void {
     void this.load();
@@ -89,7 +86,6 @@ export class StoreAdminComponent implements OnInit {
 
   get activeCount(): number { return this.stores.filter(s => s.active).length; }
   get openTodayCount(): number { return this.stores.filter(s => s.active && s.todayShift === 'OPEN').length; }
-  get missingCoordsCount(): number { return this.stores.filter(s => s.active && s.lat === null).length; }
 
   shiftLabel(s: AdminStore): string {
     if (!s.active) return '停用';
@@ -121,10 +117,6 @@ export class StoreAdminComponent implements OnInit {
   closeDetail(): void {
     if (this.toggling) return;
     this.detail = null;
-  }
-
-  mapUrl(s: { lat: number | null; lng: number | null }): string | null {
-    return s.lat === null || s.lng === null ? null : `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
   }
 
   async confirmDeactivate(): Promise<void> {
@@ -173,8 +165,6 @@ export class StoreAdminComponent implements OnInit {
 
   private resetFormState(): void {
     this.formError = '';
-    this.geocodeResult = null;
-    this.geocodeError = '';
   }
 
   closeForm(): void {
@@ -182,29 +172,23 @@ export class StoreAdminComponent implements OnInit {
     this.formMode = null;
   }
 
-  /** 用地址向 HERE 查座標，帶進表單（還沒存檔）。 */
-  async geocode(): Promise<void> {
-    const address = (this.form.address ?? '').trim();
-    if (!address) { this.geocodeError = '請先填地址'; return; }
-    this.geocoding = true;
-    this.geocodeError = '';
-    this.geocodeResult = null;
-    try {
-      const result = await this.api.geocodeStoreAddress(address);
-      this.geocodeResult = result;
-      this.form.lat = Number(result.lat);
-      this.form.lng = Number(result.lng);
-    } catch (err) {
-      this.geocodeError = errorMessage(err);
-    } finally {
-      this.geocoding = false;
+  /** 依地址自動向 HERE 查座標：沒填地址回 null；編輯未改地址且已有座標則沿用原值；查不到時降級回 null 不阻擋儲存。 */
+  private async resolveCoords(address: string | null): Promise<{ lat: number | null; lng: number | null }> {
+    if (!address) return { lat: null, lng: null };
+    if (this.formMode === 'edit' && this.detail) {
+      const old = this.detail.store;
+      if ((old.address ?? '').trim() === address && (old.city ?? '') === this.form.city && old.lat !== null && old.lng !== null) {
+        return { lat: old.lat, lng: old.lng };
+      }
     }
-  }
-
-  clearCoords(): void {
-    this.form.lat = null;
-    this.form.lng = null;
-    this.geocodeResult = null;
+    const norm = (s: string) => s.replace(/台/g, '臺');
+    const query = this.form.city && !norm(address).includes(norm(this.form.city)) ? `${this.form.city}${address}` : address;
+    try {
+      const result = await this.api.geocodeStoreAddress(query);
+      return { lat: Number(result.lat), lng: Number(result.lng) };
+    } catch {
+      return { lat: null, lng: null };
+    }
   }
 
   /** 前端先擋明顯的錯，其餘以後端為準。 */
@@ -212,18 +196,14 @@ export class StoreAdminComponent implements OnInit {
     if (this.formMode === 'create' && !/^[A-Za-z0-9]{2,10}$/.test((this.form.code ?? '').trim())) return '代碼是 2～10 碼英文或數字';
     if (!this.form.name.trim()) return '請填分店名稱';
     if (!this.form.city) return '請選縣市';
-    const hasLat = this.form.lat !== null && this.form.lat !== undefined && String(this.form.lat) !== '';
-    const hasLng = this.form.lng !== null && this.form.lng !== undefined && String(this.form.lng) !== '';
-    if (hasLat !== hasLng) return '緯度、經度要一起填，或一起留空';
     return '';
   }
 
-  private payload(): StoreForm {
-    const num = (v: number | null) => (v === null || v === undefined || String(v) === '' ? null : Number(v));
+  private payload(address: string | null, coords: { lat: number | null; lng: number | null }): StoreForm {
     const text = (v: string | null) => (v ?? '').trim() || null;
     const body: StoreForm = {
-      name: this.form.name.trim(), city: this.form.city, address: text(this.form.address), phone: text(this.form.phone),
-      lat: num(this.form.lat), lng: num(this.form.lng)
+      name: this.form.name.trim(), city: this.form.city, address, phone: text(this.form.phone),
+      lat: coords.lat, lng: coords.lng
     };
     if (this.formMode === 'create') body.code = (this.form.code ?? '').trim().toUpperCase();
     return body;
@@ -235,9 +215,12 @@ export class StoreAdminComponent implements OnInit {
     if (this.formError) return;
     this.saving = true;
     try {
+      const address = (this.form.address ?? '').trim() || null;
+      const coords = await this.resolveCoords(address);
+      const body = this.payload(address, coords);
       const result = this.formMode === 'create'
-        ? await this.api.createAdminStore(this.payload())
-        : await this.api.updateAdminStore(this.detail!.store.storeId, this.payload());
+        ? await this.api.createAdminStore(body)
+        : await this.api.updateAdminStore(this.detail!.store.storeId, body);
       this.formMode = null;
       // 縣市可能改了（排序會變），重新讀清單
       await this.load();
