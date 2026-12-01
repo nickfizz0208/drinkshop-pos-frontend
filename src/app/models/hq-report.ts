@@ -18,18 +18,6 @@ export interface HqTopProduct {
   revenue: number;
 }
 
-export interface HqOrderRecord {
-  orderId: number;
-  storeName?: string;
-  businessDate: string;
-  createdAt: string;
-  status: string;
-  payment: string;
-  totalCups: number;
-  revenue: number;
-  itemsSummary: string | null;
-}
-
 /** 分店清單（/api/hq-reports/stores）。 */
 export interface HqStore {
   storeId: number;
@@ -68,7 +56,6 @@ export interface HqReportResponse {
   summary: HqReportSummary;
   trend: HqTrendPoint[];
   topProducts: HqTopProduct[];
-  orders: HqOrderRecord[];
   storeId?: number | null;
   storeIds?: number[] | null;
   byStore?: HqStoreRow[];

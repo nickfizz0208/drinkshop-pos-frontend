@@ -4,7 +4,7 @@
     <div class="filter-head">
       <div>
         <h2>總部營運與營收分析</h2>
-        <p class="subtitle">即時連線資料庫，切換檢視日／月營收、熱銷飲品排行與訂單紀錄。</p>
+        <p class="subtitle">即時連線資料庫，切換檢視日／月營收與熱銷飲品排行。</p>
       </div>
       <div class="mode-switch" role="group" aria-label="切換日營收、月營收或自訂區間">
         <button type="button" class="mode-btn" [class.active]="mode === 'day'" [disabled]="loading"
@@ -231,47 +231,6 @@
           <p class="empty-hint">此期間尚無銷售品項資料。</p>
         }
       </div>
-    </div>
-
-    <!-- 訂單銷售紀錄表 -->
-    <div class="card table-card">
-      <div class="card-head">
-        <h3>訂單紀錄明細（共 {{ data.orders.length }} 筆）</h3>
-      </div>
-      @if (data.orders.length) {
-        <div class="table-wrap">
-          <table class="order-table">
-            <thead>
-              <tr>
-                <th>單號</th>
-                @if (selectedStoreId === null) { <th>分店</th> }
-                <th>時間</th>
-                <th>賣出品項</th>
-                <th>杯數</th>
-                <th>付款</th>
-                <th>金額</th>
-                <th>狀態</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (order of data.orders; track order.orderId) {
-                <tr>
-                  <td>#{{ order.orderId }}</td>
-                  @if (selectedStoreId === null) { <td>{{ order.storeName || '—' }}</td> }
-                  <td>{{ order.createdAt }}</td>
-                  <td class="items-cell">{{ order.itemsSummary || '—' }}</td>
-                  <td>{{ order.totalCups }}</td>
-                  <td>{{ paymentLabel(order.payment) }}</td>
-                  <td class="num">{{ money(order.revenue) }}</td>
-                  <td><span class="status-pill" [class.cancelled]="order.status === 'CANCELLED'">{{ statusLabel(order.status) }}</span></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <p class="empty-hint">此期間沒有訂單紀錄。</p>
-      }
     </div>
   }
   }

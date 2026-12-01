@@ -23,7 +23,7 @@ export class HqReportComponent implements OnInit {
   readonly MAX_RANGE_DAYS = 92;
   readonly rangePresets: { label: string; days: number }[] = [
     { label: '近 7 天', days: 7 }, { label: '近 14 天', days: 14 }, { label: '近 30 天', days: 30 }, { label: '近 90 天', days: 90 }];
-  /** 分頁：總覽（營收、熱銷、訂單）、飲品、加料、客製、冷熱甜度。總覽以外都讀 /api/hq-reports/details。 */
+  /** 分頁：總覽（營收、熱銷、分店比較）、飲品、加料、客製、冷熱甜度。總覽以外都讀 /api/hq-reports/details。 */
   tab: 'overview' | 'products' | 'toppings' | 'options' | 'tempSugar' = 'overview';
   readonly tabs: { key: 'overview' | 'products' | 'toppings' | 'options' | 'tempSugar'; label: string }[] = [
     { key: 'overview', label: '總覽' }, { key: 'products', label: '飲品' }, { key: 'toppings', label: '加料' },
@@ -288,29 +288,5 @@ export class HqReportComponent implements OnInit {
     const rev = Number(item.revenue) || 0;
     if (rev <= 0) return 0;
     return Math.max(6, Math.round((rev / this.maxProductRevenue) * 100));
-  }
-
-  statusLabel(status: string): string {
-    switch (status) {
-      case 'COMPLETED':
-      case 'DONE': return '已完成';
-      case 'PICKED_UP': return '已完成';
-      case 'PREPARING':
-      case 'MAKING': return '製作中';
-      case 'PENDING': return '未完成';
-      case 'CANCELLED': return '已取消';
-      default: return status;
-    }
-  }
-
-  paymentLabel(payment: string): string {
-    switch (payment) {
-      case 'CASH': return '現金';
-      case 'LINE_PAY': return 'LINE Pay';
-      case 'CREDIT_CARD':
-      case 'CARD': return '信用卡';
-      case 'UBER_EATS': return 'Uber Eats';
-      default: return payment || '未收款';
-    }
   }
 }
