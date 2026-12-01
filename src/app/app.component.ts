@@ -63,21 +63,31 @@ export class AppComponent {
   get pageTitle(): string { return VIEW_TITLES[this.ui.view]; }
   get todayLabel(): string { return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date()); }
 
-  /** 門市 POS 機的共用帳號。點餐收銀、訂單管理只限這個帳號（後端也會擋）。 */
+  /** 門市 POS 前台共用帳號：點餐收銀、訂單管理、開關班、停售管理。 */
   get isPos(): boolean { return this.api.staff()?.level === 'POS'; }
+  /** 門市 POS 後台共用帳號（057）：打卡、停售管理、備料、外送點餐。 */
+  get isPosBack(): boolean { return this.api.staff()?.level === 'POS_BACK'; }
   /** 原料報廢回報只限店員、店長的個人帳號；其他帳號選單不顯示、也切不過去。 */
   get storeAllowed(): boolean { return STORE_LEVELS.includes(this.api.staff()?.level ?? ''); }
-  /** 停售管理只限門市 POS、店長；其他帳號選單不顯示、也切不過去。 */
+  /** 停售管理只限門市 POS 前台、POS 後台、店長；其他帳號選單不顯示、也切不過去。 */
   get saleAllowed(): boolean { return SALE_EDIT_LEVELS.includes(this.api.staff()?.level ?? ''); }
   /** 物料消耗只限店長帳號（總部帳號也拿掉了）；其他帳號選單不顯示、也切不過去。 */
   get consumptionAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   /** 總部營運報表只限 HQ 總部帳號；其他帳號選單不顯示、也切不過去。 */
   get isHq(): boolean { return this.api.staff()?.level === 'HQ'; }
+  /** 打卡：POS 後台與個人門市帳號可用（POS 前台與總部不顯示）。 */
+  get clockAllowed(): boolean { return !this.isHq && !this.isPos; }
+  /** 班表、檢核表、盤點：個人門市帳號（店員、店長）可用，POS 前台／後台與總部不顯示。 */
+  get personalStoreAllowed(): boolean { return !this.isHq && !this.isPos && !this.isPosBack; }
+  /** 備料：POS 後台與個人門市帳號可用（POS 前台與總部不顯示）。 */
+  get prepAllowed(): boolean { return !this.isHq && !this.isPos; }
+  /** 點餐／外送點餐：POS 前台（點餐收銀）與 POS 後台（外送點餐）可用。 */
+  get posOrderingAllowed(): boolean { const staff = this.api.staff(); return this.ui.preview || !staff || staff.level === 'POS' || staff.level === 'POS_BACK'; }
   /** 總部帳號不用門市的打卡、班表、檢核表、盤點、備料：選單不顯示、也切不過去。 */
   private hiddenForHq(view: WorkspaceView): boolean { return this.isHq && HQ_HIDDEN_VIEWS.includes(view); }
-  /** 配方：登入的帳號都能看（店長、總部可編輯，頁面內與後端控制）。 */
-  get canViewRecipes(): boolean { return !this.ui.preview && !!this.api.staff(); }
-  /** 點餐、訂單、日結頁可不可以用：未登入的介面預覽可以看；登入後只有 POS 帳號可以，個人帳號不行。 */
+  /** 配方（飲品）：只限總部帳號查看與編輯；其餘帳號不顯示。 */
+  get canViewRecipes(): boolean { return !this.ui.preview && this.isHq; }
+  /** 訂單管理與開關班：只有 POS 前台可用。 */
   /** 橫幅顯示的分店（052）：總部帳號顯示「總部」；舊的登入資料還沒有分店時不顯示。 */
   storeLabel(staff: Staff): string {
     if (staff.level === 'HQ') return '總部';
@@ -257,19 +267,23 @@ export class AppComponent {
     this.pos.restorePending();
     this.ui.loginOpen = false; this.ui.password = ''; this.ui.error = '';
     if (this.isPos) {
-      // POS 共用帳號不能盤點（要記在員工本人名下），也不能看物料消耗
-      if (PERSONAL_VIEWS.includes(this.ui.view) || this.ui.view === 'store'
-        || (this.ui.view === 'material-consumption' && !this.consumptionAllowed)
-        || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'pos';
+      // POS 前台共用帳號：只留點餐收銀、訂單管理、停售管理
+      if (!['pos', 'orders', 'sale-status'].includes(this.ui.view)) this.ui.view = 'pos';
       await this.loadShift();
       if (this.shiftLocked) this.ui.notice = this.shiftStatus === 'NONE' ? '登入成功。點餐與訂單需要先開班。' : '';
       else this.ui.notice = this.pos.pending ? '找到前次待確認訂單，請繼續確認送單結果。' : '登入成功，已載入門市菜單。';
       if (this.ui.view === 'orders' && !this.shiftLocked) await this.orders.loadOrders();
+    } else if (this.isPosBack) {
+      // POS 後台共用帳號：打卡、停售管理、備料、外送點餐
+      if (!['time-tracker', 'sale-status', 'prep', 'pos'].includes(this.ui.view)) this.ui.view = 'time-tracker';
+      await this.loadShift();
+      this.ui.notice = '登入成功（門市 POS 後台）。';
     } else {
       // 個人帳號不能點餐、看訂單與日結，直接進工時管理
       if (COUNTER_VIEWS.includes(this.ui.view) || (this.ui.view === 'sale-status' && !this.saleAllowed)
         || (this.ui.view === 'store' && !this.storeAllowed)
         || (this.ui.view === 'material-consumption' && !this.consumptionAllowed)
+        || (this.ui.view === 'recipes' && !this.canViewRecipes)
         || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'time-tracker';
       // 總部帳號沒有門市的打卡、班表、檢核表、盤點，直接進總部營運報表
       if (this.hiddenForHq(this.ui.view)) this.ui.view = 'hq-report';
@@ -289,10 +303,12 @@ export class AppComponent {
   }
   async switchView(view: WorkspaceView): Promise<void> {
     if (view === 'recipes' && !this.canViewRecipes) return;
-    if (COUNTER_VIEWS.includes(view) && !this.counterAllowed) return;
-    if (PERSONAL_VIEWS.includes(view) && this.isPos) return;
+    if (view === 'pos' && !this.posOrderingAllowed) return;
+    if (view === 'orders' && !this.counterAllowed) return;
+    if (view === 'time-tracker' && !this.clockAllowed) return;
+    if ((view === 'schedule' || view === 'checklist' || view === 'inventory-count') && !this.personalStoreAllowed) return;
+    if (view === 'prep' && !this.prepAllowed) return;
     if (view === 'sale-status' && !this.saleAllowed) return;
-    if (view === 'recipes' && !this.canViewRecipes) return;
     if (view === 'store' && !this.storeAllowed) return;
     if (view === 'material-consumption' && !this.consumptionAllowed) return;
     if (HQ_ONLY_VIEWS.includes(view) && !this.isHq) return;
@@ -306,7 +322,7 @@ export class AppComponent {
    * 讀不到就沿用目前的菜單，不打擾員工；停售的品項送單時後端也會擋。
    */
   private async refreshMenu(): Promise<void> {
-    if (this.ui.preview || !this.isPos) return;
+    if (this.ui.preview || (!this.isPos && !this.isPosBack)) return;
     try {
       const menu = await this.api.menu();
       if (menu?.products && menu?.toppings && !this.ui.preview) this.pos.menu = menu;
