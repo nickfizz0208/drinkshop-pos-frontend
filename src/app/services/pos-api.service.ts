@@ -8,7 +8,7 @@ import { RecipeDetail, RecipeMaterialOption, RecipeSummary, RecipeUpdate } from 
 import { HqReportResponse, HqStore } from '../models/hq-report';
 import { AdminInventory, AdminPrep, InventoryForm, MaterialCategories, PrepForm } from '../models/material-admin';
 import { AdminRule, AdminTopping, LiquidSettings, RuleForm, RuleList, ToppingForm } from '../models/hq-menu';
-import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, StoreForm } from '../models/store-admin';
+import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, NewManager, StoreForm } from '../models/store-admin';
 import { DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff } from '../models/pos';
 import { DailyShift, Inventory, RawWastageRequest, WastageSummary } from '../models/store-ops';
 
@@ -162,6 +162,15 @@ export class PosApiService {
   adminStoreCities(): Promise<CityOption[]> {
     return this.wait(this.http.get<CityOption[]>('/api/hq-stores/cities', { headers: this.headers }));
   }
+  /** 總部替分店新增店長帳號，回傳更新後的分店資料（含店長清單、修改紀錄）。 */
+  createStoreManager(storeId: number, body: NewManager): Promise<AdminStoreDetail> {
+    return this.wait(this.http.post<AdminStoreDetail>(`/api/hq-stores/${storeId}/managers`, body, { headers: this.headers }));
+  }
+  /** 總部停用（要寫原因）或重新啟用店長帳號。 */
+  setStoreManagerActive(storeId: number, staffId: number, active: boolean, reason: string): Promise<AdminStoreDetail> {
+    return this.wait(this.http.put<AdminStoreDetail>(`/api/hq-stores/${storeId}/managers/${staffId}/active`, { active, reason },
+      { headers: this.headers }));
+  }
   createAdminStore(form: StoreForm): Promise<AdminStoreDetail> {
     return this.wait(this.http.post<AdminStoreDetail>('/api/hq-stores', form, { headers: this.headers }));
   }
@@ -171,8 +180,16 @@ export class PosApiService {
   setAdminStoreActive(id: number, active: boolean, reason: string): Promise<AdminStoreDetail> {
     return this.wait(this.http.put<AdminStoreDetail>(`/api/hq-stores/${id}/active`, { active, reason }, { headers: this.headers }));
   }
-  geocodeStoreAddress(address: string): Promise<GeocodeResult> {
-    return this.wait(this.http.get<GeocodeResult>('/api/hq-stores/geocode', { headers: this.headers, params: { address } }));
+  /** 總部：地址 → 座標（地址裡沒有縣市時後端會補在前面），給總部在地圖上確認、微調。 */
+  geocodeStoreAddress(address: string, city?: string | null): Promise<GeocodeResult> {
+    const params: Record<string, string> = { address };
+    if (city) params['city'] = city;
+    return this.wait(this.http.get<GeocodeResult>('/api/hq-stores/geocode', { headers: this.headers, params }));
+  }
+  /** 總部：座標 → 地址（地圖上微調分店位置時顯示）。 */
+  reverseStoreLocation(lat: number, lng: number): Promise<{ label: string | null }> {
+    return this.wait(this.http.get<{ label: string | null }>('/api/hq-stores/reverse',
+      { headers: this.headers, params: { lat: String(lat), lng: String(lng) } }));
   }
   /** 總部報表的分店清單。 */
   hqStores(): Promise<HqStore[]> {

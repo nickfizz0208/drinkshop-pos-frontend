@@ -143,3 +143,20 @@
   .form-row { grid-template-columns: 1fr; gap: 0; }
   .info-grid { grid-template-columns: 1fr; dt { margin-top: 6px; } }
 }
+.location-status { color: var(--text-muted); }
+.location-status.warn-text { color: #9a5b14; }
+.log-entry { margin-top: 16px; }
+
+/* 店長帳號（編輯分店時） */
+.manager-section { border-top: 1px solid var(--border-color); }
+.manager-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.manager-head .section-title { margin: 0; }
+.manager-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.manager-list li { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.9rem; }
+.manager-list li.inactive { opacity: 0.6; }
+.manager-form { margin-top: 8px; padding: 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card-sub); }
+.manager-form fieldset { border: 0; padding: 0; margin: 0; }
+.manager-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.manager-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.manager-row .spacer { flex: 1; }
+.manager-deactivate { display: flex; gap: 8px; margin-top: 8px; input { flex: 1; min-width: 0; } .button { flex: none; white-space: nowrap; } }

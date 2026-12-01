@@ -3,19 +3,22 @@ import { ModalComponent } from '../shared/modal.component';
 import { HereMapService, markerIcon } from '../services/here-map.service';
 import { PosApiService, errorMessage } from '../services/pos-api.service';
 
-export type PickMode = 'MEMBER' | 'NOTE';
+/** MEMBER 更新會員位置、NOTE 只用於這張單、STORE 分店位置（總部分店管理）。 */
+export type PickMode = 'MEMBER' | 'NOTE' | 'STORE';
 export interface PickedLocation { lat: number; lng: number; label: string; mode: PickMode; }
 
 /**
  * 需求 3：可縮放、拖曳的地圖，以目前終點為中心開啟（沒有終點時以門市為中心）。
  * 畫面中央固定大頭針，「移動地圖 = 移動送達位置」，點地圖也會移過去；停下來時由後端反查地址。
+ * purpose＝'store'：總部分店管理微調分店位置（只有「使用這個位置」一個按鈕、用總部的反查 API、不畫門市標記）。
  */
 @Component({
   selector: 'app-destination-picker',
   standalone: true,
   imports: [ModalComponent],
   template: `
-    <app-modal title="調整送達位置" subtitle="DELIVERY LOCATION" [busy]="busy" (dismissed)="dismissed.emit()">
+    <app-modal [title]="purpose === 'store' ? '調整分店位置' : '調整送達位置'" [subtitle]="purpose === 'store' ? 'STORE LOCATION' : 'DELIVERY LOCATION'"
+      [busy]="busy" [closeOnBackdrop]="purpose !== 'store'" (dismissed)="dismissed.emit()">
       <div class="modal-body picker-body">
         @if (hint) { <p class="alert warning picker-hint">{{ hint }}</p> }
         <div class="picker-map">
@@ -27,13 +30,17 @@ export interface PickedLocation { lat: number; lng: number; label: string; mode:
           @if (error) { <p class="picker-message" role="alert">{{ error }}</p> }
           @else if (!ready) { <p class="picker-message">地圖載入中…</p> }
         </div>
-        <p class="picker-address" aria-live="polite">{{ resolving ? '取得地址中…' : (label || '移動地圖，讓大頭針對準送達位置') }}</p>
+        <p class="picker-address" aria-live="polite">{{ resolving ? '取得地址中…' : (label || (purpose === 'store' ? '移動地圖，讓大頭針對準分店門口' : '移動地圖，讓大頭針對準送達位置')) }}</p>
       </div>
       <div class="modal-footer picker-footer">
         <button type="button" class="button secondary" [disabled]="busy" (click)="dismissed.emit()">取消</button>
-        <button type="button" class="button secondary" [disabled]="!ready || busy" (click)="confirm('NOTE')">只用於這張單</button>
-        @if (canUpdateMember) {
-          <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('MEMBER')">更新會員位置</button>
+        @if (purpose === 'store') {
+          <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('STORE')">使用這個位置</button>
+        } @else {
+          <button type="button" class="button secondary" [disabled]="!ready || busy" (click)="confirm('NOTE')">只用於這張單</button>
+          @if (canUpdateMember) {
+            <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('MEMBER')">更新會員位置</button>
+          }
         }
       </div>
     </app-modal>
@@ -61,6 +68,8 @@ export class DestinationPickerComponent implements AfterViewInit, OnDestroy {
   /** 沒有會員資料可更新時（理論上不會）隱藏「更新會員位置」。 */
   @Input() canUpdateMember = true;
   @Input() busy = false;
+  /** delivery＝外送送達位置（預設）；store＝總部微調分店位置。 */
+  @Input() purpose: 'delivery' | 'store' = 'delivery';
   @Output() confirmed = new EventEmitter<PickedLocation>();
   @Output() dismissed = new EventEmitter<void>();
   @ViewChild('mapEl', { static: true }) mapEl!: ElementRef<HTMLDivElement>;
@@ -88,7 +97,7 @@ export class DestinationPickerComponent implements AfterViewInit, OnDestroy {
       });
       new H.mapevents.Behavior(new H.mapevents.MapEvents(this.map)); // 可拖曳、縮放
       H.ui.UI.createDefault(this.map, ctx.layers, 'zh-CN'); // 縮放按鈕等控制項的語言
-      this.map.addObject(new H.map.Marker(ctx.store, { icon: markerIcon(H, 'store') })); // 門市當參考
+      if (this.purpose !== 'store') this.map.addObject(new H.map.Marker(ctx.store, { icon: markerIcon(H, 'store') })); // 門市當參考
       this.map.addEventListener('mapviewchangeend', () => this.onMoved());
       this.map.addEventListener('tap', (event: { currentPointer: { viewportX: number; viewportY: number } }) => {
         const geo = this.map.screenToGeo(event.currentPointer.viewportX, event.currentPointer.viewportY);
@@ -115,7 +124,8 @@ export class DestinationPickerComponent implements AfterViewInit, OnDestroy {
     this.resolving = true;
     try {
       const { lat, lng } = rounded(point);
-      const result = await this.api.reverseGeocode(lat, lng);
+      // 門市 POS 用外送的反查；總部（分店管理）用總部的反查，權限不同
+      const result = this.purpose === 'store' ? await this.api.reverseStoreLocation(lat, lng) : await this.api.reverseGeocode(lat, lng);
       if (token === this.reverseToken) this.label = result.label ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
     } catch {
       if (token === this.reverseToken) this.label = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;

@@ -32,7 +32,13 @@ export interface StoreAuditLog {
 export interface AdminStoreDetail {
   store: AdminStore;
   logs: StoreAuditLog[];
+  /** 這間店的店長帳號（含停用的）；舊後端沒有這個欄位。 */
+  managers?: StoreManager[];
 }
+/** 店長帳號（不含密碼）。 */
+export interface StoreManager { staffId: number; username: string; name: string; active: boolean; createdAt: string | null; }
+/** 總部替分店新增店長帳號：初始密碼 8～64 字，要有英文和數字。 */
+export interface NewManager { username: string; name: string; password: string; }
 
 /** 新增時要給 code；修改時不送 code（代碼不能改）。 */
 export interface StoreForm {
