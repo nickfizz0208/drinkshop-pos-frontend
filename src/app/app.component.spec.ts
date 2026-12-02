@@ -39,14 +39,15 @@ describe('POS 工作台', () => {
   async function signIn(): Promise<void> { ui.username = 'test'; ui.password = 'example'; await app.login(); }
 
   it('回到點餐收銀會重新讀菜單：停售的飲品、加料馬上消失；讀不到就沿用原菜單', async () => {
-    await signIn(); await app.switchView('time-tracker');
+    // 066：POS 前台只有點餐、訂單、售完，從售完管理切回點餐
+    await signIn(); await app.switchView('sale-status');
     const stopped = { products: PREVIEW_MENU.products.slice(1), toppings: [] };
     api.menu.and.resolveTo(stopped);
     await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped);
     expect(pos.toppingsText([PREVIEW_MENU.toppings[0].topping_id])).toBe('（已停售的加料）');
     api.menu.and.rejectWith(new Error('offline'));
-    await app.switchView('time-tracker'); await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
+    await app.switchView('sale-status'); await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped); expect(ui.error).toBe('');
   });
   it('奶茶、鮮奶頁在 main 飲品後面排出組合（046）：點了就先加好一份料，第一份免費', () => {
@@ -190,13 +191,16 @@ describe('POS 工作台', () => {
       await app.switchView(view); expect(ui.view).toBe(view);
     }
   });
-  it('未開班只鎖點餐與打卡，訂單、排班、檢查表照常使用', async () => {
+  it('未開班只鎖點餐，訂單、售完管理照常使用；POS 前台切不到打卡、班表、檢核表、備料、配方（066）', async () => {
     api.shiftToday.and.resolveTo({ businessDate: '2026-11-06', shiftStatus: 'NONE', records: [], canViewAll: false });
     await signIn();
     expect(app.shiftLocked).toBeTrue();
-    for (const view of ['orders', 'schedule', 'checklist'] as const) { await app.switchView(view); expect(app.shiftLocked).toBeFalse(); }
+    for (const view of ['orders', 'sale-status'] as const) { await app.switchView(view); expect(ui.view).toBe(view); expect(app.shiftLocked).toBeFalse(); }
     expect(api.orders).toHaveBeenCalled();
-    await app.switchView('time-tracker'); expect(app.shiftLocked).toBeTrue();
+    for (const view of ['time-tracker', 'schedule', 'checklist', 'prep', 'inventory-count', 'recipes'] as const) {
+      await app.switchView(view); expect(ui.view).toBe('sale-status');
+    }
+    await app.switchView('pos'); expect(app.shiftLocked).toBeTrue();
   });
   it('關班後可以重新開班，接續營業', async () => {
     api.shiftToday.and.resolveTo({ businessDate: '2026-11-06', shiftStatus: 'CLOSED', records: [], canViewAll: false });
@@ -397,6 +401,8 @@ describe('POS 工作台', () => {
     const fixture = TestBed.createComponent(AppComponent);
     app = fixture.componentInstance;
     await signIn();
+    // 066：POS 前台不看配方頁，用店員帳號看
+    staff.set({ staffId: 4, username: 'clerk', name: '店員', level: 'STAFF' });
     api.recipes.and.resolveTo([recipe]);
     api.recipe.and.resolveTo(recipe);
     api.updateRecipe.and.resolveTo({ ...recipe, materials: [{ ...recipe.materials[0], portions: 1.5 }] });

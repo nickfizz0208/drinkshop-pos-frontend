@@ -1,0 +1,114 @@
+<!-- 店長的進貨頁（065）：申請、紀錄、取消、確認收貨 -->
+<section class="hq-page">
+  <div class="card">
+    <div class="toolbar-head">
+      <p class="count">進貨申請・共 {{ requests.length }} 張</p>
+      <button type="button" class="button primary small" (click)="openCreate()" [disabled]="busy">＋ 新增進貨申請</button>
+    </div>
+    <div class="filters">
+      <div class="status-chips" role="group" aria-label="狀態篩選">
+        @for (f of filters; track f.label) {
+          <button type="button" class="chip" [class.selected]="status === f.status" [attr.aria-pressed]="status === f.status"
+            (click)="selectStatus(f.status)" [disabled]="loading">{{ f.label }}</button>
+        }
+      </div>
+      @if (!openStatus) {
+        <label class="date">從 <input type="date" [(ngModel)]="from" (change)="load()" [disabled]="loading"></label>
+        <label class="date">到 <input type="date" [(ngModel)]="to" (change)="load()" [disabled]="loading"></label>
+      }
+    </div>
+    @if (openStatus) { <p class="hint">還沒結束的申請不分日期，全部列出。</p> }
+  </div>
+
+  @if (error) { <div class="card error-box" role="alert"><p>{{ error }}</p><button class="button secondary small" (click)="load()">重試</button></div> }
+  @if (loading) { <div class="card state-box">載入中…</div> }
+  @else {
+    <div class="request-list">
+      @for (r of requests; track r.requestId) {
+        <app-purchase-card [r]="r">
+          @if (r.status === 'PENDING') {
+            <button type="button" class="button secondary small" (click)="cancel(r)" [disabled]="busy">取消申請</button>
+          }
+          @if (r.status === 'SHIPPED') {
+            <button type="button" class="button primary small" (click)="openReceive(r)" [disabled]="busy">確認收貨</button>
+          }
+        </app-purchase-card>
+      } @empty {
+        <div class="card state-box">{{ status ? '沒有「' + labels[status] + '」的申請。' : '這段期間沒有進貨申請。' }}</div>
+      }
+    </div>
+  }
+</section>
+
+<!-- 新增進貨申請：左邊挑原料填數量，右邊看已選的、寫備註 -->
+@if (createOpen) {
+<app-modal class="purchase-modal" title="新增進貨申請" subtitle="進貨" [wide]="true" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="createOpen = false">
+  <div class="modal-body create-body">
+    <section class="pick">
+      <div class="pick-filters">
+        <input type="search" [(ngModel)]="search" placeholder="搜尋原料" aria-label="搜尋原料">
+        <div class="status-chips" role="group" aria-label="原料分類">
+          <button type="button" class="chip" [class.selected]="category === null" (click)="category = null">全部</button>
+          @for (c of categories; track c) {
+            <button type="button" class="chip" [class.selected]="category === c" (click)="category = c">{{ c }}</button>
+          }
+        </div>
+      </div>
+      <ul class="item-list">
+        @for (i of visibleItems; track i.inventoryId) {
+          <li [class.has-qty]="(qty[i.inventoryId] ?? 0) > 0">
+            <span class="item-name"><strong>{{ i.name }}</strong>@if (packHint(i)) { <small>{{ packHint(i) }}</small> }</span>
+            <span class="qty-input">
+              <input type="number" min="0" step="1" inputmode="decimal" [(ngModel)]="qty[i.inventoryId]" [attr.aria-label]="i.name + ' 數量'" placeholder="0">
+              <span class="unit">{{ unit(i) }}</span>
+            </span>
+          </li>
+        } @empty { <li class="empty">沒有符合的原料。</li> }
+      </ul>
+    </section>
+    <section class="summary">
+      <h3>這次申請（{{ chosen.length }} 項）</h3>
+      @if (chosen.length) {
+        <ul class="chosen">
+          @for (c of chosen; track c.item.inventoryId) { <li><span>{{ c.item.name }}</span><span>{{ show(c.qty, c.item) }}</span></li> }
+        </ul>
+      } @else { <p class="hint">在左邊填數量。</p> }
+      <label class="field">備註（選填）
+        <textarea rows="3" maxlength="200" [(ngModel)]="note" placeholder="例如：週末活動備貨"></textarea>
+      </label>
+      @if (createError) { <p class="alert error" role="alert">{{ createError }}</p> }
+    </section>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="createOpen = false" [disabled]="busy">取消</button>
+    <button type="button" class="button primary" (click)="submit()" [disabled]="busy || !chosen.length">{{ busy ? '送出中…' : '送出申請' }}</button>
+  </div>
+</app-modal>
+}
+
+<!-- 確認收貨：每項實收數量（預設照核准數），只留紀錄、不改帳面 -->
+@if (receiving; as r) {
+<app-modal title="確認收貨" [subtitle]="'進貨申請 #' + r.requestId" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="receiving = null">
+  <div class="modal-body">
+    <p class="hint">實收和核准數量不同時請改成實際收到的，並在說明寫原因。收貨不會改帳面庫存，請照常盤點。</p>
+    <table class="receive-table">
+      <thead><tr><th>原料</th><th class="num">核准</th><th>實收</th></tr></thead>
+      <tbody>
+        @for (l of r.lines; track l.lineId) {
+          <tr>
+            <td>{{ l.name }}</td>
+            <td class="num">{{ show(l.approvedQty, l) }}</td>
+            <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="received[l.lineId]" [attr.aria-label]="l.name + ' 實收數量'"><span class="unit">{{ lineUnit(l) }}</span></span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <label class="field">說明（選填）<input maxlength="200" [(ngModel)]="receiveNote" placeholder="例如：紅茶包少兩盒"></label>
+    @if (receiveError) { <p class="alert error" role="alert">{{ receiveError }}</p> }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="receiving = null" [disabled]="busy">取消</button>
+    <button type="button" class="button primary" (click)="confirmReceive()" [disabled]="busy">{{ busy ? '處理中…' : '確認收貨' }}</button>
+  </div>
+</app-modal>
+}

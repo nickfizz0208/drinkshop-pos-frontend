@@ -1,0 +1,88 @@
+<!-- 總部進貨審核（065）：待處理、待出貨、已出貨、歷史紀錄 -->
+<section class="hq-page">
+  <div class="card">
+    <div class="status-chips" role="tablist" aria-label="進貨申請">
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'PENDING'" [attr.aria-selected]="tab === 'PENDING'" (click)="selectTab('PENDING')" [disabled]="loading">
+        待處理@if (counts.pending) { <span class="badge">{{ counts.pending }}</span> }</button>
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'APPROVED'" [attr.aria-selected]="tab === 'APPROVED'" (click)="selectTab('APPROVED')" [disabled]="loading">
+        待出貨@if (counts.approved) { <span class="badge">{{ counts.approved }}</span> }</button>
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'SHIPPED'" [attr.aria-selected]="tab === 'SHIPPED'" (click)="selectTab('SHIPPED')" [disabled]="loading">
+        已出貨（等收貨）@if (counts.shipped) { <span class="count-text">{{ counts.shipped }}</span> }</button>
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'HISTORY'" [attr.aria-selected]="tab === 'HISTORY'" (click)="selectTab('HISTORY')" [disabled]="loading">歷史紀錄</button>
+    </div>
+    <div class="filters">
+      <select aria-label="分店" [(ngModel)]="storeId" (change)="load()" [disabled]="loading">
+        <option [ngValue]="null">全部分店</option>
+        @for (s of stores; track s.storeId) { <option [ngValue]="s.storeId">{{ s.name }}（{{ s.code }}）</option> }
+      </select>
+      @if (tab === 'HISTORY') {
+        <select aria-label="狀態" [(ngModel)]="historyStatus" (change)="load()" [disabled]="loading">
+          <option [ngValue]="null">全部狀態</option>
+          @for (s of historyStatuses; track s) { <option [ngValue]="s">{{ labels[s] }}</option> }
+        </select>
+        <label class="date">從 <input type="date" [(ngModel)]="from" (change)="load()" [disabled]="loading"></label>
+        <label class="date">到 <input type="date" [(ngModel)]="to" (change)="load()" [disabled]="loading"></label>
+      }
+      <button type="button" class="text-button" (click)="load()" [disabled]="loading">重新整理</button>
+    </div>
+    @if (tab === 'PENDING') { <p class="hint">先申請的排前面。核准時可以改數量（不出的填 0）；整張不給請按退回並寫原因。</p> }
+  </div>
+
+  @if (error) { <div class="card error-box" role="alert"><p>{{ error }}</p><button class="button secondary small" (click)="load()">重試</button></div> }
+  @if (loading) { <div class="card state-box">載入中…</div> }
+  @else {
+    <div class="request-list">
+      @for (r of requests; track r.requestId) {
+        <app-purchase-card [r]="r" [showStore]="true">
+          @if (r.status === 'PENDING') {
+            <button type="button" class="button primary small" (click)="openReview(r)" [disabled]="busy">核准／退回</button>
+          }
+          @if (r.status === 'APPROVED') {
+            <button type="button" class="button primary small" (click)="ship(r)" [disabled]="busy">標記已出貨</button>
+          }
+        </app-purchase-card>
+      } @empty {
+        <div class="card state-box">{{ tab === 'HISTORY' ? '這段期間沒有進貨申請。' : '目前沒有。' }}</div>
+      }
+    </div>
+  }
+</section>
+
+<!-- 核准（可改數量）或退回（要寫原因） -->
+@if (reviewing; as r) {
+<app-modal title="處理進貨申請" [subtitle]="'#' + r.requestId + '・' + r.storeName" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="reviewing = null">
+  <div class="modal-body">
+    <p class="hint">{{ r.requestedAt }}・{{ r.requestedByName }} 申請@if (r.note) { ：{{ r.note }} }</p>
+    <table class="receive-table">
+      <thead><tr><th>原料</th><th class="num">申請</th><th>核准</th></tr></thead>
+      <tbody>
+        @for (l of r.lines; track l.lineId) {
+          <tr>
+            <td>{{ l.name }}</td>
+            <td class="num">{{ show(l.requestedQty, l) }}</td>
+            <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="approved[l.lineId]" [disabled]="rejecting"
+              [attr.aria-label]="l.name + ' 核准數量'"><span class="unit">{{ lineUnit(l) }}</span></span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (!rejecting) {
+      <label class="field">說明（選填，店長看得到）<input maxlength="200" [(ngModel)]="reviewNote" placeholder="例如：紅茶包缺貨，先給一半"></label>
+    } @else {
+      <label class="field">退回原因（必填，店長看得到）<input maxlength="200" [(ngModel)]="rejectReason" placeholder="例如：本週已補過"></label>
+    }
+    @if (reviewError) { <p class="alert error" role="alert">{{ reviewError }}</p> }
+  </div>
+  <div class="modal-footer">
+    @if (!rejecting) {
+      <button type="button" class="button danger-outline" (click)="rejecting = true; reviewError = ''" [disabled]="busy">退回…</button>
+      <span class="spacer"></span>
+      <button type="button" class="button secondary" (click)="reviewing = null" [disabled]="busy">取消</button>
+      <button type="button" class="button primary" (click)="approve()" [disabled]="busy">{{ busy ? '處理中…' : '核准' }}</button>
+    } @else {
+      <button type="button" class="button secondary" (click)="rejecting = false; reviewError = ''" [disabled]="busy">返回</button>
+      <button type="button" class="button danger" (click)="reject()" [disabled]="busy">{{ busy ? '處理中…' : '確定退回' }}</button>
+    }
+  </div>
+</app-modal>
+}

@@ -32,7 +32,7 @@
 <div class="filters">
   <label class="search"><span class="sr-only">搜尋</span><input type="search" [(ngModel)]="state.search"
       [placeholder]="'搜尋' + kindLabel" [disabled]="ui.busy"></label>
-  <label class="only-stopped"><input type="checkbox" [(ngModel)]="state.onlyStopped" [disabled]="ui.busy">只看停售</label>
+  <label class="only-stopped"><input type="checkbox" [(ngModel)]="state.onlyStopped" [disabled]="ui.busy">只顯示售完</label>
   @if (state.canEditCategory && (state.kind === 'inventory' || state.kind === 'prep')) {
   <label class="only-stopped"><input type="checkbox" [(ngModel)]="state.editingCategories" [disabled]="ui.busy">修改分類</label>
   }

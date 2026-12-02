@@ -1,0 +1,37 @@
+// 進貨頁（店長）與進貨審核頁（總部）共用的樣式
+
+:host { display: block; min-width: 0; }
+.status-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 36px; padding: 4px 14px; border: 1px solid #d5dfd0; border-radius: 999px; background: #fff; font-size: 0.86rem; }
+.chip.selected { border-color: #548568; background: #edf5e9; color: #24543c; font-weight: 650; box-shadow: inset 0 0 0 1px #548568; }
+.chip .badge { margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #fbe9e5; color: #9b3e31; font-size: 0.75rem; font-weight: 650; }
+.filters .date { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; input { width: auto; min-height: 38px; } }
+.filters select { width: auto; }
+.hint { margin: 8px 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.request-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); align-items: start; }
+.request-list > .state-box { grid-column: 1 / -1; }
+.qty-input { display: inline-flex; align-items: center; gap: 6px; input { width: 90px; min-height: 38px; text-align: right; } .unit { min-width: 2em; font-size: 0.85rem; color: var(--text-muted); } }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 新增申請：左右兩欄，視窗不捲（原料多時左邊清單自己捲） */
+.purchase-modal { --modal-wide: 940px; }
+.create-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; min-height: 0; overflow: hidden; padding-block: 16px; }
+.pick { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pick-filters { display: grid; gap: 8px; input[type=search] { min-height: 40px; } }
+.item-list { list-style: none; margin: 0; padding: 0 4px 0 0; overflow: auto; min-height: 0; display: grid; gap: 6px; align-content: start; }
+.item-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
+.item-list li.has-qty { border-color: #548568; background: #f4f8f0; }
+.item-list li.empty { justify-content: center; color: var(--text-muted); }
+.item-name { display: grid; min-width: 0; strong { font-size: 0.92rem; } small { color: var(--text-muted); font-size: 0.75rem; } }
+.summary { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding-left: 24px; border-left: 1px solid var(--border-color); }
+.summary h3 { margin: 0; font-size: 0.95rem; }
+.chosen { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.86rem; li { display: flex; justify-content: space-between; gap: 8px; } }
+.receive-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.88rem; th, td { padding: 6px 8px; border-bottom: 1px solid var(--border-color); text-align: left; } th { color: var(--text-muted); font-size: 0.78rem; } }
+
+@media (max-width: 760px) {
+  .create-body { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .item-list, .summary { overflow: visible; }
+  .summary { padding-left: 0; border-left: 0; border-top: 1px solid var(--border-color); padding-top: 12px; }
+}
+.count-text { margin-left: 6px; color: var(--text-muted); font-size: 0.78rem; }
+.modal-footer .spacer { flex: 1; }

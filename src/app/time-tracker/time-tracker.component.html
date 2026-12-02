@@ -44,7 +44,7 @@
       } @else {
       <span class="dot"></span>
       <div><strong>不在班</strong>
-        <p>@if (selectedLastOut; as last) { 今天 {{ time(last.clockOutAt) }} 已打卡下班 } @else { 今天還沒有打卡 }</p>
+        <p>@if (selectedLastOut; as last) { 今天 {{ time(last.clockOutAt) }} 已打下班卡 } @else { 今日尚未打卡 }</p>
       </div>
       }
     </div>
@@ -54,8 +54,8 @@
       [disabled]="!canPunch" (click)="askPunch()">
       @if (busy) { 處理中… }
       @else if (selectedStaffId === null) { 請先選擇員工 }
-      @else if (selectedOnDuty) { 打卡下班 }
-      @else { 打卡上班 }
+      @else if (selectedOnDuty) { 打下班卡 }
+      @else { 打上班卡 }
     </button>
     @if (shiftMessage) { <p class="hint">{{ shiftMessage }}</p> }
   </section>
@@ -118,7 +118,7 @@
       }
     </ul>
     } @else {
-      <div class="empty-state"><h3>{{ viewMode === 'month' ? '這個月沒有打卡紀錄' : (viewingToday ? '今天還沒有人打卡' : '這天沒有打卡紀錄') }}</h3></div>
+      <div class="empty-state"><h3>{{ viewMode === 'month' ? '無打卡紀錄' : (viewingToday ? '尚無打卡紀錄' : '無打卡紀錄') }}</h3></div>
     }
   </section>
   } @else {
@@ -143,7 +143,7 @@
         }
       </ul>
       } @else {
-      <div class="empty-state"><h3>目前沒有人在班</h3></div>
+      <div class="empty-state"><h3>目前無人在班</h3></div>
       }
     </section>
 
@@ -182,7 +182,7 @@
         }
       </ul>
       } @else {
-      <div class="empty-state"><h3>這個月沒有打卡紀錄</h3></div>
+      <div class="empty-state"><h3>無打卡紀錄</h3></div>
       }
     </section>
     }
@@ -202,7 +202,7 @@
     <p class="confirm-warn">⚠ 目前登入的是 {{ pos.staff()?.name }}，不是 {{ c.name }}</p>
     }
     <div class="modal-actions">
-      <button type="button" class="button secondary" [disabled]="busy" (click)="confirmPunch = null">不是我，取消</button>
+      <button type="button" class="button secondary" [disabled]="busy" (click)="confirmPunch = null">不是本人，取消</button>
       <span class="spacer"></span>
       <button type="button" class="button primary confirm-ok" [class.out]="c.out" [disabled]="busy" (click)="punch()">
         {{ busy ? '處理中…' : '確認打卡' }}</button>

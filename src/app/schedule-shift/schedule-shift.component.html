@@ -266,26 +266,29 @@
       }
     </ul>
 
-    @if (tagForm; as tf) {
-    <form class="template-form" (ngSubmit)="saveTag()">
-      <h3>{{ tf.tagId === null ? '新增標籤' : '修改標籤' }}</h3>
-      @if (tagError) { <p class="alert error" role="alert">{{ tagError }}</p> }
-      <label>名稱<input type="text" name="tname" [(ngModel)]="tf.name" maxlength="20" placeholder="例如：開班" required
-          [disabled]="busy"></label>
-      <label>說明（選填）<input type="text" name="tdesc" [(ngModel)]="tf.description" maxlength="100"
-          placeholder="例如：休半小" [disabled]="busy"></label>
-      @if (tf.tagId !== null) {
-      <label class="check"><input type="checkbox" name="tactive" [(ngModel)]="tf.active" [disabled]="busy"> 啟用</label>
-      }
-      <div class="modal-actions">
-        <span class="spacer"></span>
-        <button type="button" class="button secondary" [disabled]="busy" (click)="tagForm = null">取消</button>
-        <button type="submit" class="button primary" [disabled]="busy">{{ busy ? '儲存中…' : '儲存' }}</button>
-      </div>
-    </form>
-    } @else {
     <button class="button secondary" [disabled]="busy" (click)="newTag()">＋ 新增標籤</button>
-    }
   </div>
+</app-modal>
+}
+
+<!-- 新增／修改標籤：另外跳出一個視窗，蓋在標籤設定上面 -->
+@if (tagsOpen && tagForm; as tf) {
+<app-modal [title]="tf.tagId === null ? '新增標籤' : '修改標籤'" [subtitle]="tf.tagId === null ? '' : tf.name" [busy]="busy"
+  [closeOnBackdrop]="false" (dismissed)="tagForm = null">
+  <form class="modal-body template-form" (ngSubmit)="saveTag()">
+    @if (tagError) { <p class="alert error" role="alert">{{ tagError }}</p> }
+    <label>名稱<input type="text" name="tname" [(ngModel)]="tf.name" maxlength="20" placeholder="例如：開班" required
+        [disabled]="busy"></label>
+    <label>說明（選填）<input type="text" name="tdesc" [(ngModel)]="tf.description" maxlength="100"
+        placeholder="例如：休半小" [disabled]="busy"></label>
+    @if (tf.tagId !== null) {
+    <label class="check"><input type="checkbox" name="tactive" [(ngModel)]="tf.active" [disabled]="busy"> 啟用</label>
+    }
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button type="button" class="button secondary" [disabled]="busy" (click)="tagForm = null">取消</button>
+      <button type="submit" class="button primary" [disabled]="busy">{{ busy ? '儲存中…' : '儲存' }}</button>
+    </div>
+  </form>
 </app-modal>
 }

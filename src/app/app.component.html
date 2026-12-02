@@ -34,29 +34,36 @@
       (click)="switchView(counterAllowed ? 'pos' : 'time-tracker')"><span>青</span><i></i></button>
     <div class="rail-caption">門市工作台</div>
     <nav>
-      <!-- 點餐收銀、訂單管理只限門市 POS 帳號 -->
-      @if (counterAllowed) {
+      <!-- 點餐收銀（POS 前台）／外送點餐（POS 後台） -->
+      @if (posOrderingAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'pos'" [disabled]="ui.busy"
-        (click)="switchView('pos')"><app-icon name="layout-grid" />點餐收銀</button>
+        (click)="switchView('pos')"><app-icon name="layout-grid" />{{ isPosBack ? '外送點餐' : '點餐收銀' }}</button>
+      }
+      <!-- 訂單管理只限 POS 前台帳號 -->
+      @if (counterAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'orders'" [disabled]="ui.busy"
         (click)="switchView('orders')"><app-icon name="receipt-text" />訂單管理</button>
       }
-      <!-- 打卡、班表、檢核表、備料、盤點是門市作業，總部帳號看不到（物料消耗也只給店長，見 consumptionAllowed） -->
-      @if (!isHq) {
+      <!-- 打卡：POS 後台與個人門市帳號（POS 前台與總部不顯示） -->
+      @if (clockAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'time-tracker'" [disabled]="ui.busy"
         (click)="switchView('time-tracker')"><app-icon name="clock" />打卡</button>
+      }
+      <!-- 班表、檢核表、盤點：個人門市帳號（店員、店長） -->
+      @if (personalStoreAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'schedule'" [disabled]="ui.busy"
         (click)="switchView('schedule')"><app-icon name="calendar" />班表</button>
       <button class="rail-link" [class.active]="ui.view === 'checklist'" [disabled]="ui.busy"
         (click)="switchView('checklist')"><app-icon name="list-checks" />檢核表</button>
-      <!-- 備料：POS 機（選煮的人）與個人帳號（記自己）都可以登記 -->
+      }
+      <!-- 備料：POS 後台與個人門市帳號（POS 前台與總部不顯示） -->
+      @if (prepAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'prep'" [disabled]="ui.busy"
         (click)="switchView('prep')"><app-icon name="cooking-pot" />備料</button>
-      <!-- 盤點只限個人帳號（記在員工本人名下）；POS 共用帳號看不到 -->
-      @if (!isPos) {
+      }
+      @if (personalStoreAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'inventory-count'" [disabled]="ui.busy"
         (click)="switchView('inventory-count')"><app-icon name="package" />盤點</button>
-      }
       }
       <!-- 原料報廢回報：只有店員、店長的個人帳號（報廢記在員工本人名下；POS 帳號看不到） -->
       @if (storeAllowed) {
@@ -66,12 +73,17 @@
       <!-- 停售管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
       @if (saleAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'sale-status'" [disabled]="ui.busy"
-        (click)="switchView('sale-status')"><app-icon name="ban" />停售管理</button>
+        (click)="switchView('sale-status')"><app-icon name="ban" />售完設定</button>
       }
       <!-- 物料消耗：只限店長及總部查看（POS 共用帳號與一般員工不可看） -->
       @if (consumptionAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'material-consumption'" [disabled]="ui.busy"
         (click)="switchView('material-consumption')"><app-icon name="clipboard-list" />物料消耗</button>
+      }
+      <!-- 進貨申請（065）：店長申請、確認收貨 -->
+      @if (purchaseAllowed) {
+      <button class="rail-link" [class.active]="ui.view === 'purchase'" [disabled]="ui.busy"
+        (click)="switchView('purchase')"><app-icon name="package" />進貨</button>
       }
       <!-- 總部營運報表：只限 HQ 總部查看（日／月營收、熱銷排行、訂單紀錄） -->
       @if (isHq) {
@@ -80,6 +92,9 @@
       <!-- 分店管理（055）：新增、修改、停用分店與修改紀錄 -->
       <button type="button" class="rail-link" [class.active]="ui.view === 'store-admin'" [disabled]="ui.busy"
         (click)="switchView('store-admin')"><app-icon name="shopping-bag" />分店管理</button>
+      <!-- 進貨審核（065）：核准、退回、出貨，看各店進貨紀錄 -->
+      <button type="button" class="rail-link" [class.active]="ui.view === 'hq-purchase'" [disabled]="ui.busy"
+        (click)="switchView('hq-purchase')"><app-icon name="package" />進貨審核</button>
       <!-- 原料、半成品主檔：總部統一，每間店共用；半成品頁可設定配方（材料與製作步驟） -->
       <button type="button" class="rail-link" [class.active]="ui.view === 'hq-inventory'" [disabled]="ui.busy"
         (click)="switchView('hq-inventory')"><app-icon name="package" />原料</button>
@@ -194,6 +209,12 @@
         @defer (on immediate) { <app-rule-admin /> }
         @loading { <p role="status">正在載入衝突設定…</p> }
         @error { <p role="alert">無法載入衝突設定，請重新整理。</p> }
+      } }
+      @case ('purchase') { @if (purchaseAllowed) { <app-purchase /> } }
+      @case ('hq-purchase') { @if (isHq) {
+        @defer (on immediate) { <app-hq-purchase /> }
+        @loading { <p role="status">正在載入進貨審核…</p> }
+        @error { <p role="alert">無法載入進貨審核，請重新整理。</p> }
       } }
       @case ('recipes') { @if (canViewRecipes) { <app-recipes /> } }
       }

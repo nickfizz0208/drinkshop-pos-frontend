@@ -469,6 +469,13 @@ label.check {
   font-size: 15px;
 }
 
+// 新增／修改標籤改成獨立視窗：用一般視窗內容的留白，不要灰底小卡
+.modal-body.template-form {
+  padding: 23px 28px;
+  background: transparent;
+  border-radius: 0;
+}
+
 // ---------- 窄螢幕：一天一列，由上往下排 ----------
 @media (max-width: 1190px) {
   .week-grid {
