@@ -397,12 +397,15 @@ describe('POS 工作台', () => {
     expect(dialog.textContent).not.toContain('編輯配方');
   });
 
-  it('配方頁只對店長或總部顯示編輯入口，並以配方版本儲存材料份數', async () => {
+  it('配方頁只限總部：店員、店長切不過去；總部以配方版本儲存材料份數', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     app = fixture.componentInstance;
     await signIn();
-    // 066：POS 前台不看配方頁，用店員帳號看
-    staff.set({ staffId: 4, username: 'clerk', name: '店員', level: 'STAFF' });
+    for (const level of ['STAFF', 'MANAGER']) {
+      staff.set({ staffId: 4, username: 'clerk', name: '店員', level });
+      ui.view = 'pos'; await app.switchView('recipes'); expect(ui.view).toBe('pos');
+    }
+    staff.set({ staffId: 6, username: 'hq', name: '總部', level: 'HQ' });
     api.recipes.and.resolveTo([recipe]);
     api.recipe.and.resolveTo(recipe);
     api.updateRecipe.and.resolveTo({ ...recipe, materials: [{ ...recipe.materials[0], portions: 1.5 }] });
@@ -413,13 +416,8 @@ describe('POS 工作台', () => {
     fixture.nativeElement.querySelector('.recipe-row').click();
     await fixture.whenStable();
     fixture.detectChanges();
+    // 總部點飲品直接進編輯
     const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
-    expect(dialog.textContent).not.toContain('編輯配方');
-    staff.set({ staffId: 5, username: 'boss', name: '店長', level: 'MANAGER' });
-    fixture.detectChanges();
-    dialog.querySelector<HTMLButtonElement>('.recipe-actions button')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
     const portions = dialog.querySelector<HTMLInputElement>('input[type="number"]')!;
     portions.value = '1.5';
     portions.dispatchEvent(new Event('input', { bubbles: true }));
@@ -432,11 +430,11 @@ describe('POS 工作台', () => {
     expect(dialog.textContent).toContain('1.5 份');
   });
 
-  it('店長點飲品直接進編輯，取消就關閉視窗', async () => {
+  it('總部點飲品直接進編輯，取消就關閉視窗', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     app = fixture.componentInstance;
     await signIn();
-    staff.set({ staffId: 5, username: 'boss', name: '店長', level: 'MANAGER' });
+    staff.set({ staffId: 6, username: 'hq', name: '總部', level: 'HQ' });
     api.recipes.and.resolveTo([recipe]);
     api.recipe.and.resolveTo(recipe);
     await app.switchView('recipes');

@@ -106,7 +106,7 @@
       <button type="button" class="rail-link" [class.active]="ui.view === 'hq-rules'" [disabled]="ui.busy"
         (click)="switchView('hq-rules')"><app-icon name="ban" />衝突設定</button>
       }
-      <!-- 飲品（配方）：登入的帳號都能看；店長、總部可編輯 -->
+      <!-- 飲品（配方）：只限總部帳號查看與編輯 -->
       @if (canViewRecipes) {
       <button type="button" class="rail-link" [class.active]="ui.view === 'recipes'"
         [attr.aria-current]="ui.view === 'recipes' ? 'page' : null" [disabled]="ui.busy"

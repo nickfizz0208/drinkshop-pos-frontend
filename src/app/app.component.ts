@@ -89,8 +89,8 @@ export class AppComponent {
   get posOrderingAllowed(): boolean { const staff = this.api.staff(); return this.ui.preview || !staff || staff.level === 'POS' || staff.level === 'POS_BACK'; }
   /** 總部帳號不用門市的打卡、班表、檢核表、盤點、備料：選單不顯示、也切不過去。 */
   private hiddenForHq(view: WorkspaceView): boolean { return this.isHq && HQ_HIDDEN_VIEWS.includes(view); }
-  /** 配方：個人帳號都能看（店長、總部可編輯，頁面內與後端控制）；POS 前台、後台不看（066，後端也擋）。 */
-  get canViewRecipes(): boolean { return !this.ui.preview && !!this.api.staff() && !this.isPos && !this.isPosBack; }
+  /** 配方（飲品）：只限總部帳號查看與編輯；其餘帳號不顯示（訂單管理的「看配方」不受影響）。 */
+  get canViewRecipes(): boolean { return !this.ui.preview && this.isHq; }
   /** 訂單管理與開關班：只有 POS 前台可用。 */
   /** 橫幅顯示的分店（052）：總部帳號顯示「總部」；舊的登入資料還沒有分店時不顯示。 */
   storeLabel(staff: Staff): string {
@@ -288,6 +288,7 @@ export class AppComponent {
         || (this.ui.view === 'store' && !this.storeAllowed)
         || (this.ui.view === 'material-consumption' && !this.consumptionAllowed)
         || (this.ui.view === 'purchase' && !this.purchaseAllowed)
+        || (this.ui.view === 'recipes' && !this.canViewRecipes)
         || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'time-tracker';
       // 總部帳號沒有門市的打卡、班表、檢核表、盤點，直接進總部營運報表
       if (this.hiddenForHq(this.ui.view)) this.ui.view = 'hq-report';
