@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
-import { CountHistory, CountRow, CountSubmit, CountType, InventoryItem, SaveType } from '../models/inventory-count';
+import { CountHistory, CountRow, CountSubmit, CountType, InventoryItem, InventoryMovement, SaveType } from '../models/inventory-count';
 import { API_TIMEOUT_MS, PosApiService } from './pos-api.service';
 
 /** 原料盤點 API：登入憑證沿用 PosApiService。只限個人帳號（POS 共用帳號後端回 403）。 */
@@ -35,7 +35,11 @@ export class InventoryCountApiService {
   submit(body: CountSubmit): Promise<CountRow[]> {
     return this.wait(this.http.post<CountRow[]>('/api/inventory-counts', body, this.options));
   }
-  /** 店長審核確認盤點紀錄，並正式更新原料帳面庫存。 */
+  /** 某項原料最近 31 天的帳面異動（只限店長）。 */
+  movements(inventoryId: number): Promise<InventoryMovement[]> {
+    return this.wait(this.http.get<InventoryMovement[]>('/api/inventory-movements', { ...this.options, params: { inventoryId } }));
+  }
+  /** 店長審核確認盤點紀錄：帳面補上盤點差額。 */
   approveCount(countId: number): Promise<{ success: boolean; message: string }> {
     return this.wait(this.http.post<{ success: boolean; message: string }>(`/api/inventory-counts/${countId}/approve`, {}, this.options));
   }

@@ -77,7 +77,8 @@ export class TimeTrackerComponent implements OnDestroy {
 
   get loggedIn(): boolean { return this.pos.staff() !== null; }
   /** 門市 POS 機的共用帳號：只有它能打卡；它沒有自己的打卡紀錄。 */
-  get isPosAccount(): boolean { return this.pos.staff()?.level === 'POS'; }
+  /** 打卡用的共用帳號：066 起打卡移到 POS 後台（POS_BACK）；POS 前台不能打卡（後端也擋）。 */
+  get isPosAccount(): boolean { return this.pos.staff()?.level === 'POS_BACK'; }
   get isManager(): boolean { return this.canViewAll || MANAGER_LEVELS.includes(this.pos.staff()?.level ?? ''); }
   get myStaffId(): number | undefined { return this.pos.staff()?.staffId; }
   /** 目前在班的人（今天、還沒下班），依上班時間排序。 */

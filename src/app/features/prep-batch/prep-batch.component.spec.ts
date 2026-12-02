@@ -18,7 +18,7 @@ describe('備料頁（隔離 API）', () => {
     qty: 1, wastedBy: 31, wastedByName: '小華', recordedBy: 31, recordedByName: '小華', wastedAt: '2026-11-23T15:00:00', note: '放太久', ...over });
 
   async function create(level: string): Promise<PrepBatchComponent> {
-    staff.set({ staffId: level === 'POS' ? 30 : 32, username: 'u', name: level === 'POS' ? '門市 POS' : '店長', level });
+    staff.set({ staffId: level === 'POS_BACK' ? 30 : 32, username: 'u', name: level === 'POS_BACK' ? '門市 POS 後台' : '店長', level });
     api = jasmine.createSpyObj<PrepBatchApiService>('api', ['preps', 'day', 'create', 'createWaste']);
     api.preps.and.resolveTo([{ prepId: 1, name: '紅茶', category: '茶湯' }, { prepId: 2, name: '熟波霸', category: '底料' }, { prepId: 3, name: '綠茶', category: '茶湯' }]);
     api.day.and.resolveTo({ businessDate: '2026-11-23', rows: [row({ batchId: 2, qty: 2, madeAt: '2026-11-23T13:00:00' }), row()], wastes: [waste()],
@@ -36,7 +36,7 @@ describe('備料頁（隔離 API）', () => {
   }
 
   it('POS 機：要選誰做的；登記後重新讀取；備料和報廢合成一張紀錄表，新的在前', async () => {
-    const c = await create('POS');
+    const c = await create('POS_BACK');
     expect(posApi.staffOptions).toHaveBeenCalled();
     expect(c.prepGroups.map(g => g.category + ':' + g.preps.map(p => p.name).join('、'))).toEqual(['茶湯:紅茶、綠茶', '底料:熟波霸']);
     expect(c.log.map(l => `${c.time(l.at)} ${l.kind}`)).toEqual(['15:00 waste', '13:00 made', '11:20 made']);
@@ -55,7 +55,7 @@ describe('備料頁（隔離 API）', () => {
   });
 
   it('報廢：原因必填；POS 選處理的人', async () => {
-    const c = await create('POS');
+    const c = await create('POS_BACK');
     c.setMode('waste'); c.prepId = 1; c.qty = 0.29; c.who = 31;
     await c.submit();
     expect(c.error).toBe('請填寫報廢原因。'); expect(api.createWaste).not.toHaveBeenCalled();

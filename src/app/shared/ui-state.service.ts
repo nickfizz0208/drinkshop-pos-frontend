@@ -1,13 +1,22 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 
-export type WorkspaceView = 'pos' | 'orders' | 'store' | 'time-tracker' | 'schedule' | 'checklist' | 'inventory-count' | 'sale-status' | 'material-consumption' | 'recipes' | 'hq-report' | 'store-admin' | 'hq-inventory' | 'hq-preps' | 'hq-toppings' | 'hq-rules' | 'prep' | 'purchase' | 'hq-purchase';
+export type WorkspaceView = 'pos' | 'orders' | 'store' | 'time-tracker' | 'schedule' | 'checklist' | 'inventory-count' | 'sale-status' | 'material-consumption' | 'recipes' | 'hq-report' | 'store-admin' | 'hq-inventory' | 'hq-preps' | 'hq-toppings' | 'hq-rules' | 'prep' | 'purchase' | 'hq-purchase' | 'withdrawal' | 'stock' | 'movements';
 /** 各頁標題：顯示在最上面的橫幅（AppComponent），頁面內不再放大標題。 */
 export const VIEW_TITLES: Record<WorkspaceView, string> = {
   'pos': '點餐收銀', 'orders': '訂單管理', 'store': '原料報廢回報', 'time-tracker': '打卡', 'schedule': '班表',
-  'checklist': '檢核表', 'inventory-count': '原料盤點', 'sale-status': '停售管理', 'material-consumption': '物料消耗', 'recipes': '飲品',
+  'checklist': '檢核表', 'inventory-count': '原料盤點', 'sale-status': '停售管理', 'material-consumption': '消耗分析', 'recipes': '飲品',
   'hq-report': '總部營運報表', 'store-admin': '分店管理', 'hq-inventory': '原料', 'hq-preps': '半成品', 'hq-toppings': '加料', 'hq-rules': '衝突設定', 'prep': '備料',
-  'purchase': '進貨', 'hq-purchase': '進貨審核'
+  'purchase': '進貨', 'hq-purchase': '進貨審核', 'withdrawal': '取料登記', 'stock': '庫存總覽', 'movements': '帳面異動紀錄'
 
+};
+/**
+ * 倉庫（068）：門市的庫存相關頁面收在同一個選單項目，用分頁切換；每個角色只看到自己能用的分頁。
+ * 順序就是分頁順序。
+ */
+export const WAREHOUSE_VIEWS: readonly WorkspaceView[] = ['stock', 'withdrawal', 'purchase', 'inventory-count', 'store', 'movements', 'material-consumption'];
+export const WAREHOUSE_TAB_LABELS: Partial<Record<WorkspaceView, string>> = {
+  'stock': '庫存總覽', 'withdrawal': '取料', 'purchase': '進貨', 'inventory-count': '盤點', 'store': '報廢',
+  'movements': '異動紀錄', 'material-consumption': '消耗分析'
 };
 /** 只有門市 POS 共用帳號能用的頁面（後端 /api/orders、/api/daily-shifts 也只限 POS）。 */
 export const COUNTER_VIEWS: readonly WorkspaceView[] = ['pos', 'orders'];

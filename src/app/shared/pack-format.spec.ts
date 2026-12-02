@@ -29,4 +29,9 @@ describe('數量顯示（籃＋顆）', () => {
     expect(formatDiff(153, 153, mango)).toBe('');
     expect(formatDiff(115, 120, cups)).toBe('−5 個');
   });
+  it('帳面不足（負數）：照樣看得懂', () => {
+    expect(formatQty(-33, mango)).toBe('−1 籃 3 顆');
+    expect(formatQty(-2, cups)).toBe('-2 個');
+    expect(formatDiff(30, -3, mango)).toBe('+33 顆');
+  });
 });

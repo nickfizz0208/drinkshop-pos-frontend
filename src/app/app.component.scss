@@ -559,3 +559,11 @@ main.login-screen {
   }
 }
 
+
+/* 倉庫分頁（068） */
+.warehouse-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 16px; padding: 4px; border: 1px solid var(--border-color);
+  border-radius: 14px; background: var(--bg-card, #fff); width: fit-content; max-width: 100%; }
+.warehouse-tab { min-height: 40px; padding: 6px 16px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted);
+  font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.warehouse-tab:hover:not(:disabled):not(.active) { background: #f1f5ef; color: var(--text-main, #1f2d25); }
+.warehouse-tab.active { background: #edf5e9; color: #24543c; box-shadow: inset 0 0 0 1px #548568; }

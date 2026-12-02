@@ -1,0 +1,50 @@
+<!-- 倉庫・帳面異動紀錄（068）：整間店的帳面每次怎麼變的 -->
+<section class="card">
+  <div class="toolbar">
+    <div class="dates">
+      <label>從 <input type="date" [(ngModel)]="from" (change)="load()" [disabled]="loading"></label>
+      <label>到 <input type="date" [(ngModel)]="to" (change)="load()" [disabled]="loading"></label>
+      <button type="button" class="text-button" (click)="load()" [disabled]="loading">{{ loading ? '讀取中…' : '重新整理' }}</button>
+    </div>
+    <input type="search" [(ngModel)]="search" placeholder="搜尋原料、說明" aria-label="搜尋原料或說明">
+  </div>
+  <div class="chips" role="group" aria-label="異動類型">
+    <button type="button" class="chip" [class.selected]="type === null" (click)="selectType(null)">全部類型</button>
+    @for (t of types; track t.type) {
+      <button type="button" class="chip" [class.selected]="type === t.type" (click)="selectType(t.type)">{{ t.label }}</button>
+    }
+  </div>
+  @if (item) {
+  <p class="item-filter">只看 <strong>{{ item.name }}</strong> <button type="button" class="text-button" (click)="clearItem()">看全部原料</button></p>
+  }
+
+  @if (error) { <p class="alert error" role="alert">{{ error }}</p> }
+  @if (rows.length >= maxRows) { <p class="alert warning" role="status">筆數太多，只顯示最新的 {{ maxRows }} 筆，請縮短日期或篩選類型。</p> }
+
+  <div class="table-scroll">
+    <table class="log-table">
+      <thead>
+        <tr><th>時間</th><th>原料</th><th>類型</th><th class="num">變動</th><th class="num">變動後帳面</th><th>操作人</th><th>說明</th></tr>
+      </thead>
+      <tbody>
+        @for (m of visibleRows; track m.movementId) {
+        <tr>
+          <td class="when">{{ m.at }}</td>
+          <td class="name">@if (item) { {{ m.inventoryName }} } @else {
+            <button type="button" class="link" (click)="pickItem(m)" [title]="'只看 ' + m.inventoryName">{{ m.inventoryName }}</button> }</td>
+          <td><span class="type" [attr.data-type]="m.type">{{ m.typeLabel }}</span>@if (m.refId) { <small class="muted"> #{{ m.refId }}</small> }</td>
+          <td class="num"><span [class.minus]="m.qtyChange < 0" [class.plus]="m.qtyChange > 0">{{ signed(m.qtyChange, m) }}</span></td>
+          <td class="num"><span [class.minus]="m.bookAfter < 0">{{ q(m.bookAfter, m) }}</span></td>
+          <td>{{ m.staffName }}</td>
+          <td class="note">{{ m.note }}</td>
+        </tr>
+        } @empty {
+        <tr><td colspan="7" class="empty">{{ loading ? '讀取中…' : '這段期間沒有帳面異動。' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (item && visibleRows.length) {
+  <p class="foot muted">這段期間 {{ item.name }} 合計變動 {{ signed(totalChange, visibleRows[0]) }}。</p>
+  }
+</section>

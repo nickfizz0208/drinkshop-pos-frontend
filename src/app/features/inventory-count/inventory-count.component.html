@@ -67,6 +67,13 @@
   } @else {
   <p class="alert warning" role="status">目前沒有可用的盤點類型。@if (state.isManager) { 請按「管理盤點類型」新增。 } @else { 請店長新增盤點類型。 }</p>
   }
+  @if (state.shortItems.length) {
+  <p class="alert warning shortage" role="status">
+    <strong>帳面不足 {{ state.shortItems.length }} 項：</strong>
+    @for (item of state.shortItems; track item.inventoryId) { <span class="short">{{ item.name }} {{ q(item.bookQty, item) }}</span>@if (!$last) {、} }。
+    實際拿的比帳面多，通常是進貨漏按「確認收貨」或上次盤點數錯：漏收貨就補收貨，不是的話盤點一次校正。
+  </p>
+  }
   <div class="table-scroll count-scroll">
     <table class="count-table">
       <colgroup>
@@ -106,7 +113,12 @@
             @else { <small class="muted">單位：{{ item.baseUnit }}</small> }
           </td>
           <!-- 3 -->
-          <td class="num book" data-label="目前庫存"><strong>{{ q(item.bookQty, item) }}</strong></td>
+          <td class="num book" data-label="目前庫存">
+            <strong [class.short]="item.bookQty < 0">{{ q(item.bookQty, item) }}</strong>
+            @if (item.bookQty < 0) { <span class="low">帳面不足</span> }
+            @if (state.canViewMovements) { <button type="button" class="text-button movement-link" (click)="state.openMovements(item)"
+                [disabled]="ui.busy" [attr.aria-label]="item.name + ' 帳面異動紀錄'">異動</button> }
+          </td>
           <!-- 4 -->
           <td class="input" data-label="實點">
             <div class="qty-inputs">
@@ -252,7 +264,7 @@
     @if (state.isManager) {
       <p class="hint">以店長身分確認送出：帳面庫存將即時更新為實點數量。</p>
     } @else {
-      <p class="hint">員工盤點回報：送出後標記為「待店長審核」，不會直接改動帳面庫存，待店長審核確認後才進行扣除/更新。</p>
+      <p class="hint">員工盤點回報：送出後標記為「待店長審核」，不會直接改動帳面庫存。店長審核時會補上「實點－盤點當時帳面」的差額，盤點之後的取料、收貨照樣算。</p>
     }
   </div>
   <div class="modal-footer"><button class="button secondary" (click)="state.closeConfirm()"
@@ -322,5 +334,35 @@
     <button class="button primary" (click)="state.editType()" [disabled]="ui.busy">新增類型</button>
   </div>
   }
+</app-modal>
+}
+
+<!-- 帳面異動紀錄（店長）：取料、取料作廢、進貨收貨、盤點校正，新的在前 -->
+@if (state.movementItem; as item) {
+<app-modal [title]="item.name + ' 帳面異動'" subtitle="最近 31 天，新的在前" [wide]="true" (dismissed)="state.closeMovements()">
+  <div class="modal-body movement-body">
+    @if (state.movementsLoading) { <p class="muted">讀取中…</p> }
+    @else if (state.movementError) { <p class="alert error" role="alert">{{ state.movementError }}</p> }
+    @else if (!state.movements.length) { <p class="muted">最近 31 天沒有帳面異動。</p> }
+    @else {
+    <div class="table-scroll">
+      <table class="movement-table">
+        <thead><tr><th>時間</th><th>類型</th><th class="num">變動</th><th class="num">變動後帳面</th><th>操作人</th><th>說明</th></tr></thead>
+        <tbody>
+          @for (m of state.movements; track m.movementId) {
+          <tr>
+            <td>{{ m.at }}</td>
+            <td>{{ m.typeLabel }}@if (m.refId) { <small class="muted"> #{{ m.refId }}</small> }</td>
+            <td class="num"><span [class.short]="m.qtyChange < 0" [class.over]="m.qtyChange > 0">{{ m.qtyChange > 0 ? '+' : '' }}{{ q(m.qtyChange, item) }}</span></td>
+            <td class="num"><span [class.short]="m.bookAfter < 0">{{ q(m.bookAfter, item) }}</span></td>
+            <td>{{ m.staffName }}</td>
+            <td>{{ m.note }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </div>
 </app-modal>
 }

@@ -37,7 +37,7 @@
       <!-- 點餐收銀（POS 前台）／外送點餐（POS 後台） -->
       @if (posOrderingAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'pos'" [disabled]="ui.busy"
-        (click)="switchView('pos')"><app-icon name="layout-grid" />{{ isPosBack ? '外送點餐' : '點餐收銀' }}</button>
+        (click)="switchView('pos')"><app-icon name="layout-grid" />{{ isPosBack ? '電話點餐' : '櫃台點餐' }}</button>
       }
       <!-- 訂單管理只限 POS 前台帳號 -->
       @if (counterAllowed) {
@@ -61,29 +61,16 @@
       <button class="rail-link" [class.active]="ui.view === 'prep'" [disabled]="ui.busy"
         (click)="switchView('prep')"><app-icon name="cooking-pot" />備料</button>
       }
-      @if (personalStoreAllowed) {
-      <button class="rail-link" [class.active]="ui.view === 'inventory-count'" [disabled]="ui.busy"
-        (click)="switchView('inventory-count')"><app-icon name="package" />盤點</button>
-      }
-      <!-- 原料報廢回報：只有店員、店長的個人帳號（報廢記在員工本人名下；POS 帳號看不到） -->
-      @if (storeAllowed) {
-      <button class="rail-link" [class.active]="ui.view === 'store'" [disabled]="ui.busy"
-        (click)="switchView('store')"><app-icon name="clipboard-list" />原料報廢回報</button>
+      <!-- 倉庫（068）：庫存總覽、取料、進貨、盤點、報廢、異動紀錄、消耗分析收在一起，用分頁切換；
+           POS 後台只有取料（選單直接叫「取料登記」），店員是盤點、報廢，店長全部 -->
+      @if (warehouseTabs.length) {
+      <button class="rail-link" [class.active]="inWarehouse" [disabled]="ui.busy"
+        (click)="openWarehouse()"><app-icon name="package" />{{ warehouseLabel }}</button>
       }
       <!-- 停售管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
       @if (saleAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'sale-status'" [disabled]="ui.busy"
         (click)="switchView('sale-status')"><app-icon name="ban" />售完設定</button>
-      }
-      <!-- 物料消耗：只限店長及總部查看（POS 共用帳號與一般員工不可看） -->
-      @if (consumptionAllowed) {
-      <button class="rail-link" [class.active]="ui.view === 'material-consumption'" [disabled]="ui.busy"
-        (click)="switchView('material-consumption')"><app-icon name="clipboard-list" />物料消耗</button>
-      }
-      <!-- 進貨申請（065）：店長申請、確認收貨 -->
-      @if (purchaseAllowed) {
-      <button class="rail-link" [class.active]="ui.view === 'purchase'" [disabled]="ui.busy"
-        (click)="switchView('purchase')"><app-icon name="package" />進貨</button>
       }
       <!-- 總部營運報表：只限 HQ 總部查看（日／月營收、熱銷排行、訂單紀錄） -->
       @if (isHq) {
@@ -154,10 +141,15 @@
       @if (ui.error) { <div class="alert error" role="alert">{{ ui.error }}<button class="text-button"
           (click)="ui.error = ''" aria-label="關閉錯誤訊息">×</button></div> }
       @if (shiftLocked) {
-      <!-- 開班前、關班後：POS 帳號的點餐收銀與訂單管理只顯示這裡（打卡、班表、檢核表不受影響） -->
+      <!-- 開班前、關班後：POS 前台的點餐、POS 後台的外送點餐與打卡只顯示這裡 -->
       <section class="signin-prompt shift-gate" aria-labelledby="shift-gate-title">
         <app-icon class="leaf-mark" name="leaf" />
-        @if (shiftStatus === 'NONE') {
+        @if (isPosBack && (shiftStatus === 'NONE' || shiftStatus === 'CLOSED')) {
+        <!-- POS 後台沒有開關班按鈕（066）：開班、重新開班都在 POS 前台 -->
+        <h2 id="shift-gate-title">{{ shiftStatus === 'NONE' ? '目前尚未營業' : '目前已經結束營業' }}</h2>
+        <p>開班、重新開班請到 POS 前台操作，完成後按下面的「重新確認」。</p>
+        <button type="button" class="button secondary" [disabled]="shiftLoading" (click)="loadShift()">{{ shiftLoading ? '確認中…' : '重新確認' }}</button>
+        } @else if (shiftStatus === 'NONE') {
         <h2 id="shift-gate-title">目前尚未營業</h2>
         <p>請按右上角的「開店」，開始營業後才能操作頁面。</p>
         } @else if (shiftStatus === 'CLOSED') {
@@ -169,6 +161,15 @@
         }
       </section>
       } @else {
+      @if (inWarehouse && warehouseTabs.length > 1) {
+      <!-- 倉庫分頁 -->
+      <nav class="warehouse-tabs" aria-label="倉庫">
+        @for (v of warehouseTabs; track v) {
+        <button type="button" class="warehouse-tab" [class.active]="ui.view === v" [attr.aria-current]="ui.view === v ? 'page' : null"
+          [disabled]="ui.busy" (click)="switchView(v)">{{ warehouseTabLabels[v] }}</button>
+        }
+      </nav>
+      }
       @switch (ui.view) {
       @case ('pos') { <app-pos /> }
       @case ('orders') { <app-orders /> }
@@ -211,6 +212,9 @@
         @error { <p role="alert">無法載入衝突設定，請重新整理。</p> }
       } }
       @case ('purchase') { @if (purchaseAllowed) { <app-purchase /> } }
+      @case ('withdrawal') { @if (withdrawalAllowed) { <app-withdrawal /> } }
+      @case ('stock') { @if (stockAllowed) { <app-stock-overview /> } }
+      @case ('movements') { @if (stockAllowed) { <app-movement-log /> } }
       @case ('hq-purchase') { @if (isHq) {
         @defer (on immediate) { <app-hq-purchase /> }
         @loading { <p role="status">正在載入進貨審核…</p> }

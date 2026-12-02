@@ -191,6 +191,25 @@ describe('POS 工作台', () => {
       await app.switchView(view); expect(ui.view).toBe(view);
     }
   });
+  it('倉庫（068）：庫存相關頁面收在同一個選單，依角色顯示分頁', async () => {
+    await signIn();
+    staff.set({ staffId: 6, username: 'boss', name: '店長', level: 'MANAGER' });
+    expect(app.warehouseTabs).toEqual(['stock', 'withdrawal', 'purchase', 'inventory-count', 'store', 'movements', 'material-consumption']);
+    expect(app.warehouseLabel).toBe('倉庫');
+    app.openWarehouse(); await Promise.resolve(); expect(ui.view).toBe('stock'); expect(app.pageTitle).toBe('倉庫');
+    await app.switchView('purchase'); ui.view = 'time-tracker';
+    app.openWarehouse(); await Promise.resolve(); expect(ui.view).toBe('purchase'); // 回到上次看的分頁
+    staff.set({ staffId: 4, username: 'clerk', name: '店員', level: 'STAFF' });
+    expect(app.warehouseTabs).toEqual(['inventory-count', 'store']);
+    ui.view = 'time-tracker';
+    for (const view of ['stock', 'movements', 'purchase', 'withdrawal', 'material-consumption'] as const) {
+      await app.switchView(view); expect(ui.view).toBe('time-tracker');
+    }
+    staff.set({ staffId: 7, username: 'back', name: 'POS 後台', level: 'POS_BACK' });
+    expect(app.warehouseTabs).toEqual(['withdrawal']); expect(app.warehouseLabel).toBe('取料登記');
+    staff.set({ staffId: 5, username: 'hq', name: '總部', level: 'HQ' });
+    expect(app.warehouseTabs).toEqual([]);
+  });
   it('未開班只鎖點餐，訂單、售完管理照常使用；POS 前台切不到打卡、班表、檢核表、備料、配方（066）', async () => {
     api.shiftToday.and.resolveTo({ businessDate: '2026-11-06', shiftStatus: 'NONE', records: [], canViewAll: false });
     await signIn();

@@ -1,0 +1,79 @@
+<!-- 取料登記（067）：左邊登記，右邊當天紀錄 -->
+<div class="withdrawal-layout">
+  <section class="card form-card" aria-labelledby="w-form-title">
+    <h2 id="w-form-title">登記取料</h2>
+    <label class="field">拿取的員工{{ isManager ? '（沒選就是自己）' : '' }}
+      <select [(ngModel)]="staffId" [disabled]="busy">
+        <option [ngValue]="null">{{ isManager ? '我自己' : '請選擇員工' }}</option>
+        @for (s of staff; track s.staffId) { <option [ngValue]="s.staffId">{{ s.name }}</option> }
+      </select>
+    </label>
+    <div class="pick-filters">
+      <input type="search" [(ngModel)]="search" placeholder="搜尋原料" aria-label="搜尋原料">
+      <div class="chips" role="group" aria-label="原料分類">
+        <button type="button" class="chip" [class.selected]="category === null" (click)="category = null">全部</button>
+        @for (c of categories; track c) {
+          <button type="button" class="chip" [class.selected]="category === c" (click)="category = c">{{ c }}</button>
+        }
+      </div>
+    </div>
+    <ul class="item-list">
+      @for (i of visibleItems; track i.inventoryId) {
+        <li [class.has-qty]="(qty[i.inventoryId] ?? 0) > 0">
+          <span class="item-name"><strong>{{ i.name }}</strong>@if (packHint(i)) { <small>{{ packHint(i) }}</small> }</span>
+          <span class="qty-input">
+            <input type="number" min="0" step="1" inputmode="decimal" [(ngModel)]="qty[i.inventoryId]" [attr.aria-label]="i.name + ' 數量'" placeholder="0" [disabled]="busy">
+            <span class="unit">{{ i.baseUnit }}</span>
+          </span>
+        </li>
+      } @empty { <li class="empty">{{ loading ? '載入中…' : '沒有符合的原料。' }}</li> }
+    </ul>
+    <label class="field">備註（選填）<input maxlength="100" [(ngModel)]="note" placeholder="例如：補吧台" [disabled]="busy"></label>
+    @if (formError) { <p class="alert error" role="alert">{{ formError }}</p> }
+    <div class="form-actions">
+      <span class="muted">已填 {{ chosen.length }} 項</span>
+      <button type="button" class="button secondary" (click)="clearForm()" [disabled]="busy || !chosen.length">清空</button>
+      <button type="button" class="button primary" (click)="submit()" [disabled]="busy || !chosen.length">{{ busy ? '登記中…' : '登記' }}</button>
+    </div>
+  </section>
+
+  <section class="card list-card" aria-labelledby="w-list-title">
+    <div class="list-head">
+      <h2 id="w-list-title">{{ date === today ? '今天的取料' : date + ' 的取料' }}</h2>
+      <div class="list-filter">
+        <input type="date" [(ngModel)]="date" (change)="load()" [disabled]="loading" aria-label="日期">
+        @if (date !== today) { <button type="button" class="text-button" (click)="date = today; load()">回到今天</button> }
+        @else { <button type="button" class="text-button" (click)="load()" [disabled]="loading">重新整理</button> }
+      </div>
+    </div>
+    @if (listError) { <p class="alert error" role="alert">{{ listError }}</p> }
+    <ul class="rows">
+      @for (r of rows; track r.withdrawalId) {
+        <li [class.voided]="r.voided">
+          <span class="time">{{ r.takenAt }}</span>
+          <span class="who">{{ r.takenByName }}</span>
+          <span class="what"><strong>{{ r.name }}</strong> {{ show(r.qty, r) }}
+            @if (r.note) { <small>{{ r.note }}</small> }
+            @if (r.voided) { <small class="void-note">已作廢：{{ r.voidReason }}（{{ r.voidedByName }} {{ r.voidedAt }}）</small> }
+          </span>
+          @if (canVoid(r)) { <button type="button" class="text-button" (click)="openVoid(r)" [disabled]="busy">作廢</button> }
+        </li>
+      } @empty { <li class="empty">{{ loading ? '載入中…' : '這天沒有取料紀錄。' }}</li> }
+    </ul>
+  </section>
+</div>
+
+@if (voiding; as r) {
+<app-modal title="作廢取料紀錄" [subtitle]="r.takenAt + '・' + r.takenByName" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="voiding = null">
+  <div class="modal-body">
+    <p>{{ r.name }} {{ show(r.qty, r) }}</p>
+    <label class="field">作廢原因<input maxlength="100" [(ngModel)]="voidReason" placeholder="例如：數量打錯、選錯人"></label>
+    <p class="muted small">作廢不會刪除，紀錄會保留並標示作廢。{{ isManager ? '' : 'POS 後台只能作廢今天的紀錄。' }}</p>
+    @if (voidError) { <p class="alert error" role="alert">{{ voidError }}</p> }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="voiding = null" [disabled]="busy">取消</button>
+    <button type="button" class="button danger" (click)="confirmVoid()" [disabled]="busy">{{ busy ? '處理中…' : '確定作廢' }}</button>
+  </div>
+</app-modal>
+}

@@ -1,0 +1,87 @@
+<!-- 倉庫・庫存總覽（068）：店長看每項原料現在有多少、要不要補 -->
+<section class="summary" aria-label="庫存摘要">
+  <button type="button" class="stat short" [class.on]="filter === 'attention'" (click)="filter = 'attention'" [disabled]="!attentionCount">
+    <span class="n">{{ shortCount }}</span><span>帳面不足</span></button>
+  <button type="button" class="stat low" [class.on]="filter === 'attention'" (click)="filter = 'attention'" [disabled]="!attentionCount">
+    <span class="n">{{ lowCount }}</span><span>低於安全庫存</span></button>
+  <div class="stat transit"><span class="n">{{ transitCount }}</span><span>申請中／在途</span></div>
+  <div class="stat total"><span class="n">{{ rows.length }}</span><span>原料品項</span></div>
+</section>
+
+@if (shortCount) {
+<p class="alert warning" role="status">帳面不足＝實際拿的比帳面多，通常是進貨漏按「確認收貨」或上次盤點數錯：漏收貨就補收貨，不是的話盤點一次校正。</p>
+}
+
+<section class="card">
+  <div class="toolbar">
+    <div class="chips" role="group" aria-label="顯示">
+      <button type="button" class="chip" [class.selected]="filter === 'attention'" (click)="filter = 'attention'">需要注意（{{ attentionCount }}）</button>
+      <button type="button" class="chip" [class.selected]="filter === 'all'" (click)="filter = 'all'">全部</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="chip" [class.selected]="category === null" (click)="category = null">全部分類</button>
+      @for (c of categories; track c) {
+        <button type="button" class="chip" [class.selected]="category === c" (click)="category = c">{{ c }}</button>
+      }
+    </div>
+    <div class="tools">
+      <input type="search" [(ngModel)]="search" placeholder="搜尋原料" aria-label="搜尋原料">
+      <button type="button" class="text-button" (click)="load()" [disabled]="loading">{{ loading ? '讀取中…' : '重新整理' }}</button>
+    </div>
+  </div>
+
+  @if (error) { <p class="alert error" role="alert">{{ error }}</p> }
+
+  <div class="table-scroll">
+    <table class="stock-table">
+      <thead>
+        <tr>
+          <th class="pick"><span class="sr-only">勾選</span></th>
+          <th>原料</th>
+          <th class="num">帳面</th>
+          <th class="num">安全庫存</th>
+          <th class="num">申請中／在途</th>
+          <th class="num">近 7 天取料</th>
+          <th class="num">約可用</th>
+          <th>上次盤點</th>
+          <th><span class="sr-only">操作</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of visibleRows; track r.inventoryId) {
+        <tr [class.row-short]="state(r) === 'short'" [class.row-low]="state(r) === 'low'" [class.picked]="selected.has(r.inventoryId)">
+          <td class="pick"><input type="checkbox" [checked]="selected.has(r.inventoryId)" (change)="toggle(r)" [attr.aria-label]="'選 ' + r.name"></td>
+          <td class="name">
+            <strong>{{ r.name }}</strong>
+            <small>{{ r.category ?? '未分類' }}</small>
+          </td>
+          <td class="num book">
+            <strong>{{ q(r.bookQty, r) }}</strong>
+            @if (state(r) !== 'ok') { <span class="badge" [class.badge-short]="state(r) === 'short'" [class.badge-low]="state(r) === 'low'">{{ stateLabels[state(r)] }}</span> }
+          </td>
+          <td class="num">{{ q(r.safetyStock, r) }}</td>
+          <td class="num">
+            @if (r.pendingQty > 0) { <span>申請 {{ q(r.pendingQty, r) }}</span> }
+            @if (r.inTransitQty > 0) { <span>在途 {{ q(r.inTransitQty, r) }}</span> }
+            @if (!r.pendingQty && !r.inTransitQty) { <span class="muted">—</span> }
+            @if (coveredByIncoming(r)) { <small class="ok-note">到貨後可補足</small> }
+          </td>
+          <td class="num">@if (r.withdrawn7d > 0) { {{ q(r.withdrawn7d, r) }} } @else { <span class="muted">—</span> }</td>
+          <td class="num">@if (days(r) !== null) { <span [class.warn]="days(r)! < 3">{{ days(r) }} 天</span> } @else { <span class="muted">—</span> }</td>
+          <td class="when">{{ r.lastCountedAt ?? '沒有盤點紀錄' }}</td>
+          <td class="act"><button type="button" class="text-button" (click)="showMovements(r)" [disabled]="ui.busy">異動</button></td>
+        </tr>
+        } @empty {
+        <tr><td colspan="9" class="empty">{{ loading ? '讀取中…' : filter === 'attention' ? '目前沒有需要注意的原料。' : '沒有符合的原料。' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="foot muted">「約可用」照最近 7 天的取料量估算；「申請中」是總部還沒處理的，「在途」是已核准或已出貨、還沒收貨的。</p>
+</section>
+
+<div class="action-bar" role="region" aria-label="申請進貨">
+  <span>@if (selected.size) { 已選 <strong>{{ selected.size }}</strong> 項 } @else { <span class="muted">勾選原料後可以一次申請進貨</span> }</span>
+  <button type="button" class="button secondary" (click)="selectNeeded()" [disabled]="!attentionCount">勾選需要補貨的</button>
+  @if (selected.size) { <button type="button" class="button secondary" (click)="clearSelection()">清除</button> }
+  <button type="button" class="button primary" (click)="requestPurchase()" [disabled]="!selected.size || ui.busy">申請進貨</button>
+</div>

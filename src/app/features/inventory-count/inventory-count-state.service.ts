@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { InventoryCountApiService } from '../../services/inventory-count-api.service';
 import { UiStateService } from '../../shared/ui-state.service';
-import { CountRow, CountSubmit, CountType, InputMode, InventoryItem, SaveType } from '../../models/inventory-count';
+import { CountRow, CountSubmit, CountType, InputMode, InventoryItem, InventoryMovement, SaveType } from '../../models/inventory-count';
 import { cents, taipeiDate } from '../../models/pos';
 import { PackInfo, byPack } from '../../shared/pack-format';
 
@@ -27,7 +27,8 @@ const MAX_QTY = 9999999999.99;
 const addDays = (date: string, days: number) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 
 /**
- * 原料盤點：員工本人用個人帳號盤點，送出後記錄差異，並把帳面庫存改成實點數量。
+ * 原料盤點：員工本人用個人帳號盤點，送出後記錄差異；店長送出或審核後校正帳面。
+ * 帳面是即時的（068）：取料扣、進貨收貨加；帳面是負數＝帳面不足，畫面標紅提醒。
  * 盤點前先選盤點類型（大盤、小盤…）：類型決定要盤哪些原料，以及只填箱數還是箱數＋零散。
  * root scope：切到別頁再回來，輸入到一半的數量還在；登出時清除。
  */
@@ -59,6 +60,12 @@ export class InventoryCountStateService {
   /** 已送出但結果不明（逾時、斷線）：內容沒改就沿用同一個 requestId 重送，後端不會重複記錄。 */
   pending: { requestId: string; body: string } | null = null;
   lastResult: CountRow[] | null = null;
+  /** 帳面異動紀錄彈窗（店長）。 */
+  movementItem: InventoryItem | null = null;
+  movements: InventoryMovement[] = [];
+  movementsLoading = false;
+  movementError = '';
+  private movementVersion = 0;
 
   historyFrom = addDays(taipeiDate(), -6);
   historyTo = taipeiDate();
@@ -80,6 +87,10 @@ export class InventoryCountStateService {
     return this.items.find(i => i.inventoryId === inventoryId) ?? { baseUnit };
   }
   get isManager(): boolean { const level = this.pos.staff()?.level; return level === 'MANAGER' || level === 'HQ'; }
+  /** 帳面異動紀錄只有店長看得到（後端只限店長）。 */
+  get canViewMovements(): boolean { return this.pos.staff()?.level === 'MANAGER'; }
+  /** 帳面是負數的原料（帳面不足）。 */
+  get shortItems(): InventoryItem[] { return this.items.filter(i => i.bookQty < 0); }
   get type(): CountType | undefined { return this.types.find(t => t.typeId === this.typeId); }
   /** 只填箱數：有包裝單位的原料只看箱數，零頭不計。 */
   get packOnly(): boolean { return this.type?.inputMode === 'PACK_ONLY'; }
@@ -239,15 +250,32 @@ export class InventoryCountStateService {
     await this.loadHistory();
   }
 
-  /** 把帳面數量帶入（數到和帳面一樣時省得一格一格打）。 */
+  /** 把帳面數量帶入（數到和帳面一樣時省得一格一格打）；帳面是負數時帶 0。 */
   fillBook(item: InventoryItem): void {
     const e = this.entry(item.inventoryId);
-    if (this.packOnlyFor(item)) { e.packs = Math.floor(item.bookQty / item.perPack!); e.loose = null; return; }
+    const book = Math.max(0, item.bookQty);
+    if (this.packOnlyFor(item)) { e.packs = Math.floor(book / item.perPack!); e.loose = null; return; }
     if (this.hasPack(item)) {
-      const packs = Math.floor(item.bookQty / item.perPack!);
-      e.packs = packs; e.loose = (cents(item.bookQty) - cents(packs * item.perPack!)) / 100;
-    } else { e.packs = null; e.loose = item.bookQty; }
+      const packs = Math.floor(book / item.perPack!);
+      e.packs = packs; e.loose = (cents(book) - cents(packs * item.perPack!)) / 100;
+    } else { e.packs = null; e.loose = book; }
   }
+
+  // ---- 帳面異動紀錄（店長） ----
+  async openMovements(item: InventoryItem): Promise<void> {
+    if (!this.canViewMovements) return;
+    const version = ++this.movementVersion;
+    this.movementItem = item; this.movements = []; this.movementError = ''; this.movementsLoading = true;
+    try {
+      const rows = await this.api.movements(item.inventoryId);
+      if (version === this.movementVersion) this.movements = rows;
+    } catch (error) {
+      if (version === this.movementVersion) this.movementError = errorMessage(error);
+    } finally {
+      if (version === this.movementVersion) this.movementsLoading = false;
+    }
+  }
+  closeMovements(): void { this.movementVersion++; this.movementItem = null; this.movements = []; this.movementsLoading = false; this.movementError = ''; }
   // ---- 盤點類型管理（店長、總部） ----
   async openManage(): Promise<void> {
     if (!this.isManager || this.ui.busy) return;
@@ -321,7 +349,7 @@ export class InventoryCountStateService {
   clearInput(): void { this.entries = {}; this.note = ''; }
   closeTransient(): void { this.confirmOpen = false; this.confirmError = ''; }
   reset(): void {
-    this.version++; this.historyVersion++; this.closeTransient(); this.clearInput();
+    this.version++; this.historyVersion++; this.closeTransient(); this.clearInput(); this.closeMovements();
     this.items = []; this.types = []; this.typeId = null; this.allTypes = []; this.manageOpen = false; this.typeForm = null; this.typeError = '';
     this.enabled = null; this.loading = false; this.loaded = false; this.error = '';
     this.pending = null; this.lastResult = null; this.search = ''; this.loadedStaff = null;

@@ -9,6 +9,7 @@ import {
   inputUnit, purchaseQty, toBaseQty, toInputQty, usesPack
 } from '../../models/purchase';
 import { PurchaseCardComponent } from './purchase-card.component';
+import { WarehouseHandoffService } from '../warehouse/warehouse-handoff.service';
 
 /** 狀態篩選：null＝全部。 */
 const FILTERS: { status: PurchaseStatus | null; label: string }[] = [
@@ -18,7 +19,7 @@ const FILTERS: { status: PurchaseStatus | null; label: string }[] = [
 
 /**
  * 店長的進貨頁（065）：新增進貨申請、看自己店的申請紀錄、取消還沒處理的、確認收貨。
- * 有包裝單位的原料用「幾箱」申請（送出時換成基本單位）。收貨只留紀錄，不改帳面（帳面照舊靠盤點）。
+ * 有包裝單位的原料用「幾箱」申請（送出時換成基本單位）。確認收貨時實收數會加進這間店的帳面（068）。
  */
 @Component({
   selector: 'app-purchase',
@@ -28,6 +29,7 @@ const FILTERS: { status: PurchaseStatus | null; label: string }[] = [
 })
 export class PurchaseComponent implements OnInit {
   private readonly api = inject(PurchaseApiService);
+  private readonly handoff = inject(WarehouseHandoffService);
   readonly ui = inject(UiStateService);
   readonly filters = FILTERS;
   readonly labels = PURCHASE_STATUS_LABELS;
@@ -64,6 +66,9 @@ export class PurchaseComponent implements OnInit {
     const start = new Date(today); start.setDate(start.getDate() - 29);
     this.from = ymd(start);
     void this.load();
+    // 從庫存總覽按「申請進貨」進來：打開新增申請並預填建議數量
+    const draft = this.handoff.takePurchaseDraft();
+    if (draft) void this.openCreate(draft);
   }
 
   async load(): Promise<void> {
@@ -81,13 +86,31 @@ export class PurchaseComponent implements OnInit {
 
   // ---- 新增申請 ----
 
-  async openCreate(): Promise<void> {
+  /** draft：原料編號 → 建議數量（基本單位），從庫存總覽帶過來的；0 就留空讓店長填。 */
+  async openCreate(draft?: Record<number, number>): Promise<void> {
     this.createError = ''; this.note = ''; this.qty = {}; this.search = ''; this.category = null;
     this.createOpen = true;
     if (!this.items.length) {
       try { this.items = await this.api.items(); } catch (e) { this.createError = errorMessage(e); }
     }
+    if (draft) {
+      const missing: number[] = [];
+      for (const [id, qty] of Object.entries(draft)) {
+        const item = this.items.find(i => i.inventoryId === Number(id));
+        if (!item) { missing.push(Number(id)); continue; }
+        this.qty[item.inventoryId] = qty > 0 ? toInputQty(qty, item) : null;
+      }
+      if (missing.length) this.createError = `有 ${missing.length} 項原料已封存，不能申請進貨。`;
+      // 只顯示帶過來的那幾項，比較好核對
+      this.search = '';
+      this.category = null;
+      this.onlyDraft = new Set(Object.keys(draft).map(Number));
+    } else {
+      this.onlyDraft = null;
+    }
   }
+  /** 從庫存總覽帶過來時，清單先只列那幾項（可以按「顯示全部原料」）。 */
+  onlyDraft: Set<number> | null = null;
 
   get categories(): string[] {
     const names: string[] = [];
@@ -96,6 +119,7 @@ export class PurchaseComponent implements OnInit {
   }
   get visibleItems(): PurchaseItem[] {
     const kw = this.search.trim().toLowerCase();
+    if (this.onlyDraft && !kw) return this.items.filter(i => this.onlyDraft!.has(i.inventoryId));
     return this.items.filter(i => kw ? i.name.toLowerCase().includes(kw) : this.category === null || (i.category ?? '未分類') === this.category);
   }
   /** 已經填了數量的原料。 */
@@ -155,7 +179,7 @@ export class PurchaseComponent implements OnInit {
     try {
       await this.api.receive(r.requestId, { note: this.receiveNote.trim() || null, lines });
       this.receiving = null;
-      this.flash(`已確認收貨 #${r.requestId}。帳面庫存不會自動改，請照常盤點。`);
+      this.flash(`已確認收貨 #${r.requestId}，實收數量已加進帳面庫存。`);
       await this.load();
     } catch (e) { this.receiveError = errorMessage(e); }
     finally { this.busy = false; }

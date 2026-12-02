@@ -39,6 +39,24 @@ export class PosStateService {
   // 購物車尚未寫入資料庫；一列可有多杯，同列共用完整客製規格。
   cart: CartLine[] = [];
   source: CreateOrder['source'] = 'TAKE_OUT';
+  /**
+   * 這個帳號能接哪些單（066，後端也擋）：POS 前台只接外帶；POS 後台只接預約（DINE_IN）和外送。
+   * 預覽、其他帳號（不會進點餐頁）照舊三種都列。
+   */
+  get allowedSources(): Source[] {
+    const level = this.api.staff()?.level;
+    if (level === 'POS') return ['TAKE_OUT'];
+    if (level === 'POS_BACK') return ['DINE_IN', 'PHONE_DELIVERY'];
+    return ['DINE_IN', 'TAKE_OUT', 'PHONE_DELIVERY'];
+  }
+  sourceAllowed(source: Source): boolean { return this.allowedSources.includes(source); }
+  /** 新單預設：前台外帶、後台預約。 */
+  get defaultSource(): Source { return this.sourceAllowed('TAKE_OUT') ? 'TAKE_OUT' : this.allowedSources[0]; }
+  /** 登入或換帳號後，目前的來源不能接就改回預設（外送要選會員，所以不會自動切到外送）。 */
+  syncSource(): void {
+    if (this.pending || this.sourceAllowed(this.source)) return;
+    this.source = this.defaultSource; this.member = null; this.delivery = null;
+  }
   orderNote = '';
   // product 有值就開客製彈窗；editingKey 有值表示正在修改購物車中的既有列。
   product: Product | null = null;
@@ -290,7 +308,7 @@ export class PosStateService {
       this.lastOrder = await this.api.create(this.pending);
       this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = '';
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
-      this.member = null; this.delivery = null; this.source = 'DINE_IN';
+      this.member = null; this.delivery = null; this.source = this.defaultSource;
       this.ui.notice = '訂單已建立，庫存已同步更新。'; this.ui.error = '';
     } catch (error) {
       // 明確被拒絕可修正後再送；斷線／逾時可能其實已建單，保留原請求供安全重試。
@@ -304,7 +322,7 @@ export class PosStateService {
     await this.orders.showOrder(id); await this.orders.loadOrders();
   }
   selectSource(next: Source): void {
-    if (this.pending) return;
+    if (this.pending || !this.sourceAllowed(next)) return;
     if (next === 'PHONE_DELIVERY') {
       if (this.ui.preview) { this.ui.openLogin(); return; }   // 預覽模式沒有 API
       this.memberPickerOpen = true;                     // 先不改 source
@@ -345,7 +363,7 @@ export class PosStateService {
   reset(): void {
     this.closeTransient(); this.hereMap.reset();
     this.member = null; this.delivery = null; this.menu = PREVIEW_MENU; this.rules = PREVIEW_RULES;
-    this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = 'TAKE_OUT';
+    this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = this.defaultSource;
     this.category = ''; this.payment = 'CASH'; this.received = null; this.unpaid = false;
     this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.tempIceLocked = {}; this.adjustment = '';
   }

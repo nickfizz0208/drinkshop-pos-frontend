@@ -4,7 +4,7 @@ import { IconComponent } from './shared/icon.component';
 import { Component, effect, inject, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from './shared/modal.component';
-import { COUNTER_VIEWS, PERSONAL_VIEWS, STORE_LEVELS, UiStateService, VIEW_TITLES, WorkspaceView } from './shared/ui-state.service';
+import { COUNTER_VIEWS, PERSONAL_VIEWS, STORE_LEVELS, UiStateService, VIEW_TITLES, WAREHOUSE_TAB_LABELS, WAREHOUSE_VIEWS, WorkspaceView } from './shared/ui-state.service';
 import { PosApiService, errorMessage } from './services/pos-api.service';
 import { money, Staff } from './models/pos';
 import { ShiftClosingSummary, ShiftStatus } from './models/time-clock';
@@ -33,11 +33,15 @@ import { PrepBatchComponent } from './features/prep-batch/prep-batch.component';
 import { ShiftCashComponent } from './features/orders/shift-cash.component';
 import { PurchaseComponent } from './features/purchase/purchase.component';
 import { HqPurchaseComponent } from './features/purchase/hq-purchase.component';
+import { WithdrawalComponent } from './features/withdrawal/withdrawal.component';
+import { StockOverviewComponent } from './features/warehouse/stock-overview.component';
+import { MovementLogComponent } from './features/warehouse/movement-log.component';
+import { WarehouseHandoffService } from './features/warehouse/warehouse-handoff.service';
 
 /** 總部帳號看不到的門市頁面。 */
 /** 只有總部帳號能用的頁面。 */
 const HQ_ONLY_VIEWS: WorkspaceView[] = ['hq-report', 'store-admin', 'hq-inventory', 'hq-preps', 'hq-toppings', 'hq-rules', 'hq-purchase'];
-const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase'];
+const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase', 'withdrawal', 'stock', 'movements'];
 
 /**
  * 工作台外框：登入、登出、切頁，以及上方工具列的開班／關班。
@@ -48,7 +52,7 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
     RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent,
-    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent],
+    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -58,11 +62,40 @@ export class AppComponent {
   private readonly pos = inject(PosStateService);
   private readonly orders = inject(OrdersStateService);
   private readonly store = inject(StoreOpsStateService);
+  private readonly handoff = inject(WarehouseHandoffService);
   readonly money = money;
   cashReviewOpen = false;
 
-  /** 橫幅上的頁面標題。 */
-  get pageTitle(): string { return VIEW_TITLES[this.ui.view]; }
+  /** 橫幅上的頁面標題：倉庫的分頁統一叫「倉庫」（只有一個分頁時用那一頁的名稱）。 */
+  get pageTitle(): string { return this.inWarehouse ? this.warehouseLabel : VIEW_TITLES[this.ui.view]; }
+
+  // ---- 倉庫（068）：庫存總覽、取料、進貨、盤點、報廢、異動紀錄、消耗分析 ----
+  readonly warehouseTabLabels = WAREHOUSE_TAB_LABELS;
+  /** 庫存總覽、帳面異動紀錄：只限店長。 */
+  get stockAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
+  warehouseAllowed(view: WorkspaceView): boolean {
+    switch (view) {
+      case 'stock': case 'movements': return this.stockAllowed;
+      case 'withdrawal': return this.withdrawalAllowed;
+      case 'purchase': return this.purchaseAllowed;
+      case 'inventory-count': return this.personalStoreAllowed;
+      case 'store': return this.storeAllowed;
+      case 'material-consumption': return this.consumptionAllowed;
+      default: return false;
+    }
+  }
+  /** 這個帳號看得到的倉庫分頁（POS 後台只有取料；店員是盤點、報廢；店長全部）。 */
+  get warehouseTabs(): WorkspaceView[] { return WAREHOUSE_VIEWS.filter(v => this.warehouseAllowed(v)); }
+  get inWarehouse(): boolean { return WAREHOUSE_VIEWS.includes(this.ui.view); }
+  /** 選單上的名稱：只有一個分頁時直接叫那一頁（例如 POS 後台的「取料登記」）。 */
+  get warehouseLabel(): string { const tabs = this.warehouseTabs; return tabs.length === 1 ? VIEW_TITLES[tabs[0]] : '倉庫'; }
+  private lastWarehouseView: WorkspaceView | null = null;
+  /** 點選單的「倉庫」：回到上次看的分頁，沒有就第一個。 */
+  openWarehouse(): void {
+    const tabs = this.warehouseTabs;
+    if (!tabs.length) return;
+    void this.switchView(this.lastWarehouseView && tabs.includes(this.lastWarehouseView) ? this.lastWarehouseView : tabs[0]);
+  }
   get todayLabel(): string { return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date()); }
 
   /** 門市 POS 前台共用帳號：點餐收銀、訂單管理、開關班、停售管理。 */
@@ -77,6 +110,8 @@ export class AppComponent {
   get consumptionAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   /** 進貨申請（065）只限店長；總部在「進貨審核」處理。 */
   get purchaseAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
+  /** 取料登記（067）：POS 後台（選拿的人）與店長。 */
+  get withdrawalAllowed(): boolean { const level = this.api.staff()?.level; return level === 'POS_BACK' || level === 'MANAGER'; }
   /** 總部營運報表只限 HQ 總部帳號；其他帳號選單不顯示、也切不過去。 */
   get isHq(): boolean { return this.api.staff()?.level === 'HQ'; }
   /** 打卡：POS 後台與個人門市帳號可用（POS 前台與總部不顯示）。 */
@@ -114,7 +149,13 @@ export class AppComponent {
   diffReason = '';
   closeSummary: ShiftClosingSummary | null = null;   // 關班後在彈窗顯示日結結果
   /** POS 帳號在開班前（或已關班）鎖住點餐收銀與訂單管理；工時、排班、檢核表照常使用。 */
-  get shiftLocked(): boolean { return this.isPos && this.shiftStatus !== 'OPEN' && (this.ui.view === 'pos' || this.ui.view === 'time-tracker'); }
+  /** 還沒開班（或已關班）時鎖住：前台的點餐；後台的外送點餐與打卡（066 打卡移到後台）。 */
+  get shiftLocked(): boolean {
+    if (this.shiftStatus === 'OPEN') return false;
+    if (this.isPos) return this.ui.view === 'pos';
+    if (this.isPosBack) return this.ui.view === 'pos' || this.ui.view === 'time-tracker';
+    return false;
+  }
   /** 目前在班中的員工清單（關班時只能選擇在班人員）。 */
   get onDutyStaff(): StaffOption[] {
     const seen = new Set<number>();
@@ -269,6 +310,7 @@ export class AppComponent {
     this.pos.menu = menu; this.pos.rules = rules; this.ui.preview = false; this.pos.category = '';
     this.pos.cart = []; this.pos.pending = null; this.pos.lastOrder = null;
     this.pos.restorePending();
+    this.pos.syncSource();   // 066：前台只接外帶、後台只接預約與外送
     this.ui.loginOpen = false; this.ui.password = ''; this.ui.error = '';
     if (this.isPos) {
       // POS 前台共用帳號：只留點餐收銀、訂單管理、停售管理
@@ -278,8 +320,8 @@ export class AppComponent {
       else this.ui.notice = this.pos.pending ? '找到前次待確認訂單，請繼續確認送單結果。' : '登入成功，已載入門市菜單。';
       if (this.ui.view === 'orders' && !this.shiftLocked) await this.orders.loadOrders();
     } else if (this.isPosBack) {
-      // POS 後台共用帳號：打卡、停售管理、備料、外送點餐
-      if (!['time-tracker', 'sale-status', 'prep', 'pos'].includes(this.ui.view)) this.ui.view = 'time-tracker';
+      // POS 後台共用帳號：打卡、停售管理、備料、取料登記、外送點餐
+      if (!['time-tracker', 'sale-status', 'prep', 'withdrawal', 'pos'].includes(this.ui.view)) this.ui.view = 'time-tracker';
       await this.loadShift();
       this.ui.notice = '登入成功（門市 POS 後台）。';
     } else {
@@ -288,6 +330,8 @@ export class AppComponent {
         || (this.ui.view === 'store' && !this.storeAllowed)
         || (this.ui.view === 'material-consumption' && !this.consumptionAllowed)
         || (this.ui.view === 'purchase' && !this.purchaseAllowed)
+        || (this.ui.view === 'withdrawal' && !this.withdrawalAllowed)
+        || ((this.ui.view === 'stock' || this.ui.view === 'movements') && !this.stockAllowed)
         || (this.ui.view === 'recipes' && !this.canViewRecipes)
         || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'time-tracker';
       // 總部帳號沒有門市的打卡、班表、檢核表、盤點，直接進總部營運報表
@@ -301,7 +345,7 @@ export class AppComponent {
   }
   private resetSession(): void {
     this.cashReviewOpen = false;
-    this.api.logout(); this.pos.reset(); this.orders.reset(); this.store.reset();
+    this.api.logout(); this.pos.reset(); this.orders.reset(); this.store.reset(); this.handoff.reset(); this.lastWarehouseView = null;
     this.ui.preview = true; this.ui.loginOpen = false; this.ui.password = '';
     this.ui.error = ''; this.ui.notice = ''; this.ui.view = 'pos';
     this.shiftStatus = null; this.businessDate = ''; this.staffOptions = []; this.todayRecords = []; this.shiftModal = null; this.closeSummary = null;
@@ -317,9 +361,12 @@ export class AppComponent {
     if (view === 'store' && !this.storeAllowed) return;
     if (view === 'material-consumption' && !this.consumptionAllowed) return;
     if (view === 'purchase' && !this.purchaseAllowed) return;
+    if (view === 'withdrawal' && !this.withdrawalAllowed) return;
+    if ((view === 'stock' || view === 'movements') && !this.stockAllowed) return;
     if (HQ_ONLY_VIEWS.includes(view) && !this.isHq) return;
     if (this.hiddenForHq(view)) return;
     if (!this.ui.navigate(view)) return;
+    if (WAREHOUSE_VIEWS.includes(view)) this.lastWarehouseView = view;
     if (view === 'pos') void this.refreshMenu();
     if (view === 'orders' && !this.ui.preview && !this.shiftLocked) await this.orders.loadOrders();
   }

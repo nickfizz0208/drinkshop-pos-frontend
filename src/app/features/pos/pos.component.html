@@ -6,17 +6,26 @@
   <section class="menu-section" aria-label="飲品菜單">
     <div class="page-heading">
       <div class="heading-order">
+        <!-- 066：POS 前台固定外帶，不顯示按鈕；POS 後台選預約或外送 -->
+        @if (state.allowedSources.length > 1) {
         <div class="source-tabs" role="group" aria-label="訂單來源">
+          @if (state.sourceAllowed('DINE_IN')) {
           <button type="button" [class.selected]="state.source === 'DINE_IN'"
             [attr.aria-pressed]="state.source === 'DINE_IN'" [disabled]="!!state.pending"
             (click)="state.selectSource('DINE_IN')">預約</button>
+          }
+          @if (state.sourceAllowed('TAKE_OUT')) {
           <button type="button" [class.selected]="state.source === 'TAKE_OUT'"
             [attr.aria-pressed]="state.source === 'TAKE_OUT'" [disabled]="!!state.pending"
             (click)="state.selectSource('TAKE_OUT')">外帶</button>
+          }
+          @if (state.sourceAllowed('PHONE_DELIVERY')) {
           <button type="button" [class.selected]="state.source === 'PHONE_DELIVERY'"
             [attr.aria-pressed]="state.source === 'PHONE_DELIVERY'" [disabled]="!!state.pending"
             (click)="state.selectSource('PHONE_DELIVERY')">外送</button>
+          }
         </div>
+        }
         @if (state.source === 'PHONE_DELIVERY' && state.member) {
         <article class="member-card">
           <div class="member-card-info">
@@ -93,8 +102,8 @@
       </article>
       } @empty { <div class="empty-cart">
         <app-icon class="empty-cup" name="shopping-bag" />
-        <h3>目前還沒有品項</h3>
-        <p>從菜單選擇飲品，客製後加入點餐。</p>
+        <h3>目前尚無品項</h3>
+        <p>請從菜單選擇餐點加入點餐。</p>
       </div> }
     </div>
     <!-- 合計與結帳按鈕固定在點餐區最下面；中間剩下的空間都給品項清單 -->

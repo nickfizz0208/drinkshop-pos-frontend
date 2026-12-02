@@ -30,6 +30,7 @@ export function splitPack(qty: number, item: PackInfo): { packs: number; loose: 
 /** 例如 153 → 「5 籃 3 顆」；150 → 「5 籃」；3 → 「3 顆」；一般原料 → 「120 個」。 */
 export function formatQty(qty: number, item: PackInfo): string {
   if (!byPack(item)) return `${plainQty(qty)} ${item.baseUnit}`;
+  if (qty < 0) return '−' + formatQty(-qty, item); // 帳面不足（068）
   const { packs, loose } = splitPack(qty, item);
   const parts: string[] = [];
   if (packs) parts.push(`${packs} ${item.packUnit}`);
@@ -42,7 +43,7 @@ export function formatQty(qty: number, item: PackInfo): string {
  * 不顯示成看不懂的「−13 顆」。一般原料顯示「−5 個」。沒有差異回傳空字串。
  */
 export function formatDiff(counted: number, book: number, item: PackInfo): string {
-  if (!byPack(item)) {
+  if (!byPack(item) || book < 0 || counted < 0) { // 帳面是負數時拆不了大單位，直接用基本單位
     const d = (cents(counted) - cents(book)) / 100;
     return d === 0 ? '' : `${signed(d)} ${item.baseUnit}`;
   }

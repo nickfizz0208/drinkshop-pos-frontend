@@ -41,7 +41,8 @@ export class PrepBatchComponent implements OnInit {
   note = '';
 
   /** POS 共用帳號登記要選人；個人帳號記成自己。 */
-  get isPos(): boolean { return this.pos.staff()?.level === 'POS'; }
+  /** 共用帳號登記要選人：066 起備料在 POS 後台（POS_BACK）；POS 前台不能用備料（後端也擋）。 */
+  get isPos(): boolean { return this.pos.staff()?.level === 'POS_BACK'; }
   get me(): string { return this.pos.staff()?.name ?? ''; }
   get today(): string { return taipeiDate(); }
   /** 只能登記今天的；看別天時表單鎖住。 */

@@ -2,7 +2,7 @@ import { formatQty } from '../shared/pack-format';
 
 /**
  * 進貨申請（065）：店長申請 → 總部核准（可改數量）／退回 → 總部出貨 → 店長確認收貨。
- * 數量一律是原料的基本單位（例如「包」）；有包裝單位的原料畫面用「幾箱」輸入、顯示時換算。收貨不改帳面。
+ * 數量一律是原料的基本單位（例如「包」）；有包裝單位的原料畫面用「幾箱」輸入、顯示時換算。確認收貨時實收數加進帳面。
  */
 export type PurchaseStatus = 'PENDING' | 'APPROVED' | 'SHIPPED' | 'RECEIVED' | 'REJECTED' | 'CANCELLED';
 

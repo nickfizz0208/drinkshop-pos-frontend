@@ -19,7 +19,8 @@ describe('會員外送送單與登出回歸測試', () => {
   beforeEach(async () => {
     sessionStorage.clear(); staff.set(null);
     api = jasmine.createSpyObj<PosApiService>('PosApiService', ['login', 'logout', 'menu', 'rules', 'create', 'orders', 'shiftToday', 'staffOptions', 'openShift', 'shift', 'closeShift', 'reopenShift'], { staff });
-    api.login.and.callFake(async () => { staff.set({ staffId: 1, username: 'review', name: 'review', level: 'POS' }); });
+    // 066：外送由 POS 後台接
+    api.login.and.callFake(async () => { staff.set({ staffId: 1, username: 'review', name: 'review', level: 'POS_BACK' }); });
     api.logout.and.callFake(() => staff.set(null));
     api.shiftToday.and.resolveTo({ businessDate: '2026-11-06', shiftStatus: 'OPEN', records: [], canViewAll: false });
     api.staffOptions.and.resolveTo([]); api.shift.and.resolveTo({ businessDate: '2026-11-06', status: 'OPEN', openedBy: 7, openedAt: '2026-11-06T09:00:00', closedBy: null, closedAt: null, pettyCash: 2000, expectedCash: null, countedCash: null, diffReason: null, revenueByPayment: null, cups: null, rolesJson: '[]' });

@@ -571,3 +571,12 @@ tr.counted td:first-child {
     margin-left: auto;
   }
 }
+
+/* 帳面不足（068）、帳面異動紀錄 */
+.shortage { margin: 0 0 12px; line-height: 1.6; }
+.book .low { margin-left: 6px; font-size: .8rem; white-space: nowrap; }
+.book .movement-link { margin-left: 6px; padding: 0 4px; min-height: 0; font-size: .82rem; }
+.movement-body { min-height: 160px; }
+.movement-table { width: 100%; }
+.movement-table td, .movement-table th { white-space: nowrap; }
+.movement-table td:last-child { white-space: normal; }

@@ -48,9 +48,10 @@
       <div class="pick-filters">
         <input type="search" [(ngModel)]="search" placeholder="搜尋原料" aria-label="搜尋原料">
         <div class="status-chips" role="group" aria-label="原料分類">
-          <button type="button" class="chip" [class.selected]="category === null" (click)="category = null">全部</button>
+          @if (onlyDraft) { <button type="button" class="chip selected" (click)="onlyDraft = null">庫存總覽勾選的 {{ onlyDraft.size }} 項</button> }
+          <button type="button" class="chip" [class.selected]="!onlyDraft && category === null" (click)="category = null; onlyDraft = null">全部</button>
           @for (c of categories; track c) {
-            <button type="button" class="chip" [class.selected]="category === c" (click)="category = c">{{ c }}</button>
+            <button type="button" class="chip" [class.selected]="!onlyDraft && category === c" (click)="category = c; onlyDraft = null">{{ c }}</button>
           }
         </div>
       </div>
@@ -86,11 +87,11 @@
 </app-modal>
 }
 
-<!-- 確認收貨：每項實收數量（預設照核准數），只留紀錄、不改帳面 -->
+<!-- 確認收貨：每項實收數量（預設照核准數），實收數會加進帳面 -->
 @if (receiving; as r) {
 <app-modal title="確認收貨" [subtitle]="'進貨申請 #' + r.requestId" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="receiving = null">
   <div class="modal-body">
-    <p class="hint">實收和核准數量不同時請改成實際收到的，並在說明寫原因。收貨不會改帳面庫存，請照常盤點。</p>
+    <p class="hint">實收和核准數量不同時請改成實際收到的，並在說明寫原因。確認後實收數量會直接加進帳面庫存。</p>
     <table class="receive-table">
       <thead><tr><th>原料</th><th class="num">核准</th><th>實收</th></tr></thead>
       <tbody>
