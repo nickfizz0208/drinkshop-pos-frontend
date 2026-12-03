@@ -33,10 +33,11 @@ export class ShiftCashComponent implements OnInit {
   countedCash: number | null = null;
   diffReason = '';
   get isManager(): boolean { return this.api.staff()?.level === 'MANAGER'; }
-  get automatic(): boolean { return this.shift?.diffReason?.startsWith('系統逾午夜自動收班') ?? false; }
+  /** 系統關班：過了午夜由系統收班，或店長設的自動關店時間到了（069）。 */
+  get automatic(): boolean { const r = this.shift?.diffReason ?? ''; return r.startsWith('系統逾午夜自動收班') || r.startsWith('系統定時自動關店'); }
   get needsCount(): boolean {
     return this.shift?.status === 'CLOSED' && (this.shift.countedCash === null
-      || this.shift.diffReason === '系統逾午夜自動收班');
+      || this.shift.diffReason === '系統逾午夜自動收班' || this.shift.diffReason === '系統定時自動關店');
   }
   get differenceText(): string {
     if (this.needsCount || this.shift?.countedCash == null || this.expectedCash === null) return '待清點';

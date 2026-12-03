@@ -217,6 +217,14 @@
           <!-- 外送起點：不顯示座標，只說明目前怎麼定位 -->
           <p class="field-hint location-status" [class.warn-text]="locationStatus.warn">{{ locationStatus.text }}</p>
         </div>
+        @if (formMode === 'create') {
+        <!-- POS 前台、後台帳號跟著分店一起建（071） -->
+        <label class="field">
+          POS 帳號初始密碼
+          <input name="posPassword" type="password" [(ngModel)]="form.posPassword" maxlength="64" autocomplete="new-password" placeholder="8 字以上，要有英文和數字" required>
+          <span class="field-hint">會一起建立 POS 前台「{{ posUsername('pos') }}」、POS 後台「{{ posUsername('back') }}」兩個帳號，用這個密碼登入；店長之後可以改密碼。</span>
+        </label>
+        }
       </fieldset>
     </form>
     <!-- 店長帳號：只在編輯時出現；新增是馬上建立，不用按下面的「儲存」 -->

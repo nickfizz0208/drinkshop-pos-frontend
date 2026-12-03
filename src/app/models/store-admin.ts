@@ -49,6 +49,8 @@ export interface StoreForm {
   phone: string | null;
   lat: number | null;
   lng: number | null;
+  /** 新增分店時一起建 POS 前台、後台帳號（071）的初始密碼；帳號是「代碼小寫_pos」「代碼小寫_back」。 */
+  posPassword?: string;
 }
 
 export interface CityOption { city: string; region: string; }

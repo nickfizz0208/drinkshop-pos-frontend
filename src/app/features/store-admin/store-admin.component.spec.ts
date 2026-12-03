@@ -46,19 +46,24 @@ describe('StoreAdminComponent', () => {
 
     // 未填地址：不查座標，送 null
     api.createAdminStore.and.resolveTo({ store: store(4, 'FS', '鳳山店', '高雄市', '南部'), logs: [] });
-    c.form = { code: 'fs', name: ' 鳳山店 ', city: '高雄市', address: '', phone: '', lat: null, lng: null };
+    // POS 帳號初始密碼（071）要英數
+    c.form = { code: 'fs', name: ' 鳳山店 ', city: '高雄市', address: '', phone: '', lat: null, lng: null, posPassword: 'abcdefgh' };
+    await c.save();
+    expect(c.formError).toContain('POS');
+    expect(c.posUsername('pos')).toBe('fs_pos');
+    c.form.posPassword = 'tea2026ok';
     await c.save();
     expect(api.geocodeStoreAddress).not.toHaveBeenCalled();
-    expect(api.createAdminStore).toHaveBeenCalledWith({ code: 'FS', name: '鳳山店', city: '高雄市', address: null, phone: null, lat: null, lng: null });
+    expect(api.createAdminStore).toHaveBeenCalledWith({ code: 'FS', name: '鳳山店', city: '高雄市', address: null, phone: null, lat: null, lng: null, posPassword: 'tea2026ok' });
     expect(c.formMode).toBeNull();
 
     // 有填地址、沒在地圖上確認：座標送 null，由後端依地址自動定位
     c.openCreate();
-    c.form = { code: 'fs2', name: '鳳山二店', city: '高雄市', address: '鳳山區光復路一段1號', phone: '', lat: null, lng: null };
+    c.form = { code: 'fs2', name: '鳳山二店', city: '高雄市', address: '鳳山區光復路一段1號', phone: '', lat: null, lng: null, posPassword: 'tea2026ok' };
     expect(c.locationStatus.text).toContain('自動定位');
     await c.save();
     expect(api.geocodeStoreAddress).not.toHaveBeenCalled();
-    expect(api.createAdminStore).toHaveBeenCalledWith({ code: 'FS2', name: '鳳山二店', city: '高雄市', address: '鳳山區光復路一段1號', phone: null, lat: null, lng: null });
+    expect(api.createAdminStore).toHaveBeenCalledWith({ code: 'FS2', name: '鳳山二店', city: '高雄市', address: '鳳山區光復路一段1號', phone: null, lat: null, lng: null, posPassword: 'tea2026ok' });
 
     // 在地圖上確認：後端依縣市＋地址找位置，打開地圖；微調後的座標隨表單送出
     api.geocodeStoreAddress.and.resolveTo({ lat: 22.627, lng: 120.359, label: '高雄市鳳山區光復路一段1號', needsReview: true });

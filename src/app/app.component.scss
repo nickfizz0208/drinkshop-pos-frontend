@@ -567,3 +567,15 @@ main.login-screen {
   font-size: 0.92rem; font-weight: 600; cursor: pointer; }
 .warehouse-tab:hover:not(:disabled):not(.active) { background: #f1f5ef; color: var(--text-main, #1f2d25); }
 .warehouse-tab.active { background: #edf5e9; color: #24543c; box-shadow: inset 0 0 0 1px #548568; }
+
+/* 收銀員（070） */
+.cashier-pill { min-height: 34px; padding: 4px 12px; border: 1px solid #cfe0c6; border-radius: 999px; background: #f4f8f0; color: #24543c;
+  font-size: 0.86rem; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.cashier-pill.missing { border-color: #e2b4a9; background: #fcf1ee; color: #9b3e31; }
+.cashier-body { display: grid; gap: 10px; min-width: min(420px, 80vw); .hint { margin: 0; color: var(--text-muted); font-size: 0.88rem; }
+  .field { display: grid; gap: 6px; font-size: 0.85rem; font-weight: 600; input { min-height: 44px; font-size: 1.1rem; letter-spacing: .2em; } } }
+.cashier-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.cashier-option { min-height: 48px; min-width: 96px; padding: 6px 16px; border: 1px solid #d5dfd0; border-radius: 12px; background: #fff;
+  font-size: 1rem; font-weight: 600; cursor: pointer; small { margin-left: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 500; } }
+.cashier-option.selected { border-color: #548568; background: #edf5e9; color: #24543c; box-shadow: inset 0 0 0 1px #548568; }
+

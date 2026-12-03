@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
+import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
 import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText } from '../../models/pos';
@@ -17,6 +18,7 @@ export class PosStateService {
   private readonly hereMap = inject(HereMapService);
 
   readonly api = inject(PosApiService);
+  private readonly cashiers = inject(CashierStateService);
   readonly distanceText = distanceText;
   // 把顯示工具與中文名稱提供給 HTML；送往後端仍使用 M、CASH 等固定代碼。
   readonly money = money;
@@ -292,6 +294,10 @@ export class PosStateService {
   async checkout(): Promise<void> {
     if (this.ui.busy || this.ui.preview || !this.cart.length) return;
     this.ui.modalError = '';
+    // POS 前台：開班中要先選收銀員（070）；重送同一張單不擋
+    if (!this.pending && this.api.staff()?.level === 'POS' && this.cashiers.missing) {
+      this.ui.modalError = '請先按上方「收銀員」選目前收銀的人，再結帳。'; return;
+    }
     if (!this.pending) {
       if (!this.unpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
         this.ui.modalError = '請輸入足夠的實收現金，金額最多兩位小數。'; return;
@@ -310,6 +316,7 @@ export class PosStateService {
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
       this.member = null; this.delivery = null; this.source = this.defaultSource;
       this.ui.notice = '訂單已建立，庫存已同步更新。'; this.ui.error = '';
+      if (this.api.staff()?.level === 'POS') void this.cashiers.refresh();
     } catch (error) {
       // 明確被拒絕可修正後再送；斷線／逾時可能其實已建單，保留原請求供安全重試。
       if (error instanceof HttpErrorResponse && [400, 403, 404, 409].includes(error.status)) this.clearPending();

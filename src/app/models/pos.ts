@@ -15,7 +15,9 @@ export type Payment = 'CASH' | 'CREDIT_CARD' | 'LINE_PAY' | 'UBER_EATS';
 export type ItemStatus = 'PENDING' | 'MAKING' | 'DONE' | 'PICKED_UP' | 'CANCELLED' | 'WASTED';
 /** storeId、storeName、storeCode：所屬分店（052）；總部帳號是 null。舊的登入資料沒有這三個欄位。 */
 export interface Staff { staffId: number; username: string; name: string; level: string;
-  storeId?: number | null; storeName?: string | null; storeCode?: string | null; }
+  storeId?: number | null; storeName?: string | null; storeCode?: string | null;
+  /** 這間店的結算時間（069，HH:mm）：也是營業日的分界；沒設定是 null。 */
+  closeTime?: string | null; }
 /** 飲品。容量價格（024）：price_m 中杯、price_l 大杯、price_bottle 瓶，null＝這杯不賣這個容量。 */
 export interface Product {
   product_id: number; name: string; category: string;
@@ -73,7 +75,9 @@ export interface CartLine extends Selection { key: string; product: Product; uni
 export interface CreateItem { productId: number; size: Size; tempIce: TempIce; sugar: Sugar; qty: number; toppingIds: number[]; optionIds: number[]; note: string; }
 export interface CreateOrder { requestId: string; source: Source; payment: Payment | null; unpaid?: boolean; receivedCash?: number; note: string; items: CreateItem[]; memberPhone?: string; addressNote?: string; /** 路線距離（公尺） */ distance?: number; }
 // total 是保留品項金額；淨收款為 paid_amount 減 refunded_amount。
-export interface OrderSummary { order_id: number; order_no: string; business_date: string; source: Source; payment: Payment | null; payment_status?: 'UNPAID' | 'PAID'; paid_amount?: number; refunded_amount?: number; total: number; status: string; created_at: string; }
+export interface OrderSummary { order_id: number; order_no: string; business_date: string; source: Source; payment: Payment | null; payment_status?: 'UNPAID' | 'PAID'; paid_amount?: number; refunded_amount?: number; total: number; status: string; created_at: string;
+  /** 收銀員（070）：POS 前台結帳時的收銀員；POS 後台的單、舊訂單是空的。 */
+  cashier_name?: string | null; }
 // 一筆明細可有 qty 杯；unit_price 是含加料單杯售價。material_cost 只有舊訂單有值（021 起飲品不計原料成本）。
 export interface OrderItem {
   product_id?: number | null;
@@ -115,11 +119,28 @@ export function cents(value: number): number { return Math.round(value * 100); }
 export function money(value: number): string {
   return '$' + new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 }).format(value);
 }
-// 依台北日期產生 YYYY-MM-DD，避免電腦時區或 UTC 造成營業日差一天。
-export function taipeiDate(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  const part = (type: string) => parts.find(p => p.type === type)?.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
+/** 目前登入分店的結算時間（069）；PosApiService 登入、重新讀取員工資料時設定。 */
+let closeTime: string | null = null;
+export function setBusinessCloseTime(time: string | null | undefined): void { closeTime = time ?? null; }
+
+/**
+ * 今天的營業日（YYYY-MM-DD，台北時間，避免電腦時區或 UTC 造成營業日差一天）。
+ * 結算時間是營業日的分界（069，跟後端 BusinessDay 一樣）：設 08:00 → 還沒到 8 點算前一天；
+ * 設 22:00 → 22:00 以後算明天；沒設定照日曆。
+ */
+export function taipeiDate(now: Date = new Date()): string {
+  return businessDateOf(now, closeTime);
+}
+export function businessDateOf(now: Date, cutoff: string | null): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+  const date = `${part('year')}-${part('month')}-${part('day')}`;
+  if (!cutoff) return date;
+  const time = `${part('hour')}:${part('minute')}`;
+  const shift = (days: number) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+  if (cutoff < '12:00') return time < cutoff ? shift(-1) : date;
+  return time < cutoff ? date : shift(1);
 }
 export interface Member {
   phone: string; name: string; address?: string | null;
@@ -144,3 +165,8 @@ export type MemberUpdate = Pick<Member, 'name' | 'address' | 'lat' | 'lng' | 'no
 export function distanceText(meters: number): string {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1)} 公里` : `${Math.round(meters)} 公尺`;
 }
+
+/** POS 前台的收銀員（070，GET /api/daily-shifts/cashier）：目前的收銀員與可以選的人（目前在班）。 */
+export interface CashierPerson { staffId: number; name: string; }
+export interface CashierState { shiftOpen: boolean; cashier: CashierPerson | null; since: string | null; onDuty: CashierPerson[]; }
+

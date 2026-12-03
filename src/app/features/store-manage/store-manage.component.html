@@ -1,0 +1,127 @@
+<!-- 店面管理（069）：店長設定結算時間、管理自己店的員工帳號 -->
+@if (error) { <p class="alert error" role="alert">{{ error }} <button type="button" class="text-button"
+    (click)="load()">重新整理</button></p> }
+
+<section class="card close-card" aria-labelledby="close-title">
+  <div class="card-head">
+    <div>
+      <h2 id="close-title">結算時間</h2>
+      <p class="muted">系統每日自動結束營業時間。目前：<strong>{{ currentText() }}</strong></p>
+    </div>
+  </div>
+  <div class="time-row">
+    <label class="field"><input type="time" [(ngModel)]="closeTime" [disabled]="savingSettings || !settings"
+        step="60"></label>
+    <div class="actions">
+      <button type="button" class="button secondary" (click)="resetSettings()"
+        [disabled]="!settingsDirty || savingSettings">還原</button>
+      <button type="button" class="button primary" (click)="saveSettings()"
+        [disabled]="!settingsDirty || savingSettings">{{ savingSettings ? '儲存中…' : '儲存' }}</button>
+    </div>
+  </div>
+  @if (settingsError) { <p class="alert error" role="alert">{{ settingsError }}</p> }
+</section>
+
+<section class="card" aria-labelledby="staff-title">
+  <div class="card-head">
+    <div>
+      <h2 id="staff-title">員工帳號</h2>
+    </div>
+    <div class="head-actions">
+      @if (inactiveCount) { <label class="check"><input type="checkbox" [(ngModel)]="showInactive"> 顯示已停用（{{
+        inactiveCount }}）</label> }
+      <button type="button" class="button primary" (click)="openCreate()" [disabled]="busy || loading">＋ 新增店員</button>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="staff-table">
+      <thead>
+        <tr>
+          <th>姓名</th>
+          <th>帳號</th>
+          <th>類型</th>
+          <th>打卡密碼</th>
+          <th>建立時間</th>
+          <th><span class="sr-only">操作</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of visibleStaff; track s.staffId) {
+        <tr [class.inactive]="!s.active">
+          <td class="name"><strong>{{ s.name }}</strong>@if (!s.active) { <span class="tag off">已停用</span> }</td>
+          <td class="mono">{{ s.username }}</td>
+          <td><span class="level" [class.shared]="shared(s.level)" [class.trainee]="s.level === 'TRAINEE'">{{
+              levelName(s.level) }}</span></td>
+          <td>@if (shared(s.level)) { <span class="muted">不用</span> } @else if (s.clockPinSet) { 已設定 } @else { <span
+              class="warn">還沒設定</span> }</td>
+          <td class="muted when">{{ s.createdAt }}</td>
+          <td class="ops">
+            <!-- POS 前台、後台帳號（總部建分店時一起建）只能重設密碼 -->
+            @if (!shared(s.level)) { <button type="button" class="text-button" (click)="openEdit(s)" [disabled]="busy">編輯</button> }
+            <button type="button" class="text-button" (click)="openPassword(s)"
+              [disabled]="busy || !s.active">重設密碼</button>
+            @if (!shared(s.level) && s.clockPinSet) { <button type="button" class="text-button" (click)="openPin(s)"
+              [disabled]="busy || !s.active">重設打卡密碼</button> }
+            @if (!shared(s.level)) {
+            @if (s.active) { <button type="button" class="text-button danger" (click)="openDeactivate(s)"
+              [disabled]="busy">停用</button> }
+            @else { <button type="button" class="text-button" (click)="restore(s)"
+              [disabled]="busy || s.level === 'TRAINEE'"
+              [title]="s.level === 'TRAINEE' ? '新進帳號請先改成店員再恢復' : ''">恢復</button> }
+            }
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="6" class="empty">{{ loading ? '讀取中…' : '還沒有員工帳號。' }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (hasTrainee) { <p class="muted foot">「新進」等級已停用，請按「編輯」改成店員。</p> }
+</section>
+
+@if (form; as f) {
+<app-modal
+  [title]="f.kind === 'create' ? '新增店員帳號' : f.kind === 'edit' ? '編輯帳號' : f.kind === 'password' ? '重設登入密碼' : f.kind === 'pin' ? '重設打卡密碼' : '停用帳號'"
+  [subtitle]="f.kind === 'create' ? '店面管理' : f.row.name + '・' + f.row.username" [subtitleHidden]="true" [closeOnBackdrop]="false" [busy]="busy"
+  (dismissed)="closeForm()">
+  <div class="modal-body form-body">
+    @switch (f.kind) {
+    @case ('create') {
+    <label class="field">姓名 <input maxlength="50" [(ngModel)]="f.name" placeholder="員工本名"></label>
+    <label class="field">帳號 <input maxlength="30" [(ngModel)]="f.username" autocomplete="off"
+        placeholder="3～30 碼英文、數字或 _ . -"></label>
+    <label class="field">初始密碼 <input type="password" maxlength="64" [(ngModel)]="f.password" autocomplete="new-password"
+        placeholder="8 字以上，要有英文和數字"></label>
+    <p class="hint">員工第一次登入後，需至「打卡」頁設定打卡密碼。</p>
+    }
+    @case ('edit') {
+    <label class="field">姓名 <input maxlength="50" [(ngModel)]="f.name"></label>
+    @if (f.row.level === 'TRAINEE') { <p class="hint">「新進」等級已經不用了，儲存後會改成店員。</p> }
+    }
+    @case ('password') {
+    <label class="field">新密碼 <input type="password" maxlength="64" [(ngModel)]="f.password" autocomplete="new-password"
+        placeholder="8 字以上，要有英文和數字"></label>
+    <p class="hint">打卡密碼不受影響。請將新密碼交給員工，員工可以在登入後再次修改。</p>
+    }
+    @case ('pin') {
+    <p>重設後將會清除 <strong>{{ f.row.name }}</strong> 的打卡密碼。<br>清除後要由 <strong>{{ f.row.name }}</strong> 登入帳號，至「打卡」頁面重新設定。<br>重設後請務必提醒員工設定新密碼，避免影響正常作業。</p>
+    <label class="field">重設原因 <input maxlength="100" [(ngModel)]="f.reason" placeholder="例如：忘記打卡密碼"></label>
+    }
+    @case ('deactivate') {
+    <p>停用後 <strong>{{ f.row.name }}</strong> 將無法登入，已登入的帳號也會被登出。<br>紀錄（打卡、盤點、取料）仍會保留。</p>
+    <label class="field">停用原因 <input maxlength="200" [(ngModel)]="f.reason" placeholder="例如：離職、暫停排班"></label>
+    }
+    }
+    @if (formError) { <p class="alert error" role="alert">{{ formError }}</p> }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="closeForm()" [disabled]="busy">取消</button>
+    <button type="button" class="button" [class.primary]="f.kind !== 'deactivate'"
+      [class.danger]="f.kind === 'deactivate'" (click)="submit()" [disabled]="busy">
+      {{ busy ? '處理中…' : f.kind === 'create' ? '新增' : f.kind === 'deactivate' ? '停用' : f.kind === 'pin' ? '重設' : '儲存' }}</button>
+  </div>
+</app-modal>
+}

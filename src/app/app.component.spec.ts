@@ -210,6 +210,16 @@ describe('POS 工作台', () => {
     staff.set({ staffId: 5, username: 'hq', name: '總部', level: 'HQ' });
     expect(app.warehouseTabs).toEqual([]);
   });
+  it('店面管理（069）只限店長', async () => {
+    await signIn();
+    staff.set({ staffId: 6, username: 'boss', name: '店長', level: 'MANAGER' });
+    expect(app.storeManageAllowed).toBeTrue();
+    await app.switchView('store-manage'); expect(ui.view).toBe('store-manage'); expect(app.pageTitle).toBe('店面管理');
+    for (const level of ['STAFF', 'POS', 'POS_BACK', 'HQ']) {
+      staff.set({ staffId: 4, username: 'x', name: 'x', level });
+      ui.view = 'time-tracker'; await app.switchView('store-manage'); expect(ui.view).toBe('time-tracker');
+    }
+  });
   it('未開班只鎖點餐，訂單、售完管理照常使用；POS 前台切不到打卡、班表、檢核表、備料、配方（066）', async () => {
     api.shiftToday.and.resolveTo({ businessDate: '2026-11-06', shiftStatus: 'NONE', records: [], canViewAll: false });
     await signIn();

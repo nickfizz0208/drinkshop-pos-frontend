@@ -36,12 +36,14 @@ import { HqPurchaseComponent } from './features/purchase/hq-purchase.component';
 import { WithdrawalComponent } from './features/withdrawal/withdrawal.component';
 import { StockOverviewComponent } from './features/warehouse/stock-overview.component';
 import { MovementLogComponent } from './features/warehouse/movement-log.component';
+import { StoreManageComponent } from './features/store-manage/store-manage.component';
 import { WarehouseHandoffService } from './features/warehouse/warehouse-handoff.service';
+import { CashierStateService } from './features/pos/cashier-state.service';
 
 /** 總部帳號看不到的門市頁面。 */
 /** 只有總部帳號能用的頁面。 */
 const HQ_ONLY_VIEWS: WorkspaceView[] = ['hq-report', 'store-admin', 'hq-inventory', 'hq-preps', 'hq-toppings', 'hq-rules', 'hq-purchase'];
-const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase', 'withdrawal', 'stock', 'movements'];
+const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase', 'withdrawal', 'stock', 'movements', 'store-manage'];
 
 /**
  * 工作台外框：登入、登出、切頁，以及上方工具列的開班／關班。
@@ -52,7 +54,7 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
     RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent,
-    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent],
+    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent, StoreManageComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -63,6 +65,33 @@ export class AppComponent {
   private readonly orders = inject(OrdersStateService);
   private readonly store = inject(StoreOpsStateService);
   private readonly handoff = inject(WarehouseHandoffService);
+  readonly cashiers = inject(CashierStateService);
+  // ---- 收銀員（070）：POS 前台上方選目前收銀的人（目前在班、要本人的打卡密碼） ----
+  cashierOpen = false;
+  cashierPick: number | null = null;
+  cashierPin = '';
+  cashierError = '';
+  cashierSaving = false;
+  async openCashier(): Promise<void> {
+    if (this.ui.busy) return;
+    this.cashierError = ''; this.cashierPin = ''; this.cashierPick = null; this.cashierOpen = true;
+    await this.cashiers.refresh();
+    const list = this.cashiers.state?.onDuty ?? [];
+    if (list.length === 1 && list[0].staffId !== this.cashiers.cashier?.staffId) this.cashierPick = list[0].staffId;
+  }
+  closeCashier(): void { if (!this.cashierSaving) { this.cashierOpen = false; this.cashierPin = ''; } }
+  async confirmCashier(): Promise<void> {
+    if (this.cashierSaving) return;
+    if (this.cashierPick === null) { this.cashierError = '請選收銀員'; return; }
+    if (!/^[0-9]{4,6}$/.test(this.cashierPin)) { this.cashierError = '請輸入 4～6 位數的打卡密碼'; return; }
+    this.cashierSaving = true; this.cashierError = '';
+    try {
+      await this.cashiers.set(this.cashierPick, this.cashierPin);
+      this.cashierOpen = false;
+      this.ui.notice = `收銀員已換成 ${this.cashiers.cashier?.name ?? ''}。`;
+    } catch (error) { this.cashierError = errorMessage(error); }
+    finally { this.cashierSaving = false; this.cashierPin = ''; }
+  }
   readonly money = money;
   cashReviewOpen = false;
 
@@ -73,6 +102,8 @@ export class AppComponent {
   readonly warehouseTabLabels = WAREHOUSE_TAB_LABELS;
   /** 庫存總覽、帳面異動紀錄：只限店長。 */
   get stockAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
+  /** 店面管理（069）：自動關店時間、員工帳號，只限店長。 */
+  get storeManageAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   warehouseAllowed(view: WorkspaceView): boolean {
     switch (view) {
       case 'stock': case 'movements': return this.stockAllowed;
@@ -197,6 +228,7 @@ export class AppComponent {
       const [today, staff] = await Promise.all([this.api.shiftToday(), this.api.staffOptions()]);
       this.shiftStatus = today.shiftStatus; this.businessDate = today.businessDate;
       this.todayRecords = today.records ?? []; this.staffOptions = staff;
+      if (this.isPos) void this.cashiers.refresh();
     } catch (error) { this.shiftStatus = null; this.ui.error = errorMessage(error); }
     finally { this.shiftLoading = false; }
   }
@@ -332,6 +364,7 @@ export class AppComponent {
         || (this.ui.view === 'purchase' && !this.purchaseAllowed)
         || (this.ui.view === 'withdrawal' && !this.withdrawalAllowed)
         || ((this.ui.view === 'stock' || this.ui.view === 'movements') && !this.stockAllowed)
+        || (this.ui.view === 'store-manage' && !this.storeManageAllowed)
         || (this.ui.view === 'recipes' && !this.canViewRecipes)
         || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'time-tracker';
       // 總部帳號沒有門市的打卡、班表、檢核表、盤點，直接進總部營運報表
@@ -346,6 +379,7 @@ export class AppComponent {
   private resetSession(): void {
     this.cashReviewOpen = false;
     this.api.logout(); this.pos.reset(); this.orders.reset(); this.store.reset(); this.handoff.reset(); this.lastWarehouseView = null;
+    this.cashiers.reset(); this.cashierOpen = false;
     this.ui.preview = true; this.ui.loginOpen = false; this.ui.password = '';
     this.ui.error = ''; this.ui.notice = ''; this.ui.view = 'pos';
     this.shiftStatus = null; this.businessDate = ''; this.staffOptions = []; this.todayRecords = []; this.shiftModal = null; this.closeSummary = null;
@@ -363,6 +397,7 @@ export class AppComponent {
     if (view === 'purchase' && !this.purchaseAllowed) return;
     if (view === 'withdrawal' && !this.withdrawalAllowed) return;
     if ((view === 'stock' || view === 'movements') && !this.stockAllowed) return;
+    if (view === 'store-manage' && !this.storeManageAllowed) return;
     if (HQ_ONLY_VIEWS.includes(view) && !this.isHq) return;
     if (this.hiddenForHq(view)) return;
     if (!this.ui.navigate(view)) return;

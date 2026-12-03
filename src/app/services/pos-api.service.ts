@@ -9,7 +9,7 @@ import { HqReportResponse, HqStore } from '../models/hq-report';
 import { AdminInventory, AdminPrep, InventoryForm, MaterialCategories, PrepForm } from '../models/material-admin';
 import { AdminRule, AdminTopping, LiquidSettings, RuleForm, RuleList, ToppingForm } from '../models/hq-menu';
 import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, NewManager, StoreForm } from '../models/store-admin';
-import { DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff } from '../models/pos';
+import { DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff, CashierState, setBusinessCloseTime } from '../models/pos';
 import { DailyShift, Inventory, RawWastageRequest, WastageSummary } from '../models/store-ops';
 
 // 登入結果存放在 sessionStorage 的名稱：只存 token 與員工顯示資料，不存密碼。
@@ -35,25 +35,25 @@ export class PosApiService {
     // 用帳密向後端換 token，之後的請求只帶 token；密碼用完即丟，不留在前端。
     const result = await this.wait(this.http.post<LoginResult>('/api/auth/login', { username, password }));
     this.credentials = 'Bearer ' + result.token;
-    this.staff.set(result.staff);
+    this.staff.set(result.staff); setBusinessCloseTime(result.staff.closeTime);
     // 存 sessionStorage：重新整理頁面不用重登，關掉分頁就清除。瀏覽器不能存時照常使用，只是重整後要重登。
     try { sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(result)); } catch { /* 忽略 */ }
   }
   logout(): void {
-    this.credentials = ''; this.staff.set(null);
+    this.credentials = ''; this.staff.set(null); setBusinessCloseTime(null);
     try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* 忽略 */ }
   }
   async refreshStaff(): Promise<void> {
     const headers = this.headers;
     const staff = await this.wait(this.http.get<Staff>('/api/auth/me', { headers }));
-    if (headers.get('Authorization') === this.credentials) this.staff.set(staff);
+    if (headers.get('Authorization') === this.credentials) { this.staff.set(staff); setBusinessCloseTime(staff.closeTime); }
   }
   // 重新整理後從 sessionStorage 取回還沒過期的 token；過期或格式不對就當作沒登入。
   private restore(): void {
     try {
       const saved = JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as LoginResult | null;
       if (saved?.token && saved.staff && Date.parse(saved.expiresAt) > Date.now()) {
-        this.credentials = 'Bearer ' + saved.token; this.staff.set(saved.staff);
+        this.credentials = 'Bearer ' + saved.token; this.staff.set(saved.staff); setBusinessCloseTime(saved.staff.closeTime);
       } else sessionStorage.removeItem(AUTH_STORAGE_KEY);
     } catch { /* 讀不到就當作沒登入 */ }
   }
@@ -262,6 +262,11 @@ export class PosApiService {
   }
   // ---- 開班（POS 帳號登入後，開班前不能用其他功能） ----
   /** 今天的營業日與開班狀態：NONE 還沒開班、OPEN 營業中、CLOSED 已關班。 */
+  /** POS 前台的收銀員（070）。 */
+  cashier(): Promise<CashierState> { return this.wait(this.http.get<CashierState>('/api/daily-shifts/cashier', { headers: this.headers })); }
+  setCashier(staffId: number, pin: string): Promise<CashierState> {
+    return this.wait(this.http.post<CashierState>('/api/daily-shifts/cashier', { staffId, pin }, { headers: this.headers }));
+  }
   shiftToday(): Promise<ClockToday> { return this.wait(this.http.get<ClockToday>('/api/shift-staff/today', { headers: this.headers })); }
   /** 開班人員候選：在職員工（後端不會列出 POS 共用帳號）。 */
   staffOptions(): Promise<StaffOption[]> { return this.wait(this.http.get<StaffOption[]>('/api/staff', { headers: this.headers })); }

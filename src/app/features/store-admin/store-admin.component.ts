@@ -1,3 +1,4 @@
+import { UiStateService } from '../../shared/ui-state.service';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal.component';
@@ -21,6 +22,7 @@ const REGIONS = ['北部', '中部', '南部', '東部', '離島', '未設定'];
   styleUrl: './store-admin.component.scss'
 })
 export class StoreAdminComponent implements OnInit {
+  private readonly ui = inject(UiStateService);
   private readonly api = inject(PosApiService);
   readonly auditLabels = AUDIT_LABELS;
   readonly regions = REGIONS;
@@ -161,8 +163,11 @@ export class StoreAdminComponent implements OnInit {
   // ---- 新增／修改 ----
 
   private emptyForm(): StoreForm {
-    return { code: '', name: '', city: '', address: '', phone: '', lat: null, lng: null };
+    return { code: '', name: '', city: '', address: '', phone: '', lat: null, lng: null, posPassword: '' };
   }
+
+  /** POS 共用帳號的帳號名稱：代碼小寫＋_pos／_back（071，跟後端一樣）。 */
+  posUsername(suffix: 'pos' | 'back'): string { const code = (this.form.code ?? '').trim().toLowerCase(); return (code || '代碼') + '_' + suffix; }
 
   openCreate(): void {
     this.form = this.emptyForm();
@@ -300,6 +305,11 @@ export class StoreAdminComponent implements OnInit {
     if (this.formMode === 'create' && !/^[A-Za-z0-9]{2,10}$/.test((this.form.code ?? '').trim())) return '代碼是 2～10 碼英文或數字';
     if (!this.form.name.trim()) return '請填分店名稱';
     if (!this.form.city) return '請選縣市';
+    if (this.formMode === 'create') {
+      const pw = this.form.posPassword ?? '';
+      if (pw.length < 8 || pw.length > 64) return 'POS 帳號初始密碼要 8～64 字';
+      if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'POS 帳號初始密碼要同時有英文和數字';
+    }
     return '';
   }
 
@@ -312,7 +322,7 @@ export class StoreAdminComponent implements OnInit {
       name: this.form.name.trim(), city: this.form.city, address, phone: text(this.form.phone),
       lat: coords.lat, lng: coords.lng
     };
-    if (this.formMode === 'create') body.code = (this.form.code ?? '').trim().toUpperCase();
+    if (this.formMode === 'create') { body.code = (this.form.code ?? '').trim().toUpperCase(); body.posPassword = this.form.posPassword ?? ''; }
     return body;
   }
 
@@ -324,13 +334,15 @@ export class StoreAdminComponent implements OnInit {
     try {
       const address = (this.form.address ?? '').trim() || null;
       const body = this.payload(address);
-      const result = this.formMode === 'create'
+      const creating = this.formMode === 'create';
+      const result = creating
         ? await this.api.createAdminStore(body)
         : await this.api.updateAdminStore(this.detail!.store.storeId, body);
       this.formMode = null;
       // 縣市可能改了（排序會變），重新讀清單
       await this.load();
       this.detail = result;
+      if (creating) this.ui.notice = `已新增分店，並建立 POS 帳號 ${result.store.code.toLowerCase()}_pos（前台）、${result.store.code.toLowerCase()}_back（後台）。`;
     } catch (err) {
       this.formError = errorMessage(err);
     } finally {

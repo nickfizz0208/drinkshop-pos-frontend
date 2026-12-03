@@ -67,6 +67,11 @@
       <button class="rail-link" [class.active]="inWarehouse" [disabled]="ui.busy"
         (click)="openWarehouse()"><app-icon name="package" />{{ warehouseLabel }}</button>
       }
+      <!-- 店面管理（069）：店長設定自動關店時間、管理員工帳號 -->
+      @if (storeManageAllowed) {
+      <button class="rail-link" [class.active]="ui.view === 'store-manage'" [disabled]="ui.busy"
+        (click)="switchView('store-manage')"><app-icon name="shopping-bag" />店面管理</button>
+      }
       <!-- 停售管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
       @if (saleAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'sale-status'" [disabled]="ui.busy"
@@ -119,6 +124,12 @@
         @if (isPos) {
         <span class="shift-pill" [class.open]="shiftStatus === 'OPEN'" [class.closed]="shiftStatus === 'CLOSED'">
           <b aria-hidden="true"></b>{{ shiftLabel }}</span>
+        <!-- 收銀員（070）：開班中才顯示；沒選不能結帳 -->
+        @if (shiftStatus === 'OPEN') {
+        <button type="button" class="cashier-pill" [class.missing]="cashiers.missing" [disabled]="ui.busy" (click)="openCashier()"
+          [title]="cashiers.cashier ? '從 ' + cashiers.state?.since + ' 開始收銀，按一下換人' : '按一下選收銀員'">
+          收銀員：{{ cashiers.cashier?.name ?? (cashiers.loaded ? '未設定' : '…') }}</button>
+        }
         @if (shiftStatus === 'NONE') { <button class="button small primary" [disabled]="ui.busy"
           (click)="openShiftModal('open')">開班</button> }
         @if (shiftStatus === 'OPEN') { <button class="button small secondary" [disabled]="ui.busy"
@@ -215,6 +226,7 @@
       @case ('withdrawal') { @if (withdrawalAllowed) { <app-withdrawal /> } }
       @case ('stock') { @if (stockAllowed) { <app-stock-overview /> } }
       @case ('movements') { @if (stockAllowed) { <app-movement-log /> } }
+      @case ('store-manage') { @if (storeManageAllowed) { <app-store-manage /> } }
       @case ('hq-purchase') { @if (isHq) {
         @defer (on immediate) { <app-hq-purchase /> }
         @loading { <p role="status">正在載入進貨審核…</p> }
@@ -330,3 +342,33 @@
 @if (cashReviewOpen && !ui.preview && api.staff()?.level === 'MANAGER') {
   <app-shift-cash (dismissed)="cashReviewOpen = false" />
 }
+
+<!-- 收銀員（070）：選目前在班的人，輸入本人的打卡密碼 -->
+@if (cashierOpen) {
+<app-modal title="收銀員" [subtitle]="cashiers.cashier ? '目前：' + cashiers.cashier.name + '（' + cashiers.state?.since + ' 起）' : '目前沒有收銀員'"
+  [closeOnBackdrop]="false" [busy]="cashierSaving" (dismissed)="closeCashier()">
+  <div class="modal-body cashier-body">
+    @if (cashiers.state?.onDuty?.length) {
+    <p class="hint">選目前收銀的人（只列打卡上班中的人），再請本人輸入打卡密碼。</p>
+    <div class="cashier-list" role="radiogroup" aria-label="收銀員">
+      @for (p of cashiers.state!.onDuty; track p.staffId) {
+      <button type="button" class="cashier-option" role="radio" [attr.aria-checked]="cashierPick === p.staffId"
+        [class.selected]="cashierPick === p.staffId" [class.current]="cashiers.cashier?.staffId === p.staffId"
+        (click)="cashierPick = p.staffId">{{ p.name }}@if (cashiers.cashier?.staffId === p.staffId) { <small>目前</small> }</button>
+      }
+    </div>
+    <label class="field">打卡密碼
+      <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" [(ngModel)]="cashierPin" (keyup.enter)="confirmCashier()"
+        [disabled]="cashierSaving" placeholder="4～6 位數字"></label>
+    } @else {
+    <p class="alert warning">目前沒有人打卡上班。請先到 POS 後台打卡，再回來選收銀員。</p>
+    }
+    @if (cashierError) { <p class="alert error" role="alert">{{ cashierError }}</p> }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="closeCashier()" [disabled]="cashierSaving">取消</button>
+    <button type="button" class="button primary" (click)="confirmCashier()" [disabled]="cashierSaving || !cashiers.state?.onDuty?.length">{{ cashierSaving ? '確認中…' : '確認' }}</button>
+  </div>
+</app-modal>
+}
+

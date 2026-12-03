@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { taipeiDate } from '../../models/pos';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal.component';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
@@ -49,8 +50,7 @@ export class WithdrawalComponent implements OnInit {
   get isManager(): boolean { return this.posApi.staff()?.level === 'MANAGER'; }
 
   ngOnInit(): void {
-    const d = new Date();
-    this.today = this.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    this.today = this.date = taipeiDate(); // 營業日（069）：照這間店的結算時間
     void this.init();
   }
 

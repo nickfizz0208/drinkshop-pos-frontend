@@ -30,7 +30,7 @@
                 <span class="status-tag" [attr.data-status]="order.status">{{ state.statuses[order.status] || order.status }}</span>
               }
             </div>
-            <p>{{ state.sources[order.source] }} / {{ state.paymentText(order) }} / {{ state.time(order.created_at) }}</p>
+            <p>{{ state.sources[order.source] }} / {{ state.paymentText(order) }} / {{ state.time(order.created_at) }}@if (order.cashier_name) { / 收銀 {{ order.cashier_name }} }</p>
             <div><span>品項金額</span><strong>保留 {{ state.money(order.total) }}</strong></div>@if (state.isPaid(order)) { <p>淨收款 {{
               state.money(state.netReceived(order)) }}</p> }
           </button> } @empty { <div class="empty-state">
@@ -40,7 +40,7 @@
         <section class="order-detail" aria-label="訂單明細">@if (state.selectedOrder; as order) { <div class="detail-heading">
             <div>
               <h2>訂單 #{{ order.order_id }}</h2>
-              <p>{{ order.business_date }} / {{ state.time(order.created_at) }} / {{ state.sources[order.source] }}</p>
+              <p>{{ order.business_date }} / {{ state.time(order.created_at) }} / {{ state.sources[order.source] }}@if (order.cashier_name) { / 收銀 {{ order.cashier_name }} }</p>
             </div><span class="status-tag" [attr.data-status]="order.status">{{ state.statuses[order.status] }}</span>
           </div>
           @if (state.canComplete(order)) { <div class="payment-record bulk-actions" aria-label="完成訂單">
