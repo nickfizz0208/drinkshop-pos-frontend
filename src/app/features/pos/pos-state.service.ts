@@ -4,7 +4,7 @@ import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
-import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText } from '../../models/pos';
+import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, taipeiDate } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from '../orders/orders-state.service';
@@ -70,6 +70,9 @@ export class PosStateService {
   tempIceLocked: Partial<Record<TempIce, string>> = {};
   adjustment = '';
   checkoutOpen = false;
+  scheduling = false;
+  scheduledDate = '';
+  scheduledTime = '';
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
@@ -261,11 +264,39 @@ export class PosStateService {
 
   /** 照加入順序，同一種寫「×2」：例如「波霸×2、芝芝」。 */
   toppingsText(ids: number[]): string { return groupToppings(ids).map(g => (this.menu.toppings.find(t => t.topping_id === g.id)?.name ?? '（已停售的加料）') + (g.qty > 1 ? '×' + g.qty : '')).join('、'); }
+  get todayDate(): string { return taipeiDate(); }
   openCheckout(): void {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }
     this.ui.modalError = ''; this.checkoutOpen = true;
+    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
     this.unpaid = this.pending?.unpaid ?? false; this.payment = this.pending?.payment ?? 'CASH'; this.received = this.pending?.receivedCash ?? null;
+  }
+  /** 切換結帳彈窗的「轉預約」日期時間選擇器；開啟時預設帶入 30 分鐘後的台北日期時間。 */
+  toggleSchedule(on?: boolean): void {
+    if (this.ui.busy || this.pending) return;
+    const next = on ?? !this.scheduling;
+    this.scheduling = next;
+    this.ui.modalError = '';
+    if (next && (!this.scheduledDate || !this.scheduledTime)) {
+      const target = new Date(Date.now() + 30 * 60 * 1000);
+      const rounded = new Date(Math.ceil(target.getTime() / (5 * 60 * 1000)) * 5 * 60 * 1000);
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(rounded);
+      const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+      this.scheduledDate = `${part('year')}-${part('month')}-${part('day')}`;
+      this.scheduledTime = `${part('hour')}:${part('minute')}`;
+    }
+  }
+  private nowTaipeiStamp(): string {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date());
+    const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
   }
   // 待確認送單以員工分開存 sessionStorage；只存訂單內容，不存登入帳密。
   // 此儲存只協助同分頁恢復重試，不是離線接單功能。
@@ -299,23 +330,38 @@ export class PosStateService {
       this.ui.modalError = '請先按上方「收銀員」選目前收銀的人，再結帳。'; return;
     }
     if (!this.pending) {
-      if (!this.unpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
+      let note = this.orderNote.trim();
+      if (this.scheduling) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(this.scheduledDate) || !/^\d{2}:\d{2}$/.test(this.scheduledTime)) {
+          this.ui.modalError = '請選擇預約日期與時間。'; return;
+        }
+        const stamp = `${this.scheduledDate} ${this.scheduledTime}`;
+        if (stamp < this.nowTaipeiStamp()) {
+          this.ui.modalError = '預約時間不能早於目前時間。'; return;
+        }
+        const tag = `[預約 ${stamp}]`;
+        note = (note ? `${tag} ${note}` : tag).slice(0, 255);
+      }
+      const isUnpaid = this.scheduling || this.unpaid;
+      if (!isUnpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
         this.ui.modalError = '請輸入足夠的實收現金，金額最多兩位小數。'; return;
       }
       this.pending = {
-        requestId: crypto.randomUUID(), source: this.source, payment: this.unpaid ? null : this.payment, ...(this.unpaid ? { unpaid: true } : {}), note: this.orderNote.trim(),
-        ...(!this.unpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
+        requestId: crypto.randomUUID(), source: this.source, payment: isUnpaid ? null : this.payment, ...(isUnpaid ? { unpaid: true } : {}), note,
+        ...(!isUnpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
         items: this.cart.map(line => ({ productId: line.product.product_id, size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note })), ...this.deliveryFields()
       };
       this.storePending();
     }
     this.ui.busy = true;
     try {
+      const scheduledNotice = this.scheduling ? `${this.scheduledDate} ${this.scheduledTime}` : '';
       this.lastOrder = await this.api.create(this.pending);
       this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = '';
+      this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
       this.member = null; this.delivery = null; this.source = this.defaultSource;
-      this.ui.notice = '訂單已建立，庫存已同步更新。'; this.ui.error = '';
+      this.ui.notice = scheduledNotice ? `預約訂單已建立（${scheduledNotice}），已歸入「未完成」。` : '訂單已建立，庫存已同步更新。'; this.ui.error = '';
       if (this.api.staff()?.level === 'POS') void this.cashiers.refresh();
     } catch (error) {
       // 明確被拒絕可修正後再送；斷線／逾時可能其實已建單，保留原請求供安全重試。
@@ -371,6 +417,7 @@ export class PosStateService {
     this.closeTransient(); this.hereMap.reset();
     this.member = null; this.delivery = null; this.menu = PREVIEW_MENU; this.rules = PREVIEW_RULES;
     this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = this.defaultSource;
+    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
     this.category = ''; this.payment = 'CASH'; this.received = null; this.unpaid = false;
     this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.tempIceLocked = {}; this.adjustment = '';
   }

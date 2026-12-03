@@ -12,7 +12,7 @@
           @if (state.sourceAllowed('DINE_IN')) {
           <button type="button" [class.selected]="state.source === 'DINE_IN'"
             [attr.aria-pressed]="state.source === 'DINE_IN'" [disabled]="!!state.pending"
-            (click)="state.selectSource('DINE_IN')">預約</button>
+            (click)="state.selectSource('DINE_IN')">自取</button>
           }
           @if (state.sourceAllowed('TAKE_OUT')) {
           <button type="button" [class.selected]="state.source === 'TAKE_OUT'"
@@ -271,7 +271,7 @@
 <!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。 -->
 @if (state.checkoutOpen) {
 <app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" (dismissed)="state.checkoutOpen = false">
-  <div class="modal-body">@if (ui.modalError) { <p class="alert ui.error" role="alert">{{ ui.modalError }}</p> }@if
+  <div class="modal-body">@if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }@if
     (state.pending) {
     <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p> }<div class="checkout-summary"><span>{{
         state.sources[state.source] }} / {{
@@ -296,6 +296,18 @@
       </ul>
       @if (state.orderNote) { <p class="checkout-note">訂單備註：{{ state.orderNote }}</p> }
     </section>
+    @if (state.scheduling) {
+    <fieldset class="checkout-schedule">
+      <legend>預約取餐／送達時間</legend>
+      <div class="schedule-inputs">
+        <label class="field">預約日期<input type="date" [(ngModel)]="state.scheduledDate" [min]="state.todayDate"
+            [disabled]="ui.busy || !!state.pending"></label>
+        <label class="field">預約時間<input type="time" [(ngModel)]="state.scheduledTime"
+            [disabled]="ui.busy || !!state.pending"></label>
+      </div>
+      <p class="field-hint">預約單不先收款，送出後將自動歸入訂單管理的「未完成」，待取餐或送達時再收款。</p>
+    </fieldset>
+    } @else {
     <fieldset>
       <legend>收款時間</legend>
       <div class="choice-row"><button [class.selected]="!state.unpaid" [disabled]="ui.busy || !!state.pending"
@@ -314,10 +326,12 @@
     <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div> }<p
       class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p> } @else { <p class="alert warning">
       本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p> }
+    }
   </div>
-  <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
-      (click)="state.checkoutOpen = false">返回點餐</button><button class="button primary" [disabled]="ui.busy"
-      (click)="state.checkout()">{{ ui.busy ? '正在確認訂單…' : state.pending ? '重試同一筆送單' : state.unpaid ? '確認接單（未付款）' :
+  <div class="modal-footer checkout-footer"><button class="button secondary" [disabled]="ui.busy"
+      (click)="state.checkoutOpen = false">返回點餐</button><button class="button secondary" [disabled]="ui.busy || !!state.pending"
+      (click)="state.toggleSchedule()">{{ state.scheduling ? '取消預約' : '轉預約' }}</button><button class="button primary" [disabled]="ui.busy"
+      (click)="state.checkout()">{{ ui.busy ? '正在確認訂單…' : state.pending ? '重試同一筆送單' : state.scheduling ? '確認預約送單' : state.unpaid ? '確認接單（未付款）' :
       '確認收款並送單' }}</button>
   </div>
 </app-modal>
