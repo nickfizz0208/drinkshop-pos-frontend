@@ -215,7 +215,7 @@ export class StoreAdminComponent implements OnInit {
     const old = this.formMode === 'edit' ? this.detail?.store : null;
     if (old && (old.address ?? '').trim() === address && (old.city ?? '') === this.form.city && old.lat !== null && old.lng !== null)
       return { text: '沿用目前的位置', warn: false };
-    return { text: '儲存時會依地址自動定位；想確認或微調請按「在地圖上確認」', warn: false };
+    return { text: '儲存時會依地址自動定位；確認或微調請按「在地圖上確認」', warn: false };
   }
 
   /** 依地址請後端找位置，打開地圖讓總部微調；找不到就從目前的位置（或預設起點）開始手動移。 */

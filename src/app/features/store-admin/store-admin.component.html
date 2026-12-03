@@ -98,7 +98,7 @@
         <dt>地址</dt><dd>{{ detail.store.address || '—' }}</dd>
         <dt>電話</dt><dd>{{ detail.store.phone || '—' }}</dd>
         <dt>員工帳號</dt><dd>{{ detail.store.staffCount }} 個</dd>
-        <dt>今天</dt><dd>{{ shiftLabel(detail.store) }}</dd>
+        <dt>狀態</dt><dd>{{ shiftLabel(detail.store) }}</dd>
         <dt>建立時間</dt><dd>{{ detail.store.createdAt || '—' }}</dd>
         @if (detail.store.updatedAt) { <dt>最後修改</dt><dd>{{ detail.store.updatedAt }}</dd> }
       </dl>
@@ -231,10 +231,10 @@
     @if (formMode === 'edit' && detail) {
     <section class="manager-section" aria-labelledby="manager-title">
       <div class="manager-head">
-        <h3 id="manager-title" class="section-title">店長帳號</h3>
+        <h3 id="manager-title" class="section-title">管理者帳號</h3>
         @if (!managerForm) {
           <button type="button" class="button secondary small" (click)="openManagerForm()"
-            [disabled]="saving || !detail.store.active">＋ 新增店長帳號</button>
+            [disabled]="saving || !detail.store.active">＋ 新增管理者帳號</button>
         }
       </div>
       @if (!detail.store.active) { <p class="field-hint">分店停用中，重新啟用後才能新增帳號。</p> }
@@ -273,7 +273,7 @@
           }
         </ul>
       } @else if (detail.managers) {
-        <p class="muted">這間店還沒有店長帳號。</p>
+        <p class="muted">這間店尚無管理者帳號。</p>
       }
       @if (managerForm; as m) {
         <form class="manager-form" (ngSubmit)="createManager()">

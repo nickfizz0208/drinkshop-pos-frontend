@@ -165,9 +165,9 @@
       </div>
     } @else if (selectedStoreId !== null) {
       <div class="card store-banner">
-        <span>目前只看 <strong>{{ scopeLabel }}</strong></span>
+        <span>目前顯示 <strong>{{ scopeLabel }}</strong></span>
         <span class="store-banner-actions">
-          <button type="button" class="button secondary small" (click)="selectStore(null)" [disabled]="loading">回到同縣市</button>
+          <button type="button" class="button secondary small" (click)="selectStore(null)" [disabled]="loading">返回 {{ selectedCity }}</button>
           <button type="button" class="button secondary small" (click)="clearScope()" [disabled]="loading">看全部分店</button>
         </span>
       </div>
