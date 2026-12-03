@@ -319,6 +319,51 @@ describe('POS 工作台', () => {
     expect(api.create.calls.mostRecent().args[0]).toEqual(first);
     expect(sessionStorage.getItem('qingri.pending.3')).toBeNull();
   });
+  it('預約重試在跨營業日收到 409 時保留原請求與預約時間', async () => {
+    await signIn(); addTea(); pos.openCheckout();
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date('2026-12-03T15:47:00Z'));
+      pos.toggleSchedule();
+      expect(pos.scheduledDate).toBe('2026-12-04');
+      expect(pos.scheduledTime).toBe('00:20');
+      pos.orderNote = '櫃台取餐';
+      api.create.and.rejectWith(new HttpErrorResponse({ status: 0 }));
+      await pos.checkout();
+      const first = api.create.calls.mostRecent().args[0];
+      expect(first.payment).toBeNull();
+      expect(first.unpaid).toBeTrue();
+      expect(first.note).toBe('[預約 2026-12-04 00:20] 櫃台取餐');
+
+      app.logout(); await signIn(); pos.openCheckout();
+      expect(pos.scheduling).toBeTrue();
+      expect(pos.scheduledDate).toBe('2026-12-04');
+      expect(pos.orderNote).toBe('櫃台取餐');
+      api.create.and.rejectWith(new HttpErrorResponse({ status: 409, error: { message: '新營業日尚未開班' } }));
+      await pos.checkout();
+      expect(pos.pending?.requestId).toBe(first.requestId);
+      api.create.and.resolveTo({ ...ORDER, business_date: '2026-12-04' });
+      await pos.checkout();
+      expect(api.create.calls.allArgs()).toEqual([[first], [first], [first]]);
+      expect(ui.notice).toContain('2026-12-04 00:20');
+      expect(orders.orderTab).toBe('active');
+      await orders.loadOrders();
+      expect(api.orders.calls.mostRecent().args[0]).toBe('2026-12-04');
+    } finally { jasmine.clock().uninstall(); }
+  });
+
+  it('訂單預設查後端的營業日，重新整理保留手選日期', async () => {
+    await signIn();
+    api.shiftToday.and.resolveTo({ businessDate: '2026-12-04', shiftStatus: 'OPEN', records: [], canViewAll: false });
+    await orders.loadOrders();
+    expect(orders.orderDate).toBe('2026-12-04');
+    expect(api.orders.calls.mostRecent().args[0]).toBe('2026-12-04');
+    orders.browseOrderDate('2026-12-02');
+    await orders.loadOrders();
+    expect(orders.orderDate).toBe('2026-12-02');
+    expect(api.orders.calls.mostRecent().args[0]).toBe('2026-12-02');
+  });
+
   it('同一員工重新登入可恢復待確認訂單', async () => {
     await signIn(); addTea(); pos.received = 100;
     api.create.and.rejectWith(new HttpErrorResponse({ status: 0 })); await pos.checkout();
@@ -692,6 +737,7 @@ describe('POS 工作台', () => {
     let resolveRows!: (rows: Order[]) => void;
     api.orders.and.returnValue(new Promise<Order[]>(resolve => resolveRows = resolve));
     const loading = orders.loadOrders();
+    await Promise.resolve();
     pos.memberPickerOpen = true; pos.checkoutOpen = true; pos.openProduct(PREVIEW_MENU.products[0]);
     orders.openCollect(ORDER); app.logout(); resolveRows([ORDER]); await loading;
     expect(orders.orderList).toEqual([]); expect(orders.orderLoading).toBeFalse();

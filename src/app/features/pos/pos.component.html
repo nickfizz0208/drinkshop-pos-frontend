@@ -287,6 +287,21 @@
       <span>{{ state.sources[state.source] }} / {{ state.cups }} 杯</span>
       <strong>{{ state.money(state.totalCents / 100) }}</strong>
     </div>
+    @if (state.scheduling) {
+    <fieldset class="checkout-schedule">
+      <legend>預約取餐／送達時間</legend>
+      <div class="schedule-inputs">
+        <label class="field">預約日期<input type="date" [(ngModel)]="state.scheduledDate" [min]="state.todayDate"
+            [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
+            [disabled]="ui.busy || !!state.pending"></label>
+        <label class="field">預約時間<input type="time" [(ngModel)]="state.scheduledTime"
+            [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
+            [disabled]="ui.busy || !!state.pending"></label>
+      </div>
+      @if (ui.modalError) { <p id="checkout-schedule-error" class="alert error" role="alert">{{ ui.modalError }}</p> }
+      <p class="muted small-copy">預約單先接單，取餐或送達時再收款。</p>
+    </fieldset>
+    } @else {
     <fieldset>
       <legend>收款時間</legend>
       <div class="choice-row">
@@ -325,6 +340,7 @@
     <p class="alert warning">本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p>
     }
     @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
+    }
     <section class="checkout-items" aria-labelledby="checkout-items-title">
       <div class="checkout-items-heading">
         <h3 id="checkout-items-title">點餐明細（{{ state.cart.length }} 筆）</h3>
@@ -353,10 +369,14 @@
       </div>
     </section>
   </div>
-  <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
-      (click)="state.checkoutOpen = false">返回點餐</button><button class="button primary" [disabled]="ui.busy"
-      (click)="state.checkout()">{{ ui.busy ? '正在確認訂單…' : state.pending ? '重試同一筆送單' : state.unpaid ? '確認接單（未付款）' :
-      '確認收款並送單' }}</button>
+  <div class="modal-footer checkout-footer">
+    <button class="button secondary" [disabled]="ui.busy" (click)="state.checkoutOpen = false">返回點餐</button>
+    <button class="button secondary" [disabled]="ui.busy || !!state.pending"
+      (click)="state.toggleSchedule()">{{ state.scheduling ? '取消預約' : '轉預約' }}</button>
+    <button class="button primary" [disabled]="ui.busy" (click)="state.checkout()">
+      {{ ui.busy ? '正在確認訂單…' : state.pending ? '重試同一筆送單' : state.scheduling ? '確認預約送單' :
+      state.unpaid ? '確認接單（未付款）' : '確認收款並送單' }}
+    </button>
   </div>
 </app-modal>
 }

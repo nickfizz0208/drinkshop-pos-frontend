@@ -25,6 +25,8 @@ export class OrdersStateService {
   wantsRefund = true;
   refundInput: number | null = null;
   orderDate = taipeiDate();
+  private followsBusinessDay = true;
+  private newReservationDate: string | null = null;
   orderList: OrderSummary[] = [];
   /** 結帳就完成：當日訂單（完成、取消）放 history，還沒收款或改版前留下的未完成訂單放 active。 */
   orderTab: 'active' | 'history' = 'history';
@@ -58,8 +60,26 @@ export class OrdersStateService {
     if (this.ui.busy) return;
     this.orderTab = tab; this.selectedOrder = null;
   }
+  browseOrderDate(date: string): void {
+    this.followsBusinessDay = false;
+    this.newReservationDate = null;
+    this.orderDate = date;
+  }
+
   changeOrderDate(): void {
+    this.browseOrderDate(this.orderDate);
     this.orderTab = 'history'; this.selectedOrder = null; void this.loadOrders();
+  }
+
+  focusNewReservation(date: string): void {
+    this.followsBusinessDay = true;
+    this.newReservationDate = date;
+    this.orderDate = date;
+    this.orderTab = 'active';
+    this.selectedOrder = null;
+    this.orderList = [];
+    ++this.orderLoad;
+    this.orderLoading = false;
   }
   get emptyOrdersTitle(): string {
     return this.orderTab === 'active' ? '目前沒有未完成的訂單。' : '這一天還沒有訂單。';
@@ -102,9 +122,18 @@ export class OrdersStateService {
       this.selectedOrder = null;
     }
     const token = ++this.orderLoad; this.orderLoading = true; this.ui.error = '';
+    const reservationDate = this.newReservationDate;
     try {
-      const rows = await this.api.orders(this.orderDate);
+      let date = reservationDate ?? this.orderDate;
+      if (this.followsBusinessDay && !reservationDate) {
+        try { date = (await this.api.shiftToday()).businessDate || date; }
+        catch { /* Keep the most recent date when shift information is temporarily unavailable. */ }
+      }
+      if (token !== this.orderLoad) return;
+      this.orderDate = date;
+      const rows = await this.api.orders(date);
       if (token === this.orderLoad) {
+        this.newReservationDate = null;
         this.orderList = rows;
         if (this.selectedOrder && !rows.some(row => row.order_id === this.selectedOrder?.order_id && this.matchesOrderTab(row))) this.selectedOrder = null;
       }
@@ -246,6 +275,8 @@ export class OrdersStateService {
   reset(): void {
     this.closeTransient(); this.orderLoad++; this.orderLoading = false;
     this.orderList = []; this.selectedOrder = null; this.orderTab = 'active'; this.orderDate = taipeiDate();
+    this.followsBusinessDay = true;
+    this.newReservationDate = null;
     this.payment = 'CASH'; this.received = null; this.refundInput = null;
     this.cancelReason = ''; this.cancelReasonChoice = ''; this.refundConfirmed = false; this.wantsRefund = true;
   }

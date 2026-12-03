@@ -68,6 +68,16 @@ export class PosStateService {
   tempIceLocked: Partial<Record<TempIce, string>> = {};
   adjustment = '';
   checkoutOpen = false;
+  scheduling = false;
+  scheduledDate = '';
+  scheduledTime = '';
+  private pendingReservationStamp: string | null = null;
+  private readonly scheduleFormatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+
+  get todayDate(): string { return this.taipeiStamp(new Date()).slice(0, 10); }
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
@@ -263,27 +273,55 @@ export class PosStateService {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }
     this.ui.modalError = ''; this.checkoutOpen = true;
+    this.scheduling = this.pendingReservationStamp !== null;
+    this.scheduledDate = this.pendingReservationStamp?.slice(0, 10) ?? '';
+    this.scheduledTime = this.pendingReservationStamp?.slice(11) ?? '';
     this.unpaid = this.pending?.unpaid ?? false; this.payment = this.pending?.payment ?? 'CASH'; this.received = this.pending?.receivedCash ?? null;
   }
+  toggleSchedule(): void {
+    if (this.ui.busy || this.pending) return;
+    this.scheduling = !this.scheduling;
+    this.ui.modalError = '';
+    if (this.scheduling && (!this.scheduledDate || !this.scheduledTime)) {
+      const fiveMinutes = 5 * 60 * 1000;
+      const target = new Date(Math.ceil((Date.now() + 30 * 60 * 1000) / fiveMinutes) * fiveMinutes);
+      const stamp = this.taipeiStamp(target);
+      this.scheduledDate = stamp.slice(0, 10);
+      this.scheduledTime = stamp.slice(11);
+    }
+  }
+
+  private taipeiStamp(at: Date): string {
+    const parts = this.scheduleFormatter.formatToParts(at);
+    const part = (kind: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === kind)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
+  }
+
   // 待確認送單以員工分開存 sessionStorage；只存訂單內容，不存登入帳密。
   // 此儲存只協助同分頁恢復重試，不是離線接單功能。
   private pendingKey(): string { return 'qingri.pending.' + this.api.staff()?.staffId; }
   private storePending(): void {
-    try { sessionStorage.setItem(this.pendingKey(), JSON.stringify({ request: this.pending, cart: this.cart, member: this.member, delivery: this.delivery })); }
+    try { sessionStorage.setItem(this.pendingKey(), JSON.stringify({ request: this.pending, cart: this.cart, member: this.member, delivery: this.delivery, reservationStamp: this.pendingReservationStamp })); }
     catch { /* In-memory retry remains available if browser storage is blocked. */ }
   }
   // 只清除送單重試資料：庫存不足時仍需保留購物車、會員與外送位置，供修正後再送。
   private clearPending(): void {
     try { sessionStorage.removeItem(this.pendingKey()); } catch { /* 瀏覽器儲存不可用時仍清除記憶體中的請求。 */ }
     this.pending = null;
+    this.pendingReservationStamp = null;
   }
   restorePending(): void {
+    this.pendingReservationStamp = null;
     try {
       const raw = sessionStorage.getItem(this.pendingKey());
       if (!raw) return;
-      const saved = JSON.parse(raw) as { request: CreateOrder; cart: CartLine[]; member?: Member | null; delivery?: Delivery | null };
+      const saved = JSON.parse(raw) as { request: CreateOrder; cart: CartLine[]; member?: Member | null; delivery?: Delivery | null; reservationStamp?: string | null };
       if (!saved.request?.requestId || !Array.isArray(saved.request.items) || !Array.isArray(saved.cart)) return;
       this.pending = saved.request; this.cart = saved.cart; this.source = saved.request.source; this.orderNote = saved.request.note;
+      if (saved.reservationStamp && saved.request.unpaid && this.orderNote.startsWith(`[預約 ${saved.reservationStamp}]`)) {
+        this.pendingReservationStamp = saved.reservationStamp;
+        this.orderNote = this.orderNote.slice(`[預約 ${saved.reservationStamp}]`.length).trimStart();
+      }
       this.member = saved.member ?? null;
       this.delivery = saved.delivery ?? null;
     } catch { /* Invalid browser data never becomes authentication state. */ }
@@ -292,33 +330,55 @@ export class PosStateService {
   async checkout(): Promise<void> {
     if (this.ui.busy || this.ui.preview || !this.cart.length) return;
     this.ui.modalError = '';
+    const retrying = this.pending !== null;
     if (!this.pending) {
-      if (!this.unpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
+      let note = this.orderNote.trim();
+      const unpaid = this.scheduling || this.unpaid;
+      if (this.scheduling) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(this.scheduledDate) || !/^\d{2}:\d{2}$/.test(this.scheduledTime)) {
+          this.ui.modalError = '請選擇預約日期與時間。'; return;
+        }
+        const stamp = `${this.scheduledDate} ${this.scheduledTime}`;
+        if (stamp < this.taipeiStamp(new Date())) {
+          this.ui.modalError = '預約時間不能早於目前時間。'; return;
+        }
+        this.pendingReservationStamp = stamp;
+        note = `[預約 ${stamp}]${note ? ' ' + note : ''}`.slice(0, 255);
+      }
+      if (!unpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
         this.ui.modalError = '請輸入足夠的實收現金，金額最多兩位小數。'; return;
       }
       this.pending = {
-        requestId: crypto.randomUUID(), source: this.source, payment: this.unpaid ? null : this.payment, ...(this.unpaid ? { unpaid: true } : {}), note: this.orderNote.trim(),
-        ...(!this.unpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
+        requestId: crypto.randomUUID(), source: this.source, payment: unpaid ? null : this.payment, ...(unpaid ? { unpaid: true } : {}), note,
+        ...(!unpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
         items: this.cart.map(line => ({ productId: line.product.product_id, size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note })), ...this.deliveryFields()
       };
       this.storePending();
     }
     this.ui.busy = true;
+    const reservation = this.pendingReservationStamp;
     try {
       this.lastOrder = await this.api.create(this.pending);
       this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = '';
+      this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
+      if (reservation) this.orders.focusNewReservation(this.lastOrder.business_date);
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
       this.member = null; this.delivery = null; this.source = this.defaultSource;
-      this.ui.notice = '訂單已建立，庫存已同步更新。'; this.ui.error = '';
+      this.ui.notice = reservation
+        ? `預約訂單已建立（${reservation}），已歸入「未完成」。`
+        : '訂單已建立，庫存已同步更新。';
+      this.ui.error = '';
     } catch (error) {
       // 明確被拒絕可修正後再送；斷線／逾時可能其實已建單，保留原請求供安全重試。
-      if (error instanceof HttpErrorResponse && [400, 403, 404, 409].includes(error.status)) this.clearPending();
+      // 跨營業日重試收到 409 時，舊班的原始交易可能仍在提交。
+      if (error instanceof HttpErrorResponse && [400, 403, 404, 409].includes(error.status)
+        && !(retrying && reservation && error.status === 409)) this.clearPending();
       this.ui.modalError = (this.pending ? '送單結果尚待確認，請用相同內容重試。' : '') + errorMessage(error);
     } finally { this.ui.busy = false; }
   }
   async showLastOrder(): Promise<void> {
     if (!this.lastOrder) return;
-    const id = this.lastOrder.order_id; this.orders.orderDate = this.lastOrder.business_date;
+    const id = this.lastOrder.order_id; this.orders.browseOrderDate(this.lastOrder.business_date);
     await this.orders.showOrder(id); await this.orders.loadOrders();
   }
   selectSource(next: Source): void {
@@ -364,6 +424,7 @@ export class PosStateService {
     this.closeTransient(); this.hereMap.reset();
     this.member = null; this.delivery = null; this.menu = PREVIEW_MENU; this.rules = PREVIEW_RULES;
     this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = this.defaultSource;
+    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = ''; this.pendingReservationStamp = null;
     this.category = ''; this.payment = 'CASH'; this.received = null; this.unpaid = false;
     this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.tempIceLocked = {}; this.adjustment = '';
   }
