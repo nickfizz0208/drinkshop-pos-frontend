@@ -37,7 +37,7 @@
             <p>{{ state.orderTab === 'history' ? '可切換營業日查詢其他日期。' : '可切換上方頁籤查看當日訂單。' }}</p>
           </div> } }</section>
         @if (state.visibleOrders.length || state.selectedOrder) {
-        <section class="order-detail" aria-label="訂單明細">@if (state.selectedOrder; as order) { <div class="detail-heading">
+        <section class="order-detail" [class.unselected]="!state.selectedOrder" aria-label="訂單明細">@if (state.selectedOrder; as order) { <div class="detail-heading">
             <div>
               <h2>訂單 #{{ order.order_id }}</h2>
               <p>{{ order.business_date }} / {{ state.time(order.created_at) }} / {{ state.sources[order.source] }}</p>

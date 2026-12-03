@@ -1,8 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppComponent } from '../../app.component';
 import { PosApiService } from '../../services/pos-api.service';
+import { InventoryCountApiService } from '../../services/inventory-count-api.service';
+import { WarehouseApiService } from '../../services/warehouse-api.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { StoreOpsStateService } from './store-ops-state.service';
 import { DailyShift, Inventory, WastageSummary } from '../../models/store-ops';
@@ -31,7 +33,11 @@ describe('原料報廢回報（隔離 API，不連共用庫）', () => {
     api.menu.and.resolveTo(PREVIEW_MENU); api.rules.and.resolveTo(PREVIEW_RULES); api.staffOptions.and.resolveTo([]);
     api.shiftToday.and.callFake(async () => ({ businessDate: taipeiDate(), shiftStatus: shift.status, records: [], canViewAll: false }));
     api.logout.and.callFake(() => staff.set(null));
-    await TestBed.configureTestingModule({ imports: [AppComponent], providers: [{ provide: PosApiService, useValue: api }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [AppComponent], providers: [
+      { provide: PosApiService, useValue: api },
+      { provide: InventoryCountApiService, useValue: { items: async () => [], history: async () => ({ enabled: true, rows: [] }), types: async () => [] } },
+      { provide: WarehouseApiService, useValue: { stock: async () => [] } }
+    ] }).compileComponents();
     state = TestBed.inject(StoreOpsStateService); ui = TestBed.inject(UiStateService); ui.preview = false;
   });
   afterEach(() => sessionStorage.clear());
@@ -136,24 +142,44 @@ describe('原料報廢回報（隔離 API，不連共用庫）', () => {
     state.reset(); staff.set({ staffId: 6, name: '另一員工', username: 'other', level: 'STAFF' }); await state.load(); expect(state.rawReview).toBeNull();
     staff.set({ staffId: 5, name: '原員工', username: 'test-only', level: 'STAFF' }); await state.load(); expect(state.rawReview).not.toBeNull();
   });
-  it('真實選單可切到營運頁，未知成本不顯示零元，未啟用原料時表單停用', async () => {
+  async function openWastageTab(fixture: ComponentFixture<AppComponent>): Promise<void> {
+    const root: HTMLElement = fixture.nativeElement;
+    const warehouse = [...root.querySelectorAll<HTMLButtonElement>('.rail-link')]
+      .find(button => button.textContent?.trim() === '倉庫');
+    expect(warehouse).withContext('主選單應有倉庫入口').toBeDefined();
+    warehouse!.click();
+    fixture.detectChanges();
+    const wastage = [...root.querySelectorAll<HTMLButtonElement>('.warehouse-tab')]
+      .find(button => button.textContent?.trim() === '報廢');
+    expect(wastage).withContext('倉庫應有報廢分頁').toBeDefined();
+    wastage!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(wastage!.getAttribute('aria-current')).toBe('page');
+  }
+
+  it('從倉庫進入報廢，未知成本不顯示零元，未啟用原料時表單停用', async () => {
     waste.costComplete = false; waste.totalWastageCost = null; waste.rawWastageEnabled = false;
     ui.view = 'store'; const fixture = TestBed.createComponent(AppComponent); await fixture.whenStable(); fixture.detectChanges();
-    const menu = [...fixture.nativeElement.querySelectorAll('.rail-link')] as HTMLButtonElement[];
-    menu.find(button => button.textContent!.includes('原料報廢回報'))!.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-store-ops')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('成本未建檔'); expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeTrue();
+    await openWastageTab(fixture);
+    const page = fixture.nativeElement.querySelector('app-store-ops') as HTMLElement;
+    expect(page.textContent).toContain('成本未建檔');
+    expect(page.querySelector('fieldset')?.disabled).toBeTrue();
     expect(api.rawWastage).not.toHaveBeenCalled(); expect(api.closeShift).not.toHaveBeenCalled();
     fixture.componentInstance.logout(); fixture.detectChanges(); expect(state.shiftStatus).toBeNull(); expect(fixture.nativeElement.querySelector('app-store-ops')).toBeNull();
   });
   it('POS 共用帳號看不到原料報廢回報；店長看得到', async () => {
     staff.set({ staffId: 9, name: '門市 POS', username: 'pos', level: 'POS' });
     const fixture = TestBed.createComponent(AppComponent); await fixture.whenStable(); fixture.detectChanges();
-    const labels = () => ([...fixture.nativeElement.querySelectorAll('.rail-link')] as HTMLElement[]).map(b => b.textContent!.trim()).join(' ');
-    expect(labels()).not.toContain('原料報廢回報');
+    const root: HTMLElement = fixture.nativeElement;
+    const labels = [...root.querySelectorAll('.rail-link')].map(button => button.textContent?.trim());
+    expect(labels).not.toContain('倉庫');
     await fixture.componentInstance.switchView('store'); expect(ui.view).not.toBe('store');
+    expect(root.querySelector('app-store-ops')).toBeNull();
     staff.set({ staffId: 8, name: '店長', username: 'boss', level: 'MANAGER' }); fixture.detectChanges();
-    expect(labels()).toContain('原料報廢回報');
+    await openWastageTab(fixture);
+    expect(root.querySelector('app-store-ops')).not.toBeNull();
   });
   it('沒有登入只顯示登入畫面，不呼叫受保護 API', async () => {
     staff.set(null); ui.preview = true; ui.view = 'store'; const fixture = TestBed.createComponent(AppComponent); fixture.detectChanges();

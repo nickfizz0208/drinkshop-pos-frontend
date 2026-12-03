@@ -137,7 +137,7 @@
       </div>
     </header>
 
-    <main id="main-content">
+    <main id="main-content" [class.warehouse-wastage-layout]="ui.view === 'store' && warehouseTabs.length > 1 && !ui.preview">
       @if (ui.error) { <div class="alert error" role="alert">{{ ui.error }}<button class="text-button"
           (click)="ui.error = ''" aria-label="關閉錯誤訊息">×</button></div> }
       @if (shiftLocked) {

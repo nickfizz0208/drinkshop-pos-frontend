@@ -27,3 +27,11 @@ h2 { margin: 0 0 12px; font-size: 1.05rem; }
 .rows li.voided .what strong, .rows li.voided .who { text-decoration: line-through; color: #8a978e; }
 .rows .void-note { color: #9b3e31 !important; }
 @media (max-width: 900px) { .withdrawal-layout { grid-template-columns: minmax(0, 1fr); } }
+
+@media (960px <= width <= 1190px) and (orientation: landscape) {
+  .form-card { padding-block: 14px; }
+  .form-card h2, .form-card .field { margin-bottom: 8px; }
+  .chip { min-height: 44px; padding-inline: 10px; white-space: nowrap; }
+  .chips { gap: 8px; }
+  .item-list { max-height: clamp(116px, calc(100dvh - 635px), 340px); }
+}

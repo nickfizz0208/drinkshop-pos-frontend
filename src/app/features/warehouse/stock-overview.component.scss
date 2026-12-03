@@ -43,3 +43,14 @@ button.stat:disabled { cursor: default; }
   border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-card, #fff); box-shadow: 0 -4px 14px rgba(31, 45, 37, .06);
   > span:first-child { margin-right: auto; font-size: 0.9rem; } }
 @media (max-width: 900px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tools input { width: 150px; } }
+
+@media (960px <= width <= 1190px) and (orientation: landscape) {
+  .toolbar { align-items: center; }
+  .chips { flex: 1 1 590px; gap: 8px; }
+  .chip { min-height: 44px; padding-inline: 10px; white-space: nowrap; }
+  .tools input { width: 155px; min-height: 44px; padding-block: 8px; }
+  .tools .text-button { white-space: nowrap; }
+  .stock-table td.pick { padding: 0; }
+  .pick-target { display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }
+  .pick-target input { margin: 0; }
+}

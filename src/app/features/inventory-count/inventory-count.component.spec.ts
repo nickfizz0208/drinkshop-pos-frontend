@@ -150,22 +150,33 @@ describe('原料盤點（隔離 API，不連共用庫）', () => {
     expect(row.querySelector('.total')!.textContent!.trim()).toBe('4 籃 20 顆');
     expect(row.querySelector('.diff')!.textContent!.trim()).toBe('−1 籃、+17 顆');
   });
-  it('個人帳號的選單有盤點；POS 帳號看不到也切不過去', async () => {
+  it('個人帳號可從倉庫進入盤點；POS 帳號看不到也切不過去', async () => {
     // 先以未登入建立畫面（避免重新整理恢復登入時進入打卡頁），再模擬個人帳號登入完成
     staff.set(null); ui.preview = true;
     const fixture = TestBed.createComponent(AppComponent); fixture.detectChanges();
     staff.set({ staffId: 4, username: 'clerk', name: '王小明', level: 'STAFF' }); ui.preview = false; fixture.detectChanges();
-    const labels = () => [...fixture.nativeElement.querySelectorAll('.rail-link')].map((b: HTMLElement) => b.textContent!.trim());
-    expect(labels()).toContain('盤點');
-    await fixture.componentInstance.switchView('inventory-count'); fixture.detectChanges();
-    await state.load(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const menu = () => [...root.querySelectorAll<HTMLButtonElement>('.rail-link')];
+    const warehouse = menu().find(button => button.textContent?.trim() === '倉庫');
+    expect(warehouse).toBeDefined();
+    warehouse!.click();
+    fixture.detectChanges();
+    const countTab = [...root.querySelectorAll<HTMLButtonElement>('.warehouse-tab')]
+      .find(button => button.textContent?.trim() === '盤點');
+    expect(countTab).toBeDefined();
+    countTab!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(countTab!.getAttribute('aria-current')).toBe('page');
     expect(fixture.nativeElement.querySelector('app-inventory-count')).not.toBeNull();
     // 低於安全庫存：安全庫存欄位加上標示（奶料帳面 10 < 安全庫存 20）
     const lowTags = [...fixture.nativeElement.querySelectorAll('app-inventory-count .safety .low')].map((e: HTMLElement) => e.textContent!.trim());
     expect(lowTags).toEqual(['20 份']);
     expect(fixture.nativeElement.querySelectorAll('app-inventory-count tbody tr').length).toBe(2);
     staff.set({ staffId: 3, username: 'pos', name: '門市 POS', level: 'POS' }); ui.view = 'orders'; fixture.detectChanges();
-    expect(labels()).not.toContain('盤點');
+    expect(menu().map(button => button.textContent?.trim())).not.toContain('倉庫');
     await fixture.componentInstance.switchView('inventory-count'); expect(ui.view).toBe('orders');
+    expect(root.querySelector('app-inventory-count')).toBeNull();
   });
 });
