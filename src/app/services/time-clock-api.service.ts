@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
-import { ClockRecord, ClockToday, ClockUpdate } from '../models/time-clock';
+import { ClockAuditEntry, ClockRecord, ClockToday, ClockUpdate } from '../models/time-clock';
 import { API_TIMEOUT_MS, PosApiService } from './pos-api.service';
 
 /** 打卡 API：登入憑證沿用 PosApiService。員工清單請用 ScheduleApiService.staff()。 */
@@ -30,16 +30,34 @@ export class TimeClockApiService {
   list(date: string): Promise<ClockRecord[]> {
     return this.wait(this.http.get<ClockRecord[]>('/api/shift-staff', { ...this.options, params: { date } }));
   }
-  clockIn(staffId: number): Promise<ClockRecord> {
-    return this.wait(this.http.post<ClockRecord>('/api/shift-staff/clock-in', { staffId }, this.options));
+  /** 上下班打卡：要輸入本人的打卡密碼（064）。 */
+  clockIn(staffId: number, pin: string): Promise<ClockRecord> {
+    return this.wait(this.http.post<ClockRecord>('/api/shift-staff/clock-in', { staffId, pin }, this.options));
   }
-  clockOut(staffId: number): Promise<ClockRecord> {
-    return this.wait(this.http.post<ClockRecord>('/api/shift-staff/clock-out', { staffId }, this.options));
+  clockOut(staffId: number, pin: string): Promise<ClockRecord> {
+    return this.wait(this.http.post<ClockRecord>('/api/shift-staff/clock-out', { staffId, pin }, this.options));
+  }
+  /** 自己有沒有設定打卡密碼。 */
+  pinStatus(): Promise<{ set: boolean }> {
+    return this.wait(this.http.get<{ set: boolean }>('/api/shift-staff/pin', this.options));
+  }
+  /** 設定自己的打卡密碼：password＝自己的登入密碼。 */
+  setPin(password: string, pin: string): Promise<unknown> {
+    return this.wait(this.http.put('/api/shift-staff/pin', { password, pin }, this.options));
+  }
+  /** 店長重設（清掉）員工的打卡密碼。 */
+  resetPin(staffId: number, reason: string): Promise<unknown> {
+    return this.wait(this.http.post(`/api/shift-staff/pin/${staffId}/reset`, { reason }, this.options));
+  }
+  /** 打卡修改紀錄；month 格式 YYYY-MM。 */
+  audit(month: string): Promise<ClockAuditEntry[]> {
+    return this.wait(this.http.get<ClockAuditEntry[]>('/api/shift-staff/audit', { ...this.options, params: { month } }));
   }
   update(id: number, body: ClockUpdate): Promise<ClockRecord> {
     return this.wait(this.http.put<ClockRecord>(`/api/shift-staff/${id}`, body, this.options));
   }
-  remove(id: number): Promise<unknown> {
-    return this.wait(this.http.delete(`/api/shift-staff/${id}`, this.options));
+  /** 刪除也要填原因（064）。 */
+  remove(id: number, reason: string): Promise<unknown> {
+    return this.wait(this.http.delete(`/api/shift-staff/${id}`, { ...this.options, params: { reason } }));
   }
 }

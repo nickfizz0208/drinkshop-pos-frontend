@@ -103,6 +103,10 @@
   justify-content: flex-start;
   align-items: start;
   gap: 16px;
+
+  @media (min-width: 761px) {
+    margin-block-start: 0;
+  }
 }
 
 // 「本次點餐」跳轉按鈕：只有手機單欄時出現
@@ -262,9 +266,10 @@
 }
 
 .category-tabs button {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
   border: 1px solid var(--border-color);
   border-radius: 999px;
   background: var(--bg-card);
@@ -272,10 +277,11 @@
   white-space: nowrap;
   font-size: 15px;
   min-height: 46px;
-  padding: 9px 18px;
+  padding: 9px 22px;
+  font-weight: 650;
 
   @media (max-width: 760px) {
-    padding: 8px 14px;
+    padding: 8px 19px;
   }
 
   @media (pointer: coarse) {
@@ -287,7 +293,6 @@
   background: #dcebd1;
   border-color: #aac39c;
   color: #264a32;
-  font-weight: 650;
 }
 
 .category-tabs button:not(.selected):hover {
@@ -295,8 +300,15 @@
 }
 
 .category-tabs app-icon {
-  width: 15px;
-  height: 15px;
+  position: absolute;
+  inset-inline-start: 7px;
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+
+.category-tabs .selected app-icon {
+  visibility: visible;
 }
 
 .menu-caption {
@@ -334,6 +346,25 @@
     align-content: start;
     margin: -4px;
     padding: 4px 4px 8px;
+  }
+}
+
+.menu-availability {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card-sub);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 650;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
   }
 }
 
@@ -552,13 +583,13 @@
   color: var(--text-muted);
 }
 
-// 一杯一行：編號、名稱＋規格、杯數、小計、移除
+// 品項、杯數與小計共用同一修改按鈕，移除維持獨立。
 .cart-line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 3ch minmax(0, 1fr) max-content;
   align-items: center;
   column-gap: 8px;
-  padding: 9px 12px 9px 16px;
+  padding: 7px 12px 7px 16px;
   border-bottom: 1px solid #eff2eb;
 }
 
@@ -568,13 +599,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 名稱＋規格：名稱太長時省略，規格保持完整 */
 .line-main {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch minmax(8ch, max-content);
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   background: none;
   text-align: start;
@@ -586,15 +617,28 @@
   }
 }
 
+.line-description {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.cart-line-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 0;
+}
+
 .line-main:hover:not(:disabled) .line-name {
   text-decoration: underline;
 }
 
 .line-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
 }
@@ -607,25 +651,25 @@
 }
 
 .line-qty {
+  text-align: end;
   font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .line-price {
-  min-width: 42px;
   text-align: end;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
-/* 加料、備註有才顯示，排在第二行，對齊名稱 */
+/* 加料與備註對齊品名。 */
 .line-extra {
-  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  margin: 0 0 2px;
+  margin: 0;
   font-size: 12px;
   color: var(--text-muted);
   word-break: break-word;
@@ -673,6 +717,11 @@
   font-size: 12px;
   color: var(--text-muted);
   margin: 10px 0 0;
+}
+
+.cart-hint-overflow {
+  color: var(--primary-accent);
+  font-weight: 650;
 }
 
 /* ========== 飲品客製視窗 ========== */
@@ -987,7 +1036,12 @@
 
 .customizer-stepper {
   display: flex;
+  align-items: center;
   gap: 4px;
+  /* 小鍵盤按鈕跟 －、＋ 一樣大 */
+  --numpad-size: 48px;
+  --numpad-radius: var(--radius-sm);
+  --numpad-bg: var(--bg-card);
 }
 
 .customizer-stepper button {
@@ -1037,30 +1091,97 @@
 
 /* ========== 結帳視窗 ========== */
 
+.checkout-body {
+  display: grid;
+  gap: 10px;
+  padding-block: 18px;
+
+  > :is(fieldset, p, .checkout-summary) {
+    margin: 0;
+  }
+}
+
 .checkout-summary {
-  margin-bottom: 16px;
+  padding-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkout-cash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+
+  .field {
+    margin: 0;
+  }
+
+  .change-line {
+    display: grid;
+    justify-items: end;
+    gap: 3px;
+    margin: 0;
+    padding: 4px 0;
+    white-space: nowrap;
+    font-size: 13px;
+
+    strong {
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  @media (max-width: 420px) {
+    grid-template-columns: 1fr;
+
+    .change-line {
+      display: flex;
+      align-items: baseline;
+    }
+  }
 }
 
 .checkout-items {
-  margin-bottom: 24px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.checkout-items h3 {
-  margin: 0 0 8px;
-  font-size: 15px;
+.checkout-items-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-bottom: 5px;
+
+  h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+}
+
+.checkout-items-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.checkout-detail-scroll {
+  max-block-size: clamp(80px, calc(100dvh - 660px), 164px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .checkout-list {
   margin: 0;
   padding: 0 14px;
   list-style: none;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
 }
 
 .checkout-list li {
-  padding: 10px 0;
+  padding: 4px 0;
+  line-height: 1.35;
 }
 
 .checkout-list li+li {
@@ -1086,34 +1207,10 @@
   font-size: 13px;
 }
 
-.checkout-items>.checkout-note {
-  margin-top: 8px;
+.checkout-item-options {
+  margin-top: 2px;
 }
 
-/* ========== 送單成功卡片 ========== */
-
-.success-card {
-  flex: none;
-  background: #eef5e6;
-  border: 1px solid #cfdcbe;
-  padding: 25px;
-  border-radius: 16px;
-  margin-top: 25px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  @media (max-width: 760px) {
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-}
-
-.success-card h2 {
-  font-size: 20px;
-}
-
-.success-card p:last-child {
-  margin: 0;
-  font-size: 14px;
+.checkout-detail-scroll > .checkout-note {
+  margin: 4px 14px 8px;
 }

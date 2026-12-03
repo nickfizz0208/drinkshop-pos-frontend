@@ -3,8 +3,17 @@
 :host { display: block; min-width: 0; }
 
 
-.order-heading {
-  margin-top: 15px;
+.order-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 12px;
+}
+
+.order-toolbar .order-tabs {
+  margin: 0;
 }
 
 .date-filter {
@@ -13,6 +22,8 @@
   align-items: center;
   font-size: 12px;
 }
+
+.date-filter label, .date-filter button { white-space: nowrap; }
 
 .date-filter input {
   width: 155px;
@@ -47,6 +58,10 @@
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
   gap: 24px;
+}
+
+.orders-layout.single-panel {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .order-list,
@@ -228,7 +243,7 @@
 .empty-state {
   text-align: center;
   color: var(--text-muted);
-  padding: 50px 20px;
+  padding: 24px 20px;
 }
 
 .empty-state h3 {
@@ -241,7 +256,7 @@
 }
 
 .detail-placeholder {
-  padding-block: 130px;
+  padding-block: 24px;
 }
 
 .detail-placeholder > span {
@@ -261,10 +276,6 @@
 }
 
 @media (max-width: 760px) {
-  .order-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .date-filter {
     flex-wrap: wrap;
     gap: 10px;
@@ -279,9 +290,6 @@
   }
   .order-detail {
     padding: 20px;
-  }
-  .detail-placeholder {
-    padding-block: 60px;
   }
 }
 

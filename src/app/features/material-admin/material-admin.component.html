@@ -127,7 +127,7 @@
           <label class="field"><span class="label-line">成本（每{{ inventoryForm.baseUnit || '基本單位' }}，元） <small class="muted">選填，算報廢和盤點差異金額用</small></span>
             <input name="unitCost" type="number" min="0" step="0.01" [(ngModel)]="inventoryForm.unitCost" placeholder="例如 4.5">
           </label>
-          <fieldset class="state-field compact" title="使用中：每間店都可以用，要不要停售由各店決定">
+          <fieldset class="state-field compact" title="使用中：每間店都可以用，要不要售完由各店決定">
             <legend>狀態</legend>
             <div class="state-options" role="radiogroup" aria-label="狀態">
               @for (s of states; track s) {
@@ -139,7 +139,7 @@
             </div>
           </fieldset>
           @if (stateOf(inventoryForm) === 'archived') {
-            <p class="archived-note">封存：每間店都不能用，用到它的半成品、飲品、加料會連動停售，也不出現在停售管理頁。</p>
+            <p class="archived-note">封存：每間店都不能用，用到它的半成品、飲品、加料會連動售完，也不出現在售完管理頁。</p>
           }
         </div>
 
@@ -213,7 +213,7 @@
             <textarea name="steps" rows="5" maxlength="2000" [(ngModel)]="prepForm.steps" placeholder="例如 每桶 10 包茶包，煮 8 分鐘"></textarea>
           </label>
           <fieldset class="state-field">
-            <legend>狀態（封存後將不再顯示於各分店並強制停售）</legend>
+            <legend>狀態（封存後將不再顯示於各分店並強制售完）</legend>
             <div class="state-options" role="radiogroup" aria-label="狀態">
               @for (s of states; track s) {
                 <label class="state-option" [class.selected]="stateOf(prepForm) === s" [attr.data-state]="s">
@@ -252,8 +252,8 @@
                   <input type="number" [name]="'line-qty-' + i" min="0.001" step="0.001" [(ngModel)]="line.qty" aria-label="用量">
                   <span class="unit" [title]="lineUnitNote(line.key) ? lineUnit(line.key) + '：' + lineUnitNote(line.key) : ''">{{ lineUnit(line.key) }}@if (lineUnitNote(line.key)) {<small>（{{ lineUnitNote(line.key) }}）</small>}</span>
                 </span>
-                <label class="link" title="這項材料停售時，這個半成品跟著停售">
-                  <input type="checkbox" [name]="'line-link-' + i" [(ngModel)]="line.link"> 連動停售
+                <label class="link" title="這項材料售完時，這個半成品跟著售完">
+                  <input type="checkbox" [name]="'line-link-' + i" [(ngModel)]="line.link"> 連動售完
                 </label>
                 <button type="button" class="icon-button small" aria-label="移除這項材料" (click)="removeLine(i)">×</button>
               </div>

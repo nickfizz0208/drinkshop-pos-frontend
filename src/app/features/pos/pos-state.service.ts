@@ -204,7 +204,7 @@ export class PosStateService {
     return groupToppings(this.selection.toppingIds).map(g => {
       const topping = this.menu.toppings.find(t => t.topping_id === g.id);
       const charged = g.qty - (g.id === this.freeToppingId ? 1 : 0);
-      return { id: g.id, name: topping?.name ?? '（已停售的加料）', qty: g.qty, price: (topping?.price ?? 0) * charged };
+      return { id: g.id, name: topping?.name ?? '（已售完的加料）', qty: g.qty, price: (topping?.price ?? 0) * charged };
     });
   }
   // 相同商品、杯型、冰甜、加料及備註才可合併杯數；不同客製必須保留不同列。
@@ -229,7 +229,7 @@ export class PosStateService {
     this.cart = this.cart.map(item => item.key === line.key ? { ...item, qty } : item);
   }
   remove(line: CartLine): void { if (!this.pending && !this.ui.busy) this.cart = this.cart.filter(item => item.key !== line.key); }
-  // 購物車裡的加料若剛被停售，菜單已沒有它的名稱，照樣列出提醒員工（送單時後端會擋）
+  // 購物車裡的加料若剛被售完，菜單已沒有它的名稱，照樣列出提醒員工（送單時後端會擋）
   // ---- 客製選項（041）：不用錢、沒有衝突，只有每種的份數上限（custom_option.max_qty，預設 1） ----
   /** 菜單上的客製選項（舊後端沒有就是空的）。 */
   get options(): CustomOption[] { return this.menu.options ?? []; }
@@ -258,7 +258,7 @@ export class PosStateService {
   }
 
   /** 照加入順序，同一種寫「×2」：例如「波霸×2、芝芝」。 */
-  toppingsText(ids: number[]): string { return groupToppings(ids).map(g => (this.menu.toppings.find(t => t.topping_id === g.id)?.name ?? '（已停售的加料）') + (g.qty > 1 ? '×' + g.qty : '')).join('、'); }
+  toppingsText(ids: number[]): string { return groupToppings(ids).map(g => (this.menu.toppings.find(t => t.topping_id === g.id)?.name ?? '（已售完的加料）') + (g.qty > 1 ? '×' + g.qty : '')).join('、'); }
   openCheckout(): void {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }

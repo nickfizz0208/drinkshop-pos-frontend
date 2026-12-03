@@ -19,6 +19,7 @@ export class DrinkCardComponent {
   @Input({ required: true }) drink!: Product;
   /** 卡片上的名稱；組合卡（046）是「{加料}{飲料}」，沒給就用飲品名稱。 */
   @Input() name = '';
+  @Input() presetTopping = '';
   /** 送單確認中或忙碌時鎖住，不能點。 */
   @Input() disabled = false;
   /** 點了這張卡，送出這杯飲品。 */

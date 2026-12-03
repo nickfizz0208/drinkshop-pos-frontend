@@ -680,3 +680,19 @@ li.on .times {
     font-size: 28px;
   }
 }
+
+// ---------- 防假卡（064）：打卡密碼、修改紀錄 ----------
+.heading-alerts .button.small { align-self: center; }
+.hint.pin-missing { color: #9b3e31; }
+.pin-field { margin-top: 18px; }
+.pin-field input { font-size: 22px; letter-spacing: 6px; text-align: center; }
+.small { font-size: 12px; }
+.audit-body { min-height: 0; overflow: auto; }
+.audit-filter { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.audit-filter input { width: auto; }
+.audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit-table th, .audit-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; white-space: nowrap; }
+.audit-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+.audit-table td small { display: block; color: var(--text-muted); font-size: 11px; }
+.audit-table td.reason { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.audit-table tr.delete td { color: #9b3e31; }

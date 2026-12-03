@@ -110,10 +110,12 @@
 
     .year-selector {
       display: flex;
+      flex: none;
       align-items: center;
       gap: 8px;
 
       label {
+        white-space: nowrap;
         font-size: 13px;
         color: #4b5563;
         font-weight: 600;
@@ -175,6 +177,24 @@
 
 /* 品項標籤篩選 */
 .material-filter-card {
+  .material-filter-summary {
+    min-block-size: 44px;
+    padding-block: 10px;
+    font-weight: 650;
+    cursor: pointer;
+
+    small {
+      margin-inline-start: 8px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+  }
+
+  &[open] .material-filter-summary {
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
   padding: 16px 20px;
 
   .filter-title-row {

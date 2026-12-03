@@ -52,18 +52,25 @@
         @for (item of state.categories; track item) {
         <button type="button" [class.selected]="state.currentCategory === item"
           [attr.aria-pressed]="state.currentCategory === item" (click)="state.category = item">
-          @if (state.currentCategory === item) { <app-icon name="check" /> }
+          <app-icon name="check" aria-hidden="true" />
           {{ item }}
         </button>
         }
       </div>
     </div>
+    @let entries = state.entries;
+    @if (allDrinksUnavailable(entries)) {
+    <p class="menu-availability" role="status">
+      <app-icon name="ban" aria-hidden="true" />
+      目前無可販售品項
+    </p>
+    }
     <div class="product-grid">
-      @for (entry of state.entries; track entry.key) {
-      <app-drink-card [drink]="entry.product" [name]="entry.name" [disabled]="!!state.pending || ui.busy" (choose)="state.openEntry(entry)" />
+      @for (entry of entries; track entry.key) {
+      <app-drink-card [drink]="entry.product" [name]="entry.name" [presetTopping]="entry.topping?.name ?? ''" [disabled]="!!state.pending || ui.busy" (choose)="state.openEntry(entry)" />
       } @empty { <div class="empty-menu">
         <h2>目前沒有可以點的飲品</h2>
-        <p>可能都停售了，或還沒有建立飲品。</p>
+        <p>可能都售完了，或還沒有建立飲品。</p>
       </div> }
     </div>
   </section>
@@ -78,52 +85,53 @@
       <div class="cart-summary"><strong class="cart-total" aria-label="合計金額">{{ state.money(state.totalCents / 100)
           }}</strong><span class="cart-label">{{ ui.preview ? '預覽' : '新訂單' }}</span></div>
     </div>
-    <div class="cart-lines">
-      @for (line of state.cart; track line.key; let index = $index) {
-      <!-- 一杯一行：名稱、容量、糖、冰、杯數、小計；點這一行打開客製視窗修改（杯數也在裡面改） -->
-      <article class="cart-line"><span class="line-number">{{ (index + 1).toString().padStart(2, '0') }}</span>
-        <button class="line-main" type="button" [disabled]="!!state.pending || ui.busy"
-          (click)="state.openProduct(line.product, line)"
-          [attr.aria-label]="'修改 ' + line.product.name + '，' + state.sizes[line.size] + ' ' + state.sugars[line.sugar] + ' ' + state.tempIces[line.tempIce] + '，' + line.qty + ' 杯'">
-          <span class="line-name">{{ line.product.name }}</span>
-          <span class="line-spec">{{ state.sizes[line.size] }}·{{ state.sugars[line.sugar] }}·{{ state.tempIces[line.tempIce]
-            }}</span>
-        </button>
-        <span class="line-qty">×{{ line.qty }}</span>
-        <strong class="line-price" [title]="'每杯 ' + state.money(line.unitCents / 100)">{{ state.money(line.unitCents *
-          line.qty / 100) }}</strong>
-        <button class="remove-button" type="button" [disabled]="!!state.pending || ui.busy" (click)="state.remove(line)"
-          [attr.aria-label]="'移除 ' + line.product.name">✕</button>
-        @if (line.toppingIds.length || line.optionIds.length || line.note) {
-        <p class="line-extra">@if (line.toppingIds.length) {<span>＋{{ state.toppingsText(line.toppingIds) }}</span>}@if
-          (line.optionIds.length) {<span>{{ state.optionsText(line.optionIds) }}</span>}@if
-          (line.note) {<span>備註：{{ line.note }}</span>}</p>
-        }
-      </article>
-      } @empty { <div class="empty-cart">
-        <app-icon class="empty-cup" name="shopping-bag" />
-        <h3>目前尚無品項</h3>
-        <p>請從菜單選擇餐點加入點餐。</p>
-      </div> }
+    <div #cartLines class="cart-lines" (scroll)="updateCartScrollHint()">
+      <div #cartContents>
+        @for (line of state.cart; track line.key; let index = $index) {
+        <article class="cart-line">
+          <span class="line-number" aria-hidden="true">{{ (index + 1).toString().padStart(2, '0') }}</span>
+          <button class="line-main" type="button" [disabled]="!!state.pending || ui.busy"
+            (click)="state.openProduct(line.product, line)"
+            [attr.aria-label]="'修改 ' + line.product.name + (line.toppingIds.length ? '，加料 ' + state.toppingsText(line.toppingIds) : '') + '，' + state.sizes[line.size] + ' ' + state.sugars[line.sugar] + ' ' + state.tempIces[line.tempIce] + '，' + line.qty + ' 杯'">
+            <span class="line-description">
+              <span class="cart-line-title">
+                <span class="line-name">{{ line.product.name }}</span>
+                <span class="line-spec">{{ state.sizes[line.size] }}·{{ state.sugars[line.sugar] }}·{{ state.tempIces[line.tempIce] }}</span>
+              </span>
+              @if (line.toppingIds.length || line.optionIds.length || line.note) {
+              <span class="line-extra">
+                @if (line.toppingIds.length) { <span>＋{{ state.toppingsText(line.toppingIds) }}</span> }
+                @if (line.optionIds.length) { <span>{{ state.optionsText(line.optionIds) }}</span> }
+                @if (line.note) { <span>備註：{{ line.note }}</span> }
+              </span>
+              }
+            </span>
+            <span class="line-qty">×{{ line.qty }}</span>
+            <strong class="line-price" [title]="'每杯 ' + state.money(line.unitCents / 100)">{{ state.money(line.unitCents * line.qty / 100) }}</strong>
+          </button>
+          <button class="remove-button" type="button" [disabled]="!!state.pending || ui.busy" (click)="state.remove(line)"
+            [attr.aria-label]="'移除 ' + line.product.name + (line.toppingIds.length ? '，加料 ' + state.toppingsText(line.toppingIds) : '')">✕</button>
+        </article>
+        } @empty { <div class="empty-cart">
+          <app-icon class="empty-cup" name="shopping-bag" />
+          <h3>目前還沒有品項</h3>
+          <p>從菜單選擇飲品，客製後加入點餐。</p>
+        </div> }
+      </div>
     </div>
     <!-- 合計與結帳按鈕固定在點餐區最下面；中間剩下的空間都給品項清單 -->
     <div class="cart-footer">
       <button class="button primary checkout-button" [disabled]="!state.cart.length || ui.busy"
         (click)="state.openCheckout()"><span>{{
           state.pending ? '繼續確認送單' : ui.preview ? '登入後結帳' : '前往結帳' }}</span><app-icon name="arrow-right" /></button>
+      @if (state.cart.length && hasMoreCartItems()) {
+      <p class="cart-hint cart-hint-overflow"><span aria-hidden="true">↓</span> 向下滑動查看其餘品項</p>
+      } @else {
       <p class="cart-hint">{{ ui.preview ? '預覽不會建立訂單' : '結帳時確認金額' }}</p>
+      }
     </div>
   </aside>
 </div>
-@if (state.lastOrder) { <section class="success-card" role="status">
-  <div>
-    <h2>訂單已建立 / #{{ state.lastOrder.order_id }}</h2>
-    <p>合計 {{ state.money(state.lastOrder.total) }} / {{ state.orders.paymentText(state.lastOrder) }} @if
-      (state.lastOrder.payment === 'CASH') {
-      <span> / 找零 {{ state.money(state.lastOrder.change_cash ?? 0) }}</span> }
-    </p>
-  </div><button class="button secondary" [disabled]="ui.busy" (click)="state.showLastOrder()">查看訂單</button>
-</section> }
 
 <!-- 飲品客製：選項受規則控制，加入購物車前仍可調整。 -->
 @if (state.product; as current) {
@@ -271,49 +279,79 @@
 <!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。 -->
 @if (state.checkoutOpen) {
 <app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" (dismissed)="state.checkoutOpen = false">
-  <div class="modal-body">@if (ui.modalError) { <p class="alert ui.error" role="alert">{{ ui.modalError }}</p> }@if
-    (state.pending) {
-    <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p> }<div class="checkout-summary"><span>{{
-        state.sources[state.source] }} / {{
-        state.cups }} 杯</span><strong>{{ state.money(state.totalCents / 100) }}</strong></div>
-    <section class="checkout-items" aria-labelledby="checkout-items-title">
-      <h3 id="checkout-items-title">點餐明細</h3>
-      <ul class="checkout-list" role="list">
-        @for (line of state.cart; track line.key) {
-        <li>
-          <div class="checkout-item-heading">
-            <strong>{{ line.product.name }} × {{ line.qty }} 杯</strong>
-            <span>{{ state.money(line.unitCents * line.qty / 100) }}</span>
-          </div>
-          <div class="checkout-item-options">
-            {{ state.sizes[line.size] }} ／ {{ state.sugars[line.sugar] }} ／ {{ state.tempIces[line.tempIce] }}
-            @if (line.toppingIds.length) { <span>＋{{ state.toppingsText(line.toppingIds) }}</span> }
-            @if (line.optionIds.length) { <span>・{{ state.optionsText(line.optionIds) }}</span> }
-          </div>
-          @if (line.note) { <p class="checkout-note">品項備註：{{ line.note }}</p> }
-        </li>
-        }
-      </ul>
-      @if (state.orderNote) { <p class="checkout-note">訂單備註：{{ state.orderNote }}</p> }
-    </section>
+  <div class="modal-body checkout-body">
+    @if (state.pending) {
+    <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p>
+    }
+    <div class="checkout-summary">
+      <span>{{ state.sources[state.source] }} / {{ state.cups }} 杯</span>
+      <strong>{{ state.money(state.totalCents / 100) }}</strong>
+    </div>
     <fieldset>
       <legend>收款時間</legend>
-      <div class="choice-row"><button [class.selected]="!state.unpaid" [disabled]="ui.busy || !!state.pending"
-          (click)="state.unpaid = false">現在收款</button><button [class.selected]="state.unpaid"
+      <div class="choice-row">
+        <button [class.selected]="!state.unpaid" [attr.aria-pressed]="!state.unpaid"
+          [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = false">現在收款</button>
+        <button [class.selected]="state.unpaid" [attr.aria-pressed]="state.unpaid"
           [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
       </div>
-    </fieldset>@if (!state.unpaid) { <fieldset>
+    </fieldset>
+    @if (!state.unpaid) {
+    <fieldset>
       <legend>付款方式</legend>
-      <div class="choice-row payments">@for (method of state.paymentOptions; track method) { <button
-          [class.selected]="state.payment === method" [disabled]="ui.busy || !!state.pending"
-          (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button> }</div>
-    </fieldset>@if (state.payment === 'CASH') { <label class="field">實收現金<span class="numpad-field"><input
-          #receivedInput type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
-          placeholder="請輸入收到的金額" [disabled]="ui.busy || !!state.pending"><app-numpad-button [for]="receivedInput"
-          label="實收現金" quickCash [exact]="state.totalCents / 100" /></span></label>
-    <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div> }<p
-      class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p> } @else { <p class="alert warning">
-      本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p> }
+      <div class="choice-row payments">
+        @for (method of state.paymentOptions; track method) {
+        <button [class.selected]="state.payment === method" [attr.aria-pressed]="state.payment === method"
+          [disabled]="ui.busy || !!state.pending" (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button>
+        }
+      </div>
+    </fieldset>
+    @if (state.payment === 'CASH') {
+    <div class="checkout-cash">
+      <label class="field">實收現金
+        <span class="numpad-field">
+          <input #receivedInput type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
+            placeholder="請輸入收到的金額" [disabled]="ui.busy || !!state.pending">
+          <app-numpad-button [for]="receivedInput" label="實收現金" quickCash [exact]="state.totalCents / 100" />
+        </span>
+      </label>
+      <div class="change-line">
+        <span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong>
+      </div>
+    </div>
+    }
+    <p class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p>
+    } @else {
+    <p class="alert warning">本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p>
+    }
+    @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
+    <section class="checkout-items" aria-labelledby="checkout-items-title">
+      <div class="checkout-items-heading">
+        <h3 id="checkout-items-title">點餐明細（{{ state.cart.length }} 筆）</h3>
+        @if (state.cart.length > 2) {
+        <span class="checkout-items-hint">上下滑動查看</span>
+        }
+      </div>
+      <div class="checkout-detail-scroll" role="region" aria-labelledby="checkout-items-title" tabindex="0">
+        <ul class="checkout-list" role="list">
+          @for (line of state.cart; track line.key) {
+          <li>
+            <div class="checkout-item-heading">
+              <strong>{{ line.product.name }} × {{ line.qty }} 杯</strong>
+              <span>{{ state.money(line.unitCents * line.qty / 100) }}</span>
+            </div>
+            <div class="checkout-item-options">
+              {{ state.sizes[line.size] }} ／ {{ state.sugars[line.sugar] }} ／ {{ state.tempIces[line.tempIce] }}
+              @if (line.toppingIds.length) { <span>＋{{ state.toppingsText(line.toppingIds) }}</span> }
+              @if (line.optionIds.length) { <span>・{{ state.optionsText(line.optionIds) }}</span> }
+            </div>
+            @if (line.note) { <p class="checkout-note">品項備註：{{ line.note }}</p> }
+          </li>
+          }
+        </ul>
+        @if (state.orderNote) { <p class="checkout-note">訂單備註：{{ state.orderNote }}</p> }
+      </div>
+    </section>
   </div>
   <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
       (click)="state.checkoutOpen = false">返回點餐</button><button class="button primary" [disabled]="ui.busy"

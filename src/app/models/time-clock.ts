@@ -22,5 +22,15 @@ export interface ShiftClosingSummary {
 }
 export interface ClockToday { businessDate: string; shiftStatus: ShiftStatus; records: ClockRecord[]; canViewAll: boolean; }
 
-/** 店長修改；clockOutAt 為 null 代表改回「還在班」。後端不接受多餘欄位。 */
-export interface ClockUpdate { clockInAt: string; clockOutAt: string | null; }
+/** 店長修改；clockOutAt 為 null 代表改回「還在班」。reason：修改原因（064，一定要填，會留紀錄）。後端不接受多餘欄位。 */
+export interface ClockUpdate { clockInAt: string; clockOutAt: string | null; reason: string; }
+/**
+ * 打卡修改紀錄（064）：店長修改、刪除打卡，重設打卡密碼。
+ * old*／new*：修改前後的上下班時間（刪除時 new* 是 null；重設密碼時都是 null）。
+ */
+export interface ClockAuditEntry {
+  logId: number; storeId: number; storeName: string; action: 'UPDATE' | 'DELETE' | 'PIN_RESET';
+  shiftStaffId: number | null; staffId: number; staffName: string; businessDate: string | null;
+  oldClockInAt: string | null; oldClockOutAt: string | null; newClockInAt: string | null; newClockOutAt: string | null;
+  reason: string; changedBy: number; changedByName: string; changedAt: string;
+}

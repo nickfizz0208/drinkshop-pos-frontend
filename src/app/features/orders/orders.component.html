@@ -1,23 +1,22 @@
           <!-- 訂單只依狀態分頁顯示；完成或取消後仍可在當日紀錄查到。 -->
-      <div class="page-heading order-heading">
-        @if (!ui.preview) { <div class="date-filter"><label for="order-date">營業日</label><input id="order-date"
-            type="date" [(ngModel)]="state.orderDate" [disabled]="ui.busy || state.orderLoading" (change)="state.changeOrderDate()"><button
-            class="button secondary small" [disabled]="state.orderLoading || ui.busy" (click)="state.loadOrders()">重新整理</button>
-          <!-- 班次與現金：這個營業日的底金、各付款淨收款與應有現金（關班前核對用） -->
-          <button class="button secondary small" [disabled]="ui.busy" (click)="shiftCashOpen = true">班次與現金</button></div>
-        }
-      </div>
       @if (ui.preview) { <section class="signin-prompt"><app-icon class="leaf-mark" name="clipboard-list" />
         <h2>登入後，照顧每一張訂單。</h2>
         <p>使用員工帳號查看門市訂單。</p><button class="button primary" (click)="ui.openLogin()">員工登入</button>
       </section> }
       @else {
-      <nav class="order-tabs" aria-label="訂單篩選">@for (tab of state.orderTabs; track tab.key) { <button
+      <div class="order-toolbar">
+        <nav class="order-tabs" aria-label="訂單篩選">@for (tab of state.orderTabs; track tab.key) { <button
           [class.selected]="state.orderTab === tab.key" [attr.aria-pressed]="state.orderTab === tab.key" [disabled]="ui.busy"
           (click)="state.selectOrderTab(tab.key)">{{ tab.label }} <span>{{ state.orderLoading ? '…' : state.orderCount(tab.key)
             }}</span></button> }</nav>
+        <div class="date-filter"><label for="order-date">營業日</label><input id="order-date"
+            type="date" [(ngModel)]="state.orderDate" [disabled]="ui.busy || state.orderLoading" (change)="state.changeOrderDate()"><button
+            class="button secondary small" [disabled]="state.orderLoading || ui.busy" (click)="state.loadOrders()">重新整理</button>
+          <!-- 班次與現金：這個營業日的底金、各付款淨收款與應有現金（關班前核對用） -->
+          <button class="button secondary small" [disabled]="ui.busy" (click)="shiftCashOpen = true">班次與現金</button></div>
+      </div>
       <p class="order-filter-note">{{ state.orderDate }} / {{ state.orderTab === 'active' ? '還沒收款的訂單，收款後就算完成。' : '這個營業日已完成、已取消的訂單。結帳就完成，不用再按製作或取餐。' }}</p>
-      <div class="orders-layout">
+      <div class="orders-layout" [class.single-panel]="!state.visibleOrders.length && !state.selectedOrder">
         <section class="order-list" aria-label="訂單列表">@if (state.orderLoading) { <p class="loading-state" role="status">
             正在讀取訂單…</p> } @else { @for (order of state.visibleOrders; track order.order_id) { <button class="order-row"
             [class.selected]="state.selectedOrder?.order_id === order.order_id" [disabled]="ui.busy"
@@ -37,6 +36,7 @@
             <h3>{{ state.emptyOrdersTitle }}</h3>
             <p>{{ state.orderTab === 'history' ? '可切換營業日查詢其他日期。' : '可切換上方頁籤查看當日訂單。' }}</p>
           </div> } }</section>
+        @if (state.visibleOrders.length || state.selectedOrder) {
         <section class="order-detail" aria-label="訂單明細">@if (state.selectedOrder; as order) { <div class="detail-heading">
             <div>
               <h2>訂單 #{{ order.order_id }}</h2>
@@ -86,6 +86,7 @@
             <p>在這裡查看飲品、收款與取消紀錄。</p>
           </div> }
         </section>
+        }
       </div> }
 
 @if (recipeItem; as item) {

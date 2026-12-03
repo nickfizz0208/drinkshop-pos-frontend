@@ -371,8 +371,8 @@ export class AppComponent {
     if (view === 'orders' && !this.ui.preview && !this.shiftLocked) await this.orders.loadOrders();
   }
   /**
-   * 每次回到點餐收銀都重新讀菜單：停售管理改過（不論在哪台機器改）都會馬上反映。
-   * 讀不到就沿用目前的菜單，不打擾員工；停售的品項送單時後端也會擋。
+   * 每次回到點餐收銀都重新讀菜單：售完管理改過（不論在哪台機器改）都會馬上反映。
+   * 讀不到就沿用目前的菜單，不打擾員工；售完的品項送單時後端也會擋。
    */
   private async refreshMenu(): Promise<void> {
     if (this.ui.preview || (!this.isPos && !this.isPosBack)) return;

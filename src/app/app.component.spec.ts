@@ -23,8 +23,9 @@ describe('POS 工作台', () => {
   const staff = signal<Staff | null>(null);
   beforeEach(async () => {
     sessionStorage.clear(); staff.set(null);
-    api = jasmine.createSpyObj<PosApiService>('PosApiService', ['login', 'logout', 'refreshStaff', 'menu', 'rules', 'orders', 'order', 'create', 'collect', 'status', 'statusAll', 'completeOrder', 'cancel', 'upload', 'photo', 'shiftToday', 'staffOptions', 'openShift', 'shift', 'closeShift', 'reopenShift', 'recipes', 'recipe', 'updateRecipe'], { staff });
+    api = jasmine.createSpyObj<PosApiService>('PosApiService', ['login', 'logout', 'refreshStaff', 'menu', 'rules', 'orders', 'order', 'create', 'collect', 'status', 'statusAll', 'completeOrder', 'cancel', 'upload', 'photo', 'shiftToday', 'staffOptions', 'openShift', 'shift', 'closeShift', 'reopenShift', 'recipes', 'recipe', 'updateRecipe', 'recipeMaterialOptions'], { staff });
     api.refreshStaff.and.resolveTo();
+    api.recipeMaterialOptions.and.resolveTo([]);
     api.menu.and.resolveTo(PREVIEW_MENU); api.rules.and.resolveTo(PREVIEW_RULES); api.orders.and.resolveTo([]);
     api.login.and.callFake(async () => { staff.set({ staffId: 3, username: 'test', name: '門市 POS', level: 'POS' }); });
     api.logout.and.callFake(() => staff.set(null));
@@ -45,7 +46,7 @@ describe('POS 工作台', () => {
     api.menu.and.resolveTo(stopped);
     await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped);
-    expect(pos.toppingsText([PREVIEW_MENU.toppings[0].topping_id])).toBe('（已停售的加料）');
+    expect(pos.toppingsText([PREVIEW_MENU.toppings[0].topping_id])).toBe('（已售完的加料）');
     api.menu.and.rejectWith(new Error('offline'));
     await app.switchView('sale-status'); await app.switchView('pos'); await Promise.resolve(); await Promise.resolve();
     expect(pos.menu).toBe(stopped); expect(ui.error).toBe('');
@@ -70,8 +71,8 @@ describe('POS 工作台', () => {
   it('操作成功的提示幾秒後自動消失', () => {
     jasmine.clock().install();
     try {
-      ui.notice = '已儲存停售設定。'; expect(ui.notice).toBe('已儲存停售設定。');
-      jasmine.clock().tick(3900); expect(ui.notice).toBe('已儲存停售設定。');
+      ui.notice = '已儲存售完設定。'; expect(ui.notice).toBe('已儲存售完設定。');
+      jasmine.clock().tick(3900); expect(ui.notice).toBe('已儲存售完設定。');
       jasmine.clock().tick(200); expect(ui.notice).toBe('');
     } finally { jasmine.clock().uninstall(); }
   });
@@ -152,11 +153,14 @@ describe('POS 工作台', () => {
     app.openShiftModal('close'); app.closerId = 7; app.countedCash = 2000; await app.closeShift();
     expect(api.closeShift).not.toHaveBeenCalled(); expect(app.shiftError).toContain('待確認');
   });
-  it('停售管理只有門市 POS、店長看得到；其他帳號選單不顯示、也切不過去', async () => {
+  it('售完設定只有門市 POS 前後台、店長看得到；其他帳號選單不顯示、也切不過去', async () => {
     const fixture = TestBed.createComponent(AppComponent); app = fixture.componentInstance;
     await signIn(); fixture.detectChanges();
     const navText = [...fixture.nativeElement.querySelectorAll('.rail-link')].map((b: Element) => b.textContent?.trim()).join(' ');
-    expect(navText).toContain('停售管理'); expect(app.saleAllowed).toBeTrue();
+    expect(navText).toContain('售完設定'); expect(app.saleAllowed).toBeTrue();
+    staff.set({ staffId: 9, username: 'back-office', name: 'POS 後台', level: 'POS_BACK' });
+    expect(app.saleAllowed).toBeTrue();
+    await app.switchView('sale-status'); expect(ui.view).toBe('sale-status');
     for (const level of ['STAFF', 'TRAINEE', 'HQ']) {
       staff.set({ staffId: 4, username: 'clerk', name: '員工', level });
       expect(app.saleAllowed).toBeFalse();
@@ -437,16 +441,19 @@ describe('POS 工作台', () => {
     fixture.detectChanges();
     // 總部點飲品直接進編輯
     const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
-    const portions = dialog.querySelector<HTMLInputElement>('input[type="number"]')!;
+    await fixture.whenStable();
+    const portions = dialog.querySelector<HTMLInputElement>('.portion-field input[type="number"]')!;
     portions.value = '1.5';
     portions.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
     dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await fixture.whenStable();
     fixture.detectChanges();
     expect(api.updateRecipe).toHaveBeenCalledOnceWith(1, {
       version: 'test', steps: '先泡茶。', materials: [{ kind: 'INVENTORY', id: 1, portions: 1.5 }]
     });
-    expect(dialog.textContent).toContain('1.5 份');
+    expect(fixture.nativeElement.querySelector('app-recipes dialog')).toBeNull();
+    expect(ui.notice).toContain('已儲存「紅茶」的配方');
   });
 
   it('總部點飲品直接進編輯，取消就關閉視窗', async () => {
