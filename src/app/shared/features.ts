@@ -6,3 +6,10 @@
  *   隱藏期間存配方、存加料仍會原樣送回已有的設定值，不會被清掉。
  */
 export const LIQUID_BY_ICE = false;
+
+/**
+ * PRINTER_CONNECTED（072）：櫃台有沒有接收據／杯貼印表機。
+ *   true：結帳、收款後跳出列印視窗時直接送印（Chrome 加 --kiosk-printing 啟動就不會跳列印對話框）。
+ *   false（目前）：沒有印表機，跳出的視窗就代表「印出來的東西」，標示「已自動列印（模擬）」。
+ */
+export const PRINTER_CONNECTED = false;

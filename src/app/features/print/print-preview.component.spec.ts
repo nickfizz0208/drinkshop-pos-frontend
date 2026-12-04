@@ -54,6 +54,30 @@ describe('列印預覽（072，模擬發票）', () => {
     expect(el.textContent).toContain('已存入手機條碼 /ABC1234');
   });
 
+  it('結帳後自動列印：不用切分頁、發票和杯貼一起；沒有印表機時標示模擬，有印表機一打開就送印', async () => {
+    await TestBed.configureTestingModule({ imports: [PrintPreviewComponent] }).compileComponents();
+    let fixture = TestBed.createComponent(PrintPreviewComponent);
+    Object.assign(fixture.componentInstance, { order: order(), tab: 'all', auto: true, printerConnected: false });
+    const print = spyOn(fixture.componentInstance, 'print');
+    fixture.detectChanges();
+    let el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.pp-tabs')).toBeNull();
+    expect(el.textContent).toContain('已自動列印（模擬）');
+    expect(el.querySelectorAll('.pp-sticker').length).toBe(2);
+    expect(el.querySelector('.pp-receipt')).not.toBeNull();
+    expect(el.textContent).toContain('完成');
+    await new Promise(r => setTimeout(r));
+    expect(print).not.toHaveBeenCalled();
+
+    fixture = TestBed.createComponent(PrintPreviewComponent);
+    Object.assign(fixture.componentInstance, { order: order(), tab: 'all', auto: true, printerConnected: true });
+    const sent = spyOn(fixture.componentInstance, 'print');
+    fixture.detectChanges();
+    await new Promise(r => setTimeout(r));
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('已送出列印');
+  });
+
   it('Code 39：起訖碼、每字元 9 條其中 3 寬，19 碼長度正確', () => {
     // (19 + 2) 個字元 × 15 格（含 * 的 16 格去掉尾端空白後也是 15）＋ 20 個字元間隔
     expect(code39Modules('11512TS000000020427').length).toBe(21 * 15 + 20);

@@ -222,6 +222,6 @@
 }
 
 @if (printing) { <app-print-preview [order]="printing" [reprint]="true" (dismissed)="printing = null" /> }
-@if (state.printAfterCollect; as paid) { <app-print-preview [order]="paid" tab="receipt" heading="收款完成・發票" (dismissed)="state.printAfterCollect = null" /> }
+@if (state.printAfterCollect; as paid) { <app-print-preview [order]="paid" tab="receipt" [auto]="true" heading="收款完成・發票" (dismissed)="state.printAfterCollect = null" /> }
 
 @if (shiftCashOpen) { <app-shift-cash [date]="state.orderDate" (dismissed)="shiftCashOpen = false" /> }

@@ -1,14 +1,18 @@
 <app-modal [title]="heading" subtitle="" [subtitleHidden]="true" [wide]="true" (dismissed)="dismissed.emit()">
   <div class="modal-body">
+    @if (auto) {
+    <p class="pp-auto" role="status">{{ printerConnected ? '已送出列印：發票與杯貼。' : '已自動列印（模擬）：沒有接印表機，下面就是印出來的發票與杯貼。' }}</p>
+    } @else {
     <div class="pp-tabs choice-row" role="tablist">
       <button type="button" role="tab" [class.selected]="tab === 'stickers'" [attr.aria-selected]="tab === 'stickers'" (click)="tab = 'stickers'">杯貼（{{ stickers.length }} 張）</button>
       <button type="button" role="tab" [class.selected]="tab === 'receipt'" [attr.aria-selected]="tab === 'receipt'" (click)="tab = 'receipt'">發票／明細</button>
     </div>
     <p class="muted">沒有接印表機：這裡是印出來的樣子。按「列印」可以用瀏覽器印出或存成 PDF。</p>
+    }
 
     <div class="pp-stage">
       <div class="pp-sheet" #sheet>
-        @if (tab === 'stickers') {
+        @if (showStickers) {
           @for (s of stickers; track s.key) {
           <div class="pp-paper pp-sticker">
             <div class="pp-sticker-head">
@@ -21,8 +25,9 @@
             @if (s.note) { <div class="pp-sticker-note">備註：{{ s.note }}</div> }
             <div class="pp-sticker-foot"><span>{{ logo }}</span><span>{{ dateText(order.created_at) }}</span></div>
           </div>
-          } @empty { <p class="muted">這張訂單沒有要做的杯數（都取消了）。</p> }
-        } @else {
+          } @empty { @if (tab === 'stickers') { <p class="muted">這張訂單沒有要做的杯數（都取消了）。</p> } }
+        }
+        @if (showReceipt) {
           <div class="pp-paper pp-receipt">
             @if (invoice; as inv) {
               @if (printsProof) {
@@ -82,7 +87,7 @@
       </div>
     </div>
 
-    @if (tab === 'receipt' && voided.length) {
+    @if (showReceipt && voided.length) {
     <div class="pp-history">
       <strong>這張訂單的發票紀錄</strong>
       <ul>
@@ -94,7 +99,12 @@
     }
   </div>
   <div class="modal-footer">
+    @if (auto) {
+    <button type="button" class="button secondary" (click)="print()">重新列印</button>
+    <button type="button" class="button primary" (click)="dismissed.emit()">完成</button>
+    } @else {
     <button type="button" class="button secondary" (click)="dismissed.emit()">關閉</button>
     <button type="button" class="button primary" (click)="print()" [disabled]="tab === 'stickers' && !stickers.length">列印</button>
+    }
   </div>
 </app-modal>

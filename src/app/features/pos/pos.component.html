@@ -387,4 +387,4 @@
 }
 
 <!-- 結帳後自動跳出列印預覽（072）：杯貼、發票證明聯結帳完成就該印，不用店員另外按 -->
-@if (state.printAfterCheckout; as printed) { <app-print-preview [order]="printed" [heading]="printHeading(printed)" (dismissed)="state.printAfterCheckout = null" /> }
+@if (state.printAfterCheckout; as printed) { <app-print-preview [order]="printed" tab="all" [auto]="true" [heading]="printHeading(printed)" (dismissed)="state.printAfterCheckout = null" /> }
