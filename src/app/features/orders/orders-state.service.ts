@@ -1,3 +1,4 @@
+import { InvoiceDraft, emptyInvoice, invoiceError, toInvoiceInfo } from '../../shared/invoice-input.component';
 import { Injectable, inject } from '@angular/core';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { ItemStatus, Order, OrderItem, OrderSummary, PAYMENT_LABELS, Payment, SIZE_LABELS, SOURCE_LABELS, STATUS_LABELS, SUGAR_LABELS, TEMP_ICE_LABELS, cents, money, taipeiDate } from '../../models/pos';
@@ -22,6 +23,8 @@ export class OrdersStateService {
   // Uber Eats 是訂單來源；舊資料仍可顯示名稱，但新付款選項不包含它。
   readonly paymentOptions: Payment[] = ['CASH', 'CREDIT_CARD', 'LINE_PAY'];
   collecting: Order | null = null;
+  /** 收款時的發票選擇（072，模擬）。 */
+  invoice: InvoiceDraft = emptyInvoice();
   wantsRefund = true;
   refundInput: number | null = null;
   orderDate = taipeiDate();
@@ -190,14 +193,19 @@ export class OrdersStateService {
   }
   openCollect(order: Order): void {
     if (this.ui.busy) return;
-    this.collecting = order; this.payment = 'CASH'; this.received = null; this.ui.modalError = '';
+    this.collecting = order; this.payment = 'CASH'; this.received = null; this.ui.modalError = ''; this.invoice = emptyInvoice();
   }
   // 補收款更新原訂單，不重新建單。
   async confirmCollect(): Promise<void> {
     if (!this.collecting || this.ui.busy) return;
+    const invoiceProblem = this.collecting.source === 'UBER_EATS' ? null : invoiceError(this.invoice);
+    if (invoiceProblem) { this.ui.modalError = invoiceProblem; return; }
     this.ui.busy = true; this.ui.modalError = '';
     try {
-      this.selectedOrder = await this.api.collect(this.collecting.order_id, this.payment, this.payment === 'CASH' ? this.received ?? undefined : undefined);
+      const cash = this.payment === 'CASH' ? this.received ?? undefined : undefined;
+      const invoice = this.collecting.source === 'UBER_EATS' ? undefined : toInvoiceInfo(this.invoice);
+      this.selectedOrder = invoice ? await this.api.collect(this.collecting.order_id, this.payment, cash, invoice)
+        : await this.api.collect(this.collecting.order_id, this.payment, cash);
       this.collecting = null; this.ui.notice = '已記錄收款。'; await this.loadOrders();
     } catch (error) { this.ui.modalError = errorMessage(error); }
     finally { this.ui.busy = false; }

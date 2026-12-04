@@ -23,7 +23,7 @@
             [class.selected]="state.selectedOrder?.order_id === order.order_id" [disabled]="ui.busy"
             (click)="state.showOrder(order.order_id)">
             <div class="order-row-heading">
-              <strong>#{{ order.order_id }}</strong>
+              <strong>@if (order.pickup_no != null) { <span class="pickup-tag" aria-label="取餐號">{{ pickupLabel(order.pickup_no) }}</span> }#{{ order.order_id }}</strong>
               @if (order.status !== 'CANCELLED' && order.status !== 'WASTED' && !state.isPaid(order)) {
                 <span class="status-tag" data-status="UNPAID">待收款</span>
               } @else {
@@ -39,10 +39,13 @@
           </div> } }</section>
         <section class="order-detail" aria-label="訂單明細">@if (state.selectedOrder; as order) { <div class="detail-heading">
             <div>
-              <h2>訂單 #{{ order.order_id }}</h2>
+              <h2>@if (order.pickup_no != null) { <span class="pickup-tag" aria-label="取餐號">取餐 {{ pickupLabel(order.pickup_no) }}</span> }訂單 #{{ order.order_id }}</h2>
               <p>{{ order.business_date }} / {{ state.time(order.created_at) }} / {{ state.sources[order.source] }}@if (order.cashier_name) { / 收銀 {{ order.cashier_name }} }</p>
-            </div><span class="status-tag" [attr.data-status]="order.status">{{ state.statuses[order.status] }}</span>
+            </div><span class="detail-tools"><span class="status-tag" [attr.data-status]="order.status">{{ state.statuses[order.status] }}</span>
+              <button type="button" class="button small secondary" [disabled]="ui.busy" (click)="printing = order">補印</button></span>
           </div>
+          @if (activeInvoice(order); as inv) { <p class="invoice-line">發票 {{ inv.invoice_no.slice(0, 2) }}-{{ inv.invoice_no.slice(2) }}（模擬）/ {{ inv.amount }} 元@if (inv.buyer_ban) { / 統編 {{ inv.buyer_ban }} }@if (inv.carrier) { / 載具 {{ inv.carrier }} }@if (inv.donate_code) { / 捐贈 {{ inv.donate_code }} }@if (voidedCount(order)) { / 已作廢 {{ voidedCount(order) }} 張 }</p> }
+          @else if (voidedCount(order)) { <p class="invoice-line">發票已全部作廢（{{ voidedCount(order) }} 張）</p> }
           @if (state.canComplete(order)) { <div class="payment-record bulk-actions" aria-label="完成訂單">
             <strong>這張訂單還沒完成</strong>
             <div class="choice-row"><button class="button small primary" [disabled]="ui.busy" (click)="state.complete()">完成</button></div>
@@ -208,12 +211,15 @@
           state.payments[method] }}</button> }</div>
     </fieldset>@if (state.payment === 'CASH') { <label class="field">實收現金<span class="numpad-field"><input #collectCash type="number" [(ngModel)]="state.received" min="0"
         step="0.01" [disabled]="ui.busy"><app-numpad-button [for]="collectCash" label="實收現金" quickCash [exact]="order.total" /></span></label>
-    <p>預計找零 {{ state.money(state.collectionChange(state.received, order.total)) }}</p> }<p>請確認已收到款項；信用卡與 LINE Pay 由店員確認，系統只記錄收款。</p>
+    <p>預計找零 {{ state.money(state.collectionChange(state.received, order.total)) }}</p> }
+    @if (order.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy" /> }<p>請確認已收到款項；信用卡與 LINE Pay 由店員確認，系統只記錄收款。</p>
   </div>
   <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
       (click)="state.collecting = null">返回訂單</button><button class="button primary" [disabled]="ui.busy"
       (click)="state.confirmCollect()">{{ ui.busy ? '確認中…' : '確認已收款' }}</button></div>
 </app-modal>
 }
+
+@if (printing) { <app-print-preview [order]="printing" [reprint]="true" (dismissed)="printing = null" /> }
 
 @if (shiftCashOpen) { <app-shift-cash [date]="state.orderDate" (dismissed)="shiftCashOpen = false" /> }

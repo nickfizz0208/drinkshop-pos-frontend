@@ -116,14 +116,18 @@
   </aside>
 </div>
 @if (state.lastOrder) { <section class="success-card" role="status">
-  <div>
+  @if (state.lastOrder.pickup_no != null) { <div class="pickup-no" aria-label="取餐號"><span>取餐號</span><strong>{{ pickupLabel(state.lastOrder.pickup_no) }}</strong></div> }
+  <div class="success-text">
     <h2>訂單已建立 / #{{ state.lastOrder.order_id }}</h2>
     <p>合計 {{ state.money(state.lastOrder.total) }} / {{ state.orders.paymentText(state.lastOrder) }} @if
       (state.lastOrder.payment === 'CASH') {
       <span> / 找零 {{ state.money(state.lastOrder.change_cash ?? 0) }}</span> }
     </p>
-  </div><button class="button secondary" [disabled]="ui.busy" (click)="state.showLastOrder()">查看訂單</button>
+  </div><div class="success-actions"><button class="button secondary" [disabled]="ui.busy" (click)="openPrint(state.lastOrder, 'stickers')">杯貼</button><button
+    class="button secondary" [disabled]="ui.busy" (click)="openPrint(state.lastOrder, 'receipt')">發票／明細</button><button
+    class="button secondary" [disabled]="ui.busy" (click)="state.showLastOrder()">查看訂單</button></div>
 </section> }
+@if (printOrder) { <app-print-preview [order]="printOrder" [tab]="printTab" (dismissed)="printOrder = null" /> }
 
 <!-- 飲品客製：選項受規則控制，加入購物車前仍可調整。 -->
 @if (state.product; as current) {
@@ -323,7 +327,8 @@
           #receivedInput type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
           placeholder="請輸入收到的金額" [disabled]="ui.busy || !!state.pending"><app-numpad-button [for]="receivedInput"
           label="實收現金" quickCash [exact]="state.totalCents / 100" /></span></label>
-    <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div> }<p
+    <div class="change-line"><span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong></div> }
+    @if (state.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy || !!state.pending" /> }<p
       class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p> } @else { <p class="alert warning">
       本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p> }
     }

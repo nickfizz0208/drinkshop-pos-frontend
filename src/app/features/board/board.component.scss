@@ -1,0 +1,80 @@
+// 製作區畫面（071）：平板橫放、站著看得清楚，字比其他頁大。
+:host { display: block; }
+
+.board { display: flex; flex-direction: column; gap: 16px; }
+
+.board-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  .board-status { margin: 0; color: var(--text-muted); font-size: 14px; }
+  .offline { color: var(--danger-color); font-weight: 600; }
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.ticket {
+  background: var(--bg-card);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+  display: flex; flex-direction: column; gap: 10px;
+
+  &.is-new { border-color: var(--primary-accent); box-shadow: 0 0 0 4px var(--selected-surface); animation: pop 0.4s ease-out; }
+  &.is-changed { border-color: var(--warning-color); box-shadow: 0 0 0 4px #f5e6cc; }
+  &.is-cancelled { opacity: 0.55; border-style: dashed; .ticket-items li { text-decoration: line-through; } }
+}
+
+@keyframes pop { from { transform: scale(0.96); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ticket.is-new { animation: none; } }
+
+.ticket-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  .ticket-no { font-size: 44px; line-height: 1; letter-spacing: 2px; font-variant-numeric: tabular-nums; color: var(--text-main); }
+  .ticket-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; color: var(--text-muted); }
+  .source { padding: 2px 10px; border-radius: 999px; background: var(--bg-card-sub); color: var(--text-main); font-weight: 600; font-size: 14px; }
+  .source[data-source='PHONE_DELIVERY'], .source[data-source='UBER_EATS'] { background: #f5edcd; }
+}
+
+.flag {
+  margin: 0; padding: 4px 10px; border-radius: var(--radius-sm); font-weight: 700; font-size: 15px;
+  &.new { background: var(--primary-accent); color: var(--on-accent); }
+  &.changed { background: var(--warning-color); color: var(--on-accent); }
+  &.danger { background: var(--danger-color); color: var(--on-accent); }
+  &.muted { background: var(--bg-card-sub); color: var(--text-muted); font-weight: 600; }
+}
+
+.ticket-items {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
+  li { border-top: 1px solid var(--border-color); padding-top: 10px; }
+  li:first-child { border-top: none; padding-top: 0; }
+  li.gone { opacity: 0.5; .item-line, .item-spec { text-decoration: line-through; } }
+}
+
+.item-line {
+  display: flex; align-items: baseline; gap: 10px;
+  .qty { min-width: 32px; text-align: center; font-size: 22px; font-weight: 700; color: var(--on-accent); background: var(--text-main); border-radius: var(--radius-sm); }
+  .name { font-size: 20px; font-weight: 700; color: var(--text-main); small { margin-left: 8px; font-size: 15px; font-weight: 600; color: var(--text-muted); } }
+}
+
+.item-spec {
+  display: flex; gap: 8px; margin-top: 6px;
+  span { padding: 2px 10px; border-radius: var(--radius-sm); background: var(--bg-card-sub); font-size: 17px; font-weight: 600; color: var(--text-main); }
+}
+
+.item-extra, .item-note, .item-gone, .ticket-note { margin: 6px 0 0; font-size: 15px; }
+.item-extra { color: var(--text-main); }
+.item-note, .ticket-note { color: var(--warning-color); font-weight: 600; }
+.item-gone { color: var(--danger-color); font-weight: 700; text-decoration: none; }
+
+.ticket-foot { font-size: 13px; color: var(--text-muted); text-align: right; }
+
+.empty-state {
+  padding: 48px 20px; text-align: center; background: var(--bg-card); border: 1px dashed var(--border-color); border-radius: var(--radius-lg);
+  h3 { margin: 0 0 6px; color: var(--text-main); }
+  p { margin: 0; color: var(--text-muted); }
+}

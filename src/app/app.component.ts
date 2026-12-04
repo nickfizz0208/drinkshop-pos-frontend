@@ -37,6 +37,7 @@ import { WithdrawalComponent } from './features/withdrawal/withdrawal.component'
 import { StockOverviewComponent } from './features/warehouse/stock-overview.component';
 import { MovementLogComponent } from './features/warehouse/movement-log.component';
 import { StoreManageComponent } from './features/store-manage/store-manage.component';
+import { BoardComponent } from './features/board/board.component';
 import { WarehouseHandoffService } from './features/warehouse/warehouse-handoff.service';
 import { CashierStateService } from './features/pos/cashier-state.service';
 
@@ -54,7 +55,7 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
     RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent,
-    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent, StoreManageComponent],
+    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent, StoreManageComponent, BoardComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -387,7 +388,7 @@ export class AppComponent {
   async switchView(view: WorkspaceView): Promise<void> {
     if (view === 'recipes' && !this.canViewRecipes) return;
     if (view === 'pos' && !this.posOrderingAllowed) return;
-    if (view === 'orders' && !this.counterAllowed) return;
+    if ((view === 'orders' || view === 'board') && !this.counterAllowed) return;
     if (view === 'time-tracker' && !this.clockAllowed) return;
     if ((view === 'schedule' || view === 'checklist' || view === 'inventory-count') && !this.personalStoreAllowed) return;
     if (view === 'prep' && !this.prepAllowed) return;

@@ -1,3 +1,4 @@
+import { LIQUID_BY_ICE } from '../../shared/features';
 import { NumpadButtonComponent } from '../../shared/numpad-button.component';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +17,8 @@ import { RecipeContentComponent } from './recipe-content.component';
   styleUrl: './recipes.component.scss'
 })
 export class RecipesComponent implements OnInit {
+  /** 冰量表相關畫面先隱藏（見 shared/features.ts）。 */
+  readonly liquidByIce = LIQUID_BY_ICE;
   private readonly api = inject(PosApiService);
   private readonly ui = inject(UiStateService);
   /** 點卡片直接進編輯（店長、總部）：取消就關視窗，存好也關視窗並提示。從查看畫面按「編輯配方」進來的照舊回到查看畫面。 */

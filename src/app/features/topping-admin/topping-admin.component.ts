@@ -1,3 +1,4 @@
+import { LIQUID_BY_ICE } from '../../shared/features';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal.component';
@@ -16,6 +17,8 @@ import { AdminInventory, AdminPrep, MATERIAL_STATE_LABELS, MaterialState, format
   styleUrl: './topping-admin.component.scss'
 })
 export class ToppingAdminComponent implements OnInit {
+  /** 冰量表相關畫面先隱藏（見 shared/features.ts）。 */
+  readonly liquidByIce = LIQUID_BY_ICE;
   private readonly api = inject(PosApiService);
 
   toppings: AdminTopping[] = [];

@@ -9,7 +9,7 @@ import { HqReportResponse, HqStore } from '../models/hq-report';
 import { AdminInventory, AdminPrep, InventoryForm, MaterialCategories, PrepForm } from '../models/material-admin';
 import { AdminRule, AdminTopping, LiquidSettings, RuleForm, RuleList, ToppingForm } from '../models/hq-menu';
 import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, NewManager, StoreForm } from '../models/store-admin';
-import { DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff, CashierState, setBusinessCloseTime } from '../models/pos';
+import { BoardOrder, InvoiceInfo, DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff, CashierState, setBusinessCloseTime } from '../models/pos';
 import { DailyShift, Inventory, RawWastageRequest, WastageSummary } from '../models/store-ops';
 
 // 登入結果存放在 sessionStorage 的名稱：只存 token 與員工顯示資料，不存密碼。
@@ -218,14 +218,16 @@ export class PosApiService {
     return this.wait(this.http.post<Inventory>('/api/wastages/raw-material', request, { headers: this.headers }));
   }
   orders(date: string): Promise<OrderSummary[]> { return this.wait(this.http.get<OrderSummary[]>('/api/orders', { headers: this.headers, params: { date } })); }
+  /** 製作區畫面（071）：今天最近的訂單和每杯內容，新的在前；只讀。 */
+  board(limit = 24): Promise<BoardOrder[]> { return this.wait(this.http.get<BoardOrder[]>('/api/orders/board', { headers: this.headers, params: { limit } })); }
   order(id: number): Promise<Order> { return this.wait(this.http.get<Order>(`/api/orders/${id}`, { headers: this.headers })); }
   create(request: CreateOrder): Promise<Order> { return this.wait(this.http.post<Order>('/api/orders', request, { headers: this.headers })); }
   /** 已收款、還沒完成的訂單直接完成（結帳就完成以前留下來的）。 */
   completeOrder(id: number): Promise<Order> {
     return this.wait(this.http.post<Order>(`/api/orders/${id}/complete`, {}, { headers: this.headers }));
   }
-  collect(id: number, payment: Payment, receivedCash?: number): Promise<Order> {
-    return this.wait(this.http.post<Order>(`/api/orders/${id}/collect`, { payment, ...(receivedCash !== undefined ? { receivedCash } : {}) }, { headers: this.headers }));
+  collect(id: number, payment: Payment, receivedCash?: number, invoice?: InvoiceInfo): Promise<Order> {
+    return this.wait(this.http.post<Order>(`/api/orders/${id}/collect`, { payment, ...(receivedCash !== undefined ? { receivedCash } : {}), ...(invoice ? { invoice } : {}) }, { headers: this.headers }));
   }
   status(id: number, itemId: number, status: ItemStatus): Promise<Order> {
     return this.wait(this.http.post<Order>(`/api/orders/${id}/items/${itemId}/status`, { status }, { headers: this.headers }));

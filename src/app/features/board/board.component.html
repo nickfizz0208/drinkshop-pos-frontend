@@ -1,0 +1,52 @@
+<section class="board" aria-label="製作區">
+  <header class="board-bar">
+    <p class="board-status" role="status">
+      @if (ui.preview) { 登入 POS 前台帳號後會顯示今天的訂單。 }
+      @else if (error) { <span class="offline">連線中斷，畫面停在 {{ lastRefresh ? time(lastRefresh) : '—' }}，會自動重試。</span> }
+      @else if (lastRefresh) { 每 5 秒自動更新 / 最後更新 {{ time(lastRefresh) }} }
+      @else { 正在讀取訂單… }
+    </p>
+    <button type="button" class="button secondary" (click)="fullscreen()">全螢幕</button>
+  </header>
+
+  @if (loaded && !ui.preview && orders.length === 0 && !error) {
+    <div class="empty-state"><h3>今天還沒有訂單</h3><p>櫃台結帳後，訂單會自動出現在這裡。</p></div>
+  }
+
+  <div class="board-grid">
+    @for (order of orders; track order.order_id) {
+    <article class="ticket" [class.is-new]="mark(order) === 'new'" [class.is-changed]="mark(order) === 'changed'"
+      [class.is-cancelled]="cancelled(order)" [attr.aria-label]="'取餐號 ' + pickupLabel(order.pickup_no)">
+      <header class="ticket-head">
+        <strong class="ticket-no">{{ order.pickup_no != null ? pickupLabel(order.pickup_no) : '#' + order.order_id }}</strong>
+        <div class="ticket-meta">
+          <span class="source" [attr.data-source]="order.source">{{ sources[order.source] }}</span>
+          <span>{{ minutesAgo(order) }}</span>
+        </div>
+      </header>
+      @if (cancelled(order)) { <p class="flag danger">整張已取消，不用做</p> }
+      @else {
+        @if (mark(order) === 'new') { <p class="flag new">新訂單</p> }
+        @if (mark(order) === 'changed') { <p class="flag changed">剛修改，請重新確認</p> }
+        @if (order.payment_status === 'UNPAID') { <p class="flag muted">稍後收款</p> }
+      }
+      <ul class="ticket-items">
+        @for (item of order.items; track item.item_id) {
+        <li [class.gone]="itemGone(item.status)">
+          <div class="item-line">
+            <span class="qty">{{ item.qty }}</span>
+            <span class="name">{{ item.product_name }}<small>{{ sizes[item.size] }}</small></span>
+          </div>
+          <div class="item-spec"><span>{{ temps[item.temp_ice] }}</span><span>{{ sugars[item.sugar] }}</span></div>
+          @if (extras(item)) { <p class="item-extra">+ {{ extras(item) }}</p> }
+          @if (item.note) { <p class="item-note">備註：{{ item.note }}</p> }
+          @if (itemGone(item.status)) { <p class="item-gone">已取消</p> }
+        </li>
+        }
+      </ul>
+      @if (order.note) { <p class="ticket-note">整單備註：{{ order.note }}</p> }
+      <footer class="ticket-foot">共 {{ cups(order) }} 杯 / {{ time(order.created_at) }}</footer>
+    </article>
+    }
+  </div>
+</section>

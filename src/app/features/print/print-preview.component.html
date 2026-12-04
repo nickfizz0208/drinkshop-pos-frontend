@@ -1,0 +1,100 @@
+<app-modal title="列印預覽" subtitle="" [subtitleHidden]="true" [wide]="true" (dismissed)="dismissed.emit()">
+  <div class="modal-body">
+    <div class="pp-tabs choice-row" role="tablist">
+      <button type="button" role="tab" [class.selected]="tab === 'stickers'" [attr.aria-selected]="tab === 'stickers'" (click)="tab = 'stickers'">杯貼（{{ stickers.length }} 張）</button>
+      <button type="button" role="tab" [class.selected]="tab === 'receipt'" [attr.aria-selected]="tab === 'receipt'" (click)="tab = 'receipt'">發票／明細</button>
+    </div>
+    <p class="muted">沒有接印表機：這裡是印出來的樣子。按「列印」可以用瀏覽器印出或存成 PDF。</p>
+
+    <div class="pp-stage">
+      <div class="pp-sheet" #sheet>
+        @if (tab === 'stickers') {
+          @for (s of stickers; track s.key) {
+          <div class="pp-paper pp-sticker">
+            <div class="pp-sticker-head">
+              <span class="pp-sticker-no">{{ order.pickup_no != null ? pickupLabel(order.pickup_no) : '#' + order.order_id }}</span>
+              <span class="pp-sticker-meta">{{ sources[order.source] }}<br>{{ s.index }}/{{ s.total }}</span>
+            </div>
+            <div class="pp-sticker-name">{{ s.name }}<small>{{ s.size }}</small></div>
+            <div class="pp-sticker-spec">{{ s.spec }}</div>
+            @if (s.extras) { <div class="pp-sticker-extra">+ {{ s.extras }}</div> }
+            @if (s.note) { <div class="pp-sticker-note">備註：{{ s.note }}</div> }
+            <div class="pp-sticker-foot"><span>{{ logo }}</span><span>{{ dateText(order.created_at) }}</span></div>
+          </div>
+          } @empty { <p class="muted">這張訂單沒有要做的杯數（都取消了）。</p> }
+        } @else {
+          <div class="pp-paper pp-receipt">
+            @if (invoice; as inv) {
+              @if (printsProof) {
+              <div class="pp-proof">
+                <div class="pp-logo">{{ logo }}</div>
+                <div class="pp-title">電子發票證明聯@if (reprint) {<span class="pp-reprint">補印</span>}</div>
+                <div class="pp-period">{{ periodText(inv.period) }}</div>
+                <div class="pp-number">{{ numberText(inv.invoice_no) }}</div>
+                <div class="pp-row"><span>{{ dateText(inv.issued_at) }}</span>@if (inv.buyer_ban) {<span>格式 25</span>}</div>
+                <div class="pp-row"><span>隨機碼 {{ inv.random_code }}</span><span>總計 {{ inv.amount }}</span></div>
+                <div class="pp-row"><span>賣方 {{ inv.seller_ban }}</span>@if (inv.buyer_ban) {<span>買方 {{ inv.buyer_ban }}</span>}</div>
+                <svg class="pp-barcode" [attr.viewBox]="'0 0 ' + barWidth(barcodeText(inv)) + ' 10'" preserveAspectRatio="none" role="img"
+                  [attr.aria-label]="'一維條碼 ' + barcodeText(inv)">
+                  @for (b of bars(barcodeText(inv)); track b.x) { <rect [attr.x]="b.x" y="0" [attr.width]="b.w" height="10" fill="#111" /> }
+                </svg>
+                <div class="pp-qrs">
+                  @for (side of ['L', 'R']; track side) {
+                  <svg class="pp-qr" viewBox="0 0 21 21" shape-rendering="crispEdges" role="img" aria-label="QR Code（模擬，不能掃）">
+                    @for (c of qrCells(inv.invoice_no + side); track c.x + ',' + c.y) { <rect [attr.x]="c.x" [attr.y]="c.y" width="1" height="1" fill="#111" /> }
+                  </svg>
+                  }
+                  <div class="pp-watermark">測試用・非正式發票</div>
+                </div>
+              </div>
+              @if (!inv.buyer_ban) { <div class="pp-cut"><span>以下為交易明細</span></div> }
+              } @else {
+              <div class="pp-detail-title">{{ logo }}</div>
+              <p class="pp-center">電子發票 {{ numberText(inv.invoice_no) }}<br>{{ carrierText(inv) }}</p>
+              }
+            } @else {
+              <div class="pp-detail-title">{{ logo }}</div>
+              <p class="pp-center pp-muted">{{ order.source === 'UBER_EATS' ? 'Uber Eats 訂單，發票由平台開立' : order.payment_status === 'UNPAID' ? '尚未收款，收款後開立發票' : '這張訂單沒有發票紀錄' }}</p>
+            }
+
+            <div class="pp-detail-title">交易明細</div>
+            <div class="pp-muted pp-center">{{ order.pickup_no != null ? '取餐號 ' + pickupLabel(order.pickup_no) + ' / ' : '' }}訂單 #{{ order.order_id }} / {{ sources[order.source] }}</div>
+            <table class="pp-lines">
+              <tbody>
+                @for (l of lines; track $index) {
+                <tr><td>{{ l.name }}</td><td class="pp-num">{{ l.qty }} × {{ l.unit_price }}</td><td class="pp-num">{{ l.qty * l.unit_price }}</td></tr>
+                }
+                @if (invoice?.buyer_ban) {
+                <tr class="pp-total"><td>銷售額（未稅）</td><td></td><td class="pp-num">{{ invoice!.sales_amount }}</td></tr>
+                <tr><td>稅額 5%</td><td></td><td class="pp-num">{{ invoice!.tax_amount }}</td></tr>
+                <tr><td><strong>總計</strong></td><td></td><td class="pp-num"><strong>{{ total }}</strong></td></tr>
+                } @else {
+                <tr class="pp-total"><td>總計</td><td></td><td class="pp-num">{{ total }}</td></tr>
+                }
+              </tbody>
+            </table>
+            @if (order.payment === 'CASH' && order.received_cash != null) {
+            <div class="pp-row pp-muted"><span>現金 {{ order.received_cash }}</span><span>找零 {{ order.change_cash ?? 0 }}</span></div>
+            }
+            <div class="pp-test">測試用，非正式發票（專題模擬）</div>
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (tab === 'receipt' && voided.length) {
+    <div class="pp-history">
+      <strong>這張訂單的發票紀錄</strong>
+      <ul>
+        @for (v of voided; track v.invoice_id) {
+        <li><span class="pp-void-tag">已作廢</span> {{ numberText(v.invoice_no) }} / {{ v.amount }} 元 / {{ dateText(v.voided_at ?? '') }} / {{ v.void_reason }}</li>
+        }
+      </ul>
+    </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="dismissed.emit()">關閉</button>
+    <button type="button" class="button primary" (click)="print()" [disabled]="tab === 'stickers' && !stickers.length">列印</button>
+  </div>
+</app-modal>

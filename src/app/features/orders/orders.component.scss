@@ -361,3 +361,18 @@
   line-height: 1.7;
   margin: 12px 0 18px;
 }
+
+/* 取餐號（071） */
+.pickup-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-accent);
+  color: var(--on-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 補印按鈕、發票資訊（072） */
+.detail-tools { display: inline-flex; align-items: center; gap: 8px; }
+.invoice-line { margin: 6px 0 10px; font-size: 13px; color: var(--text-muted); }

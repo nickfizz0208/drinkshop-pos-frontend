@@ -1,3 +1,6 @@
+import { Order, pickupLabel } from '../../models/pos';
+import { PrintPreviewComponent, PrintTab } from '../print/print-preview.component';
+import { InvoiceInputComponent } from '../../shared/invoice-input.component';
 import { NumpadButtonComponent } from '../../shared/numpad-button.component';
 import { IconComponent } from '../../shared/icon.component';
 import { Component, OnDestroy, inject } from '@angular/core';
@@ -10,13 +13,18 @@ import { DrinkCardComponent } from '../../drink-card/drink-card.component';
 
 @Component({
   selector: 'app-pos',
-  imports: [NumpadButtonComponent, IconComponent, FormsModule, ModalComponent, MemberSelectorComponent, DrinkCardComponent],
+  imports: [NumpadButtonComponent, IconComponent, FormsModule, ModalComponent, MemberSelectorComponent, DrinkCardComponent, InvoiceInputComponent, PrintPreviewComponent],
   templateUrl: './pos.component.html',
   styleUrl: './pos.component.scss'
 })
 export class PosComponent implements OnDestroy {
   readonly state = inject(PosStateService);
   readonly ui = inject(UiStateService);
+  readonly pickupLabel = pickupLabel;
+  /** 列印預覽（072）：結帳完成後可以看杯貼、發票／明細。 */
+  printOrder: Order | null = null;
+  printTab: PrintTab = 'stickers';
+  openPrint(order: Order, tab: PrintTab): void { this.printOrder = order; this.printTab = tab; }
 
   get customizerQuantity(): number | null {
     const { qty } = this.state.selection;

@@ -5,6 +5,8 @@
     "ng": "ng",
     "prestart": "node scripts/ensure-deps.mjs",
     "start": "ng serve",
+    "prestart:lan": "node scripts/ensure-deps.mjs",
+    "start:lan": "ng serve --host 0.0.0.0",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "pretest": "node scripts/ensure-deps.mjs",

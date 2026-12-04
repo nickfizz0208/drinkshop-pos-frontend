@@ -32,7 +32,7 @@
             </span>
             <span class="item-body">每份用料：{{ materialText(t) }}{{ t.prepId !== null ? '（半成品）' : '' }}</span>
             <span class="item-meta">
-              每杯最多 {{ t.maxQty }} 份@if (Number(t.liquidDeduct)) {・每份扣液體 {{ Number(t.liquidDeduct) }} 毫升}@if (t.free) { 　<span class="tag">可組合・首份免費</span> }
+              每杯最多 {{ t.maxQty }} 份@if (liquidByIce && Number(t.liquidDeduct)) {・每份扣液體 {{ Number(t.liquidDeduct) }} 毫升}@if (t.free) { 　<span class="tag">可組合・首份免費</span> }
             </span>
             @for (r of rulesFor(t); track r.ruleId) { <small class="rule-line">⚠ {{ r.message }}</small> }
           </button>
@@ -89,9 +89,11 @@
               @for (n of maxQtyChoices; track n) { <option [ngValue]="n">{{ n }} 份</option> }
             </select>
           </label>
+          @if (liquidByIce) {
           <label class="field"><span class="label-line">每份扣液體（毫升） <small class="muted">從飲品的茶湯、鮮奶（冰量表）扣，0＝不扣</small></span>
             <input name="liquidDeduct" type="number" min="0" step="0.001" [(ngModel)]="form.liquidDeduct" placeholder="例如 100">
           </label>
+          }
         </div>
         <label class="check-field">
           <input type="checkbox" name="free" [(ngModel)]="form.free"> 可組合飲品・首份免費

@@ -43,6 +43,9 @@
       @if (counterAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'orders'" [disabled]="ui.busy"
         (click)="switchView('orders')"><app-icon name="receipt-text" />訂單管理</button>
+      <!-- 製作區（071）：給做飲料的平板看今天的訂單，只讀 -->
+      <button class="rail-link" [class.active]="ui.view === 'board'" [disabled]="ui.busy"
+        (click)="switchView('board')"><app-icon name="list-checks" />製作區</button>
       }
       <!-- 打卡：POS 後台與個人門市帳號（POS 前台與總部不顯示） -->
       @if (clockAllowed) {
@@ -184,6 +187,7 @@
       @switch (ui.view) {
       @case ('pos') { <app-pos /> }
       @case ('orders') { <app-orders /> }
+      @case ('board') { <app-board /> }
       @case ('store') { <app-store-ops /> }
       @case ('time-tracker') { @if (!isHq) { <app-time-tracker /> } }
       @case ('schedule') { @if (!isHq) { <app-schedule-shift /> } }

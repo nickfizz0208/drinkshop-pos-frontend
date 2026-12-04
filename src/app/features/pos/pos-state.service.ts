@@ -1,3 +1,4 @@
+import { InvoiceDraft, emptyInvoice, invoiceError, toInvoiceInfo } from '../../shared/invoice-input.component';
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
@@ -76,6 +77,8 @@ export class PosStateService {
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
+  /** 結帳的發票選擇（072，模擬）。 */
+  invoice: InvoiceDraft = emptyInvoice();
   // pending 是已送出但結果可能不明的請求；重試必須沿用內容與 requestId，不能當新單。
   pending: CreateOrder | null = null;
   lastOrder: Order | null = null;
@@ -271,6 +274,7 @@ export class PosStateService {
     this.ui.modalError = ''; this.checkoutOpen = true;
     this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
     this.unpaid = this.pending?.unpaid ?? false; this.payment = this.pending?.payment ?? 'CASH'; this.received = this.pending?.receivedCash ?? null;
+    if (!this.pending) this.invoice = emptyInvoice();
   }
   /** 切換結帳彈窗的「轉預約」日期時間選擇器；開啟時預設帶入 30 分鐘後的台北日期時間。 */
   toggleSchedule(on?: boolean): void {
@@ -346,10 +350,14 @@ export class PosStateService {
       if (!isUnpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
         this.ui.modalError = '請輸入足夠的實收現金，金額最多兩位小數。'; return;
       }
+      const invoiceProblem = isUnpaid ? null : invoiceError(this.invoice);
+      if (invoiceProblem) { this.ui.modalError = invoiceProblem; return; }
+      const invoice = isUnpaid ? undefined : toInvoiceInfo(this.invoice);
       this.pending = {
         requestId: crypto.randomUUID(), source: this.source, payment: isUnpaid ? null : this.payment, ...(isUnpaid ? { unpaid: true } : {}), note,
         ...(!isUnpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
-        items: this.cart.map(line => ({ productId: line.product.product_id, size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note })), ...this.deliveryFields()
+        items: this.cart.map(line => ({ productId: line.product.product_id, size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note })), ...this.deliveryFields(),
+        ...(invoice ? { invoice } : {})
       };
       this.storePending();
     }
@@ -357,7 +365,7 @@ export class PosStateService {
     try {
       const scheduledNotice = this.scheduling ? `${this.scheduledDate} ${this.scheduledTime}` : '';
       this.lastOrder = await this.api.create(this.pending);
-      this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = '';
+      this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = ''; this.invoice = emptyInvoice();
       this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
       this.member = null; this.delivery = null; this.source = this.defaultSource;

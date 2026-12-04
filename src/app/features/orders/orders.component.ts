@@ -6,20 +6,27 @@ import { ModalComponent } from '../../shared/modal.component';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from './orders-state.service';
 import { ShiftCashComponent } from './shift-cash.component';
-import { OrderItem } from '../../models/pos';
+import { InvoiceInputComponent } from '../../shared/invoice-input.component';
+import { Invoice, Order, OrderItem, pickupLabel } from '../../models/pos';
+import { PrintPreviewComponent } from '../print/print-preview.component';
 import { RecipeDetail } from '../../models/recipe';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { RecipeContentComponent } from '../recipes/recipe-content.component';
 
 @Component({
   selector: 'app-orders',
-  imports: [NumpadButtonComponent, IconComponent, FormsModule, ModalComponent, RecipeContentComponent, ShiftCashComponent],
+  imports: [NumpadButtonComponent, IconComponent, FormsModule, ModalComponent, RecipeContentComponent, ShiftCashComponent, InvoiceInputComponent, PrintPreviewComponent],
   templateUrl: './orders.component.html',
   styleUrl: './orders.component.scss'
 })
 export class OrdersComponent implements OnDestroy {
   readonly state = inject(OrdersStateService);
   readonly ui = inject(UiStateService);
+  readonly pickupLabel = pickupLabel;
+  /** 補印杯貼、發票／明細（072）。 */
+  printing: Order | null = null;
+  activeInvoice(order: Order): Invoice | null { return order.invoices?.find(i => i.status === 'ISSUED') ?? null; }
+  voidedCount(order: Order): number { return order.invoices?.filter(i => i.status === 'VOID').length ?? 0; }
   private readonly api = inject(PosApiService);
   private recipeRequest = 0;
   recipeItem: OrderItem | null = null;

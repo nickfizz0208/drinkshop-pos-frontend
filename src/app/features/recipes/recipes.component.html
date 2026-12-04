@@ -15,7 +15,7 @@
     @if (isHq) {
     <button type="button" class="button secondary toggle-archived" [class.active]="showArchived"
       [attr.aria-pressed]="showArchived" (click)="toggleArchived()">顯示封存</button>
-    <button type="button" class="button secondary" (click)="openLiquid()">冰量表</button>
+    @if (liquidByIce) { <button type="button" class="button secondary" (click)="openLiquid()">冰量表</button> }
     }
   </div>
   <div class="category-chips" role="tablist" aria-label="飲品分類">
@@ -69,11 +69,13 @@
               [for]="portionInput" [label]="material.name + ' 份數'" />
             <span class="portion-unit" [title]="unitText(material)">{{ unitText(material) }}</span>
         @if (isHq) {
+        @if (liquidByIce) {
         <label class="liquid-check" title="勾了的材料照冰量表算用量；好幾項時照份數比例分（例如拿鐵的茶湯、鮮奶）">
           <input type="checkbox" [name]="'liquid-' + material.kind + material.id" [(ngModel)]="material.liquid"> 隨冰量
         </label>
         @if (material.liquid && !material.unitSize) {
         <small class="liquid-warn">還沒填每單位大小，會照固定份數扣</small>
+        }
         }
         <button type="button" class="button secondary small remove-btn" [disabled]="saving"
           (click)="removeMaterial(material.kind, material.id)">移除</button>
@@ -142,7 +144,7 @@
   </div>
 </app-modal>
 }
-@if (liquidOpen) {
+@if (liquidByIce && liquidOpen) {
 <app-modal [closeOnBackdrop]="false" title="冰量表" subtitle="飲品配方・全店共用" [busy]="liquidSaving" (dismissed)="closeLiquid()">
   <form class="modal-body liquid-form" (ngSubmit)="saveLiquid()">
     @if (liquidError) { <p class="alert error" role="alert">{{ liquidError }}</p> }

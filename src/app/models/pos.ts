@@ -73,11 +73,33 @@ export interface Selection { size: Size; tempIce: TempIce; sugar: Sugar; qty: nu
 // CartLine 是前端暫存；CreateItem 才是送單格式，不傳商品物件與前端算出的售價。
 export interface CartLine extends Selection { key: string; product: Product; unitCents: number; }
 export interface CreateItem { productId: number; size: Size; tempIce: TempIce; sugar: Sugar; qty: number; toppingIds: number[]; optionIds: number[]; note: string; }
-export interface CreateOrder { requestId: string; source: Source; payment: Payment | null; unpaid?: boolean; receivedCash?: number; note: string; items: CreateItem[]; memberPhone?: string; addressNote?: string; /** 路線距離（公尺） */ distance?: number; }
+export interface CreateOrder { requestId: string; source: Source; payment: Payment | null; unpaid?: boolean; receivedCash?: number; note: string; items: CreateItem[]; memberPhone?: string; addressNote?: string; /** 路線距離（公尺） */ distance?: number;
+  /** 模擬電子發票（072）：統編、手機條碼、捐贈碼；都沒填就不用送（印紙本）。 */
+  invoice?: InvoiceInfo; }
+/** 結帳時顧客給的發票資料（072）。 */
+export interface InvoiceInfo { buyerBan?: string; carrier?: string; donateCode?: string; }
+/** 一張模擬電子發票（072）。status：ISSUED 有效、VOID 已作廢（replaced_by 是重開的那張）。 */
+export interface Invoice {
+  invoice_id: number; order_id: number; invoice_no: string; period: string; random_code: string; issued_at: string;
+  amount: number; sales_amount: number; tax_amount: number; seller_ban: string; buyer_ban: string | null; carrier: string | null; donate_code: string | null;
+  printed: boolean; status: 'ISSUED' | 'VOID'; voided_at: string | null; void_reason: string | null; replaced_by: number | null;
+  items_json: { name: string; size?: Size; qty: number; unit_price: number }[];
+}
 // total 是保留品項金額；淨收款為 paid_amount 減 refunded_amount。
 export interface OrderSummary { order_id: number; order_no: string; business_date: string; source: Source; payment: Payment | null; payment_status?: 'UNPAID' | 'PAID'; paid_amount?: number; refunded_amount?: number; total: number; status: string; created_at: string;
   /** 收銀員（070）：POS 前台結帳時的收銀員；POS 後台的單、舊訂單是空的。 */
-  cashier_name?: string | null; }
+  cashier_name?: string | null;
+  /** 取餐號（071）：每間店每個營業日從 1 開始；舊訂單是空的。顯示用 pickupLabel()。 */
+  pickup_no?: number | null; }
+/** 取餐號顯示成三位數（7 → 007）；沒有號碼回傳空字串。 */
+export function pickupLabel(no: number | null | undefined): string { return no == null ? '' : String(no).padStart(3, '0'); }
+/** 製作區畫面（071）的一張單：只有做飲料需要的資料，沒有金額。 */
+export interface BoardOrder {
+  order_id: number; pickup_no: number | null; source: Source; status: string; payment_status: 'UNPAID' | 'PAID';
+  note: string | null; created_at: string; updated_at: string;
+  items: { item_id: number; order_id: number; product_name: string; size: Size; temp_ice: TempIce; sugar: Sugar; qty: number; status: ItemStatus; note: string | null;
+    toppings: { topping_name: string; qty: number | null }[]; options: { option_name: string; qty: number }[] }[];
+}
 // 一筆明細可有 qty 杯；unit_price 是含加料單杯售價。material_cost 只有舊訂單有值（021 起飲品不計原料成本）。
 export interface OrderItem {
   product_id?: number | null;
@@ -88,7 +110,9 @@ export interface OrderItem {
   /** 客製選項（041，舊訂單沒有）。 */
   options?: { order_option_id: number; option_id: number; option_name: string; qty: number }[];
 }
-export interface Order extends OrderSummary { received_cash: number | null; change_cash: number | null; note: string | null; items: OrderItem[]; }
+export interface Order extends OrderSummary { received_cash: number | null; change_cash: number | null; note: string | null; items: OrderItem[];
+  /** 模擬電子發票（072），新的在前；舊後端沒有這欄。 */
+  invoices?: Invoice[]; }
 // manager 欄位是舊版相容資料，目前畫面與取消流程不要求 PIN。
 export interface CancelRequest { reason: string; managerUsername?: string; managerPin?: string; refundAmount?: number; }
 export const SIZE_LABELS: Record<Size, string> = { M: '中杯', L: '大杯', BOTTLE: '瓶' };
