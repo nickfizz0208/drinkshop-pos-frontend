@@ -1,4 +1,4 @@
-import { Order, pickupLabel } from '../../models/pos';
+import { Order, isGoods, pickupLabel } from '../../models/pos';
 import { PrintPreviewComponent } from '../print/print-preview.component';
 import { InvoiceInputComponent } from '../../shared/invoice-input.component';
 import { NumpadButtonComponent } from '../../shared/numpad-button.component';
@@ -22,6 +22,7 @@ export class PosComponent implements AfterViewInit, OnDestroy {
   readonly state = inject(PosStateService);
   readonly ui = inject(UiStateService);
   readonly pickupLabel = pickupLabel;
+  readonly isGoods = isGoods;
   /** 結帳後自動跳出的列印預覽標題（072）。 */
   printHeading(order: Order): string { return order.pickup_no != null ? `結帳完成・取餐號 ${pickupLabel(order.pickup_no)}` : '結帳完成'; }
   readonly hasMoreCartItems = signal(false);

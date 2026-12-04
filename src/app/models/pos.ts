@@ -27,7 +27,12 @@ export interface Product {
   /** 可以當組合底的飲品（046）：奶茶、鮮奶頁會在它後面排出「{加料}{飲料}」。 */
   main?: boolean;
   availability?: 'SOLD_OUT' | 'STOPPED';
+  /** 種類（073）：DRINK 飲料、GOODS 非飲料商品（購物袋、保冷袋）；舊後端沒有＝飲料。 */
+  kind?: ProductKind;
 }
+export type ProductKind = 'DRINK' | 'GOODS';
+/** 非飲料商品（073）：點了直接加入、不開客製、不印杯貼、不進製作區、不算杯數。 */
+export function isGoods(item: { kind?: ProductKind | null } | null | undefined): boolean { return item?.kind === 'GOODS'; }
 /** 資料庫 product.color_tone 的值：紅、橙、黃、綠、紫、白、奶、咖（BROWN，資料庫 036）。只存色系，色碼在前端 scss（drink-card、drink-cup）。 */
 export type ColorTone = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'PURPLE' | 'WHITE' | 'CREAM' | 'BROWN';
 /** 加料。max_qty：這種加料一杯最多幾份（資料庫 topping.max_qty，040；舊資料沒有就當 2）。 */
@@ -104,6 +109,8 @@ export interface BoardOrder {
 export interface OrderItem {
   product_id?: number | null;
   item_id: number; product_name: string; size: Size; temp_ice: TempIce; sugar: Sugar; qty: number; unit_price: number;
+  /** 種類（073）：GOODS＝非飲料商品，沒有杯型冰甜可顯示。 */
+  kind?: ProductKind;
   material_cost?: number | null; refund_amount?: number; status: ItemStatus; note: string | null; reason: string | null; approved_by: number | null; photo_url: string | null;
   /** qty：同一種加料的份數（039，舊資料沒有這欄就是 1）；price_at_order 是一份的價格；free_qty：其中免費的份數（046）。 */
   toppings: { order_topping_id: number; topping_id: number; topping_name: string; qty?: number; free_qty?: number; price_at_order: number }[];

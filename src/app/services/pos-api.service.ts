@@ -23,6 +23,11 @@ export const API_TIMEOUT_MS = 15000;
  * 前後端串接集中處：Component 呼叫這裡，不在畫面程式裡散寫網址。
  * /api 使用相對路徑，開發時由專案代理設定轉給後端；型別在 models/pos.ts。
  */
+/** 飲品售價（總部飲品頁）：null＝這個容量不賣。 */
+export interface ProductPrices { productId: number; name: string; priceM: number | null; priceL: number | null; priceBottle: number | null;
+  /** 種類（073）：GOODS＝非飲料商品（購物袋等），只有一個售價（priceM），至少 1 元。 */
+  kind?: 'DRINK' | 'GOODS'; }
+
 @Injectable({ providedIn: 'root' })
 export class PosApiService {
   private readonly http = inject(HttpClient);
@@ -124,6 +129,13 @@ export class PosApiService {
   /** 飲品使用中／封存（總部）。 */
   setProductState(productId: number, active: boolean): Promise<{ productId: number; archived: boolean }> {
     return this.wait(this.http.put<{ productId: number; archived: boolean }>(`/api/hq-materials/products/${productId}/state`, { active }, { headers: this.headers }));
+  }
+  /** 飲品售價（總部）：中杯、大杯、瓶裝；null＝這個容量不賣。 */
+  productPrices(productId: number): Promise<ProductPrices> {
+    return this.wait(this.http.get<ProductPrices>(`/api/hq-materials/products/${productId}/prices`, { headers: this.headers }));
+  }
+  setProductPrices(productId: number, prices: { priceM: number | null; priceL: number | null; priceBottle: number | null }): Promise<ProductPrices> {
+    return this.wait(this.http.put<ProductPrices>(`/api/hq-materials/products/${productId}/prices`, prices, { headers: this.headers }));
   }
   /** 冰量表（總部）。 */
   liquidSettings(): Promise<LiquidSettings> {

@@ -429,7 +429,7 @@
   }
 }
 
-.cart-panel:has(.cart-line) .checkout-button {
+.cart-panel:has(.cart-line) .cart-actions {
   @media (max-width: 760px) {
     position: fixed;
     z-index: 10;
@@ -437,9 +437,9 @@
     bottom: var(--checkout-inset);
     width: calc(100% - 32px);
     max-width: 380px;
-    min-height: 52px;
     margin-inline: auto;
-    box-shadow: 0 6px 22px #203c3040;
+
+    .button { min-height: 52px; box-shadow: 0 6px 22px #203c3040; }
   }
 }
 
@@ -636,6 +636,37 @@
   text-decoration: underline;
 }
 
+/* 非飲料商品（073）：不能點開客製，改用 －／＋ 改數量 */
+.goods-line {
+  grid-template-columns: minmax(0, 1fr) max-content minmax(8ch, max-content);
+  cursor: default;
+}
+
+.goods-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+
+    &:disabled { opacity: .4; cursor: default; }
+
+    @media (pointer: coarse) { width: 36px; height: 36px; }
+  }
+}
+
 .line-name {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -700,7 +731,31 @@
   padding: 16px 22px 15px;
 }
 
+/* 預約＋前往結帳並排：結帳佔大部分寬度 */
+.cart-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.reserve-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 18px;
+  font-size: 13px;
+  border-radius: 999px;
+
+  app-icon { width: 18px; height: 18px; }
+
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+}
+
 .checkout-button {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -1161,78 +1216,3 @@
     }
   }
 }
-
-.checkout-items {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.checkout-items-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-  margin-bottom: 5px;
-
-  h3 {
-    margin: 0;
-    font-size: 14px;
-  }
-}
-
-.checkout-items-hint {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.checkout-detail-scroll {
-  max-block-size: clamp(80px, calc(100dvh - 660px), 164px);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.checkout-list {
-  margin: 0;
-  padding: 0 14px;
-  list-style: none;
-}
-
-.checkout-list li {
-  padding: 4px 0;
-  line-height: 1.35;
-}
-
-.checkout-list li+li {
-  border-top: 1px solid var(--border-color);
-}
-
-.checkout-item-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.checkout-item-heading>span {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.checkout-item-options,
-.checkout-note {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.checkout-item-options {
-  margin-top: 2px;
-}
-
-.checkout-detail-scroll > .checkout-note {
-  margin: 4px 14px 8px;
-}
-

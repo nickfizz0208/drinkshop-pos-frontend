@@ -104,6 +104,21 @@
     <textarea name="recipeSteps" rows="6" maxlength="4000" [(ngModel)]="form.steps" [disabled]="saving"></textarea>
   </label>
   @if (isHq) {
+  <fieldset class="price-field" [disabled]="saving || !form.prices">
+    <legend>售價</legend>
+    @if (form.prices; as prices) {
+    <div class="price-inputs">
+      @for (size of visiblePriceSizes; track size.key) {
+      <label class="field">{{ size.label }}
+        <span class="price-input"><span aria-hidden="true">$</span><input type="number" min="0" max="999999" step="1" inputmode="numeric"
+          [name]="'price-' + size.key" [(ngModel)]="prices[size.key]" placeholder="不賣"></span>
+      </label>
+      }
+    </div>
+    <small class="muted">@if (priceIsGoods) { 這是商品（不是飲料）：依限塑規定購物袋不得免費提供，售價至少 1 元。 } @else { 空白＝這個容量不賣，至少要賣一種。 }改價只影響之後的新訂單，舊訂單照當時的價格。</small>
+    } @else if (priceError) { <p class="alert error">{{ priceError }}</p> }
+    @else { <small class="muted">正在讀取售價…</small> }
+  </fieldset>
   <fieldset class="state-field" [disabled]="saving">
     <legend>狀態</legend>
     <div class="state-options" role="radiogroup" aria-label="狀態">

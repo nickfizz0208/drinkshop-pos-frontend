@@ -17,7 +17,7 @@ describe('列印預覽（072，模擬發票）', () => {
     invoices: [invoice(), invoice({ invoice_id: 1, invoice_no: 'TS00000001', amount: 155, sales_amount: 148, tax_amount: 7, status: 'VOID',
       voided_at: '2026-12-04T15:05:00', void_reason: '客人改單', replaced_by: 2 })], ...o });
 
-  async function render(o: Order, tab: 'stickers' | 'receipt', reprint = false): Promise<HTMLElement> {
+  async function render(o: Order, tab: 'stickers' | 'receipt' | 'all', reprint = false): Promise<HTMLElement> {
     await TestBed.configureTestingModule({ imports: [PrintPreviewComponent] }).compileComponents();
     const fixture = TestBed.createComponent(PrintPreviewComponent);
     fixture.componentInstance.order = o; fixture.componentInstance.tab = tab; fixture.componentInstance.reprint = reprint;
@@ -76,6 +76,16 @@ describe('列印預覽（072，模擬發票）', () => {
     await new Promise(r => setTimeout(r));
     expect(sent).toHaveBeenCalledTimes(1);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('已送出列印');
+  });
+
+  it('杯貼不印購物袋等商品（073）；明細照樣列出，不寫杯型', async () => {
+    const bag = item({ item_id: 3, product_name: '購物袋', qty: 2, unit_price: 1, kind: 'GOODS', note: null, toppings: [] });
+    const el = await render(order({ items: [item(), bag], invoices: [] }), 'all');
+    expect(el.querySelectorAll('.pp-sticker').length).toBe(2);
+    expect(Array.from(el.querySelectorAll('.pp-sticker')).some(s => s.textContent?.includes('購物袋'))).toBeFalse();
+    const receipt = el.querySelector('.pp-receipt')!.textContent ?? '';
+    expect(receipt).toContain('購物袋');
+    expect(receipt).not.toContain('購物袋（');
   });
 
   it('Code 39：起訖碼、每字元 9 條其中 3 寬，19 碼長度正確', () => {

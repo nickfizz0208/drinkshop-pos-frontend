@@ -5,7 +5,7 @@ import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
-import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel } from '../../models/pos';
+import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel, isGoods } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from '../orders/orders-state.service';
@@ -122,7 +122,8 @@ export class PosStateService {
       ...(p.main && !p.availability ? combos.map(t => ({ key: `${p.product_id}-${t.topping_id}`, product: p, topping: t, name: t.name + p.name })) : [])
     ]);
   }
-  get cups(): number { return this.cart.reduce((sum, line) => sum + line.qty, 0); }
+  /** 杯數只算飲料；購物袋等商品（073）不算杯。 */
+  get cups(): number { return this.cart.filter(line => !isGoods(line.product)).reduce((sum, line) => sum + line.qty, 0); }
   // 前端先把金額乘 100 變整數「分」計算，顯示時除回 100；正式價格仍以後端重算為準。
   get totalCents(): number { return this.cart.reduce((sum, line) => sum + line.unitCents * line.qty, 0); }
   /** 目前這杯有賣的容量（由小到大）。 */
@@ -156,6 +157,8 @@ export class PosStateService {
   get changeCents(): number { return Math.max(0, cents(this.received ?? 0) - this.totalCents); }
   openProduct(product: Product, line?: CartLine): void {
     if (this.pending || this.ui.busy) return;
+    // 非飲料商品（073，購物袋等）：沒有杯型冰甜可選，點了直接加一個；購物車裡的那列用 ＋／－ 改數量
+    if (isGoods(product)) { if (!line) this.addGoods(product); return; }
     this.product = product; this.editingKey = line?.key ?? null; this.toppingPickerOpen = false; this.optionPickerOpen = false;
     this.selection = line ? { size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note }
       : initialSelection(product);
@@ -242,6 +245,19 @@ export class PosStateService {
     else this.cart = [...this.cart, next];
     this.product = null; this.ui.notice = '已更新本次點餐。'; this.lastOrder = null;
   }
+  /** 非飲料商品（073）直接加入購物車：同一種已經在購物車就多一個。 */
+  addGoods(product: Product): void {
+    if (this.pending || this.ui.busy || product.availability) return;
+    const existing = this.cart.find(line => line.product.product_id === product.product_id);
+    if (existing) { if (existing.qty < 100) this.cart = this.cart.map(line => line === existing ? { ...line, qty: line.qty + 1 } : line); }
+    else {
+      if (this.cart.length >= 100) { this.ui.error = '每張訂單最多 100 筆明細。'; return; }
+      // 商品只有一個售價：用它有賣的那個容量計價；溫度甜度只是送單格式需要，後端不檢查
+      const selection = { size: sizesOf(product)[0] ?? 'M', tempIce: 'ROOM' as TempIce, sugar: 'NONE' as Sugar, qty: 1, toppingIds: [], optionIds: [], note: '' };
+      this.cart = [...this.cart, { ...selection, key: crypto.randomUUID(), product, unitCents: unitCents(product, selection, this.menu.toppings) }];
+    }
+    this.ui.notice = `已加入「${product.name}」。`; this.lastOrder = null;
+  }
   quantity(line: CartLine, delta: number): void {
     if (this.pending || this.ui.busy) return;
     const qty = line.qty + delta;
@@ -288,6 +304,12 @@ export class PosStateService {
     this.scheduledTime = this.pendingReservationStamp?.slice(11) ?? '';
     this.unpaid = this.pending?.unpaid ?? false; this.payment = this.pending?.payment ?? 'CASH'; this.received = this.pending?.receivedCash ?? null;
     if (!this.pending) this.invoice = emptyInvoice();
+  }
+  /** 點餐區的「預約」：打開結帳視窗並直接切成預約（預設 30 分鐘後）。 */
+  openReservation(): void {
+    if (this.pending) { this.openCheckout(); return; }
+    this.openCheckout();
+    if (this.checkoutOpen && !this.scheduling) this.toggleSchedule();
   }
   toggleSchedule(): void {
     if (this.ui.busy || this.pending) return;

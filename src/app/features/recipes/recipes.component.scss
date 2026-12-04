@@ -32,8 +32,9 @@
   grid-column: 1 / -1;
 }
 
-/* 編輯配方：使用中／封存（總部） */
-.state-field {
+/* 編輯配方：售價、使用中／封存（總部） */
+.state-field,
+.price-field {
   border: 0;
   padding: 0;
   margin: 0;
@@ -421,4 +422,23 @@
   white-space: nowrap;
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+/* 售價（總部）：中杯、大杯、瓶裝並排 */
+.price-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  .field { margin: 0; }
+
+  @media (max-width: 480px) { grid-template-columns: 1fr; }
+}
+
+.price-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  input { min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
 }

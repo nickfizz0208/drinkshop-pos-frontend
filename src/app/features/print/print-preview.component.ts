@@ -66,9 +66,11 @@ export class PrintPreviewComponent implements AfterViewInit {
   readonly pickupLabel = pickupLabel;
 
   private gone(item: OrderItem): boolean { return item.status === 'CANCELLED' || item.status === 'WASTED'; }
+  /** 杯貼只印飲料：購物袋等商品（073）沒有杯子。 */
+  private drink(item: OrderItem): boolean { return item.kind !== 'GOODS'; }
 
   get stickers(): Sticker[] {
-    const live = this.order.items.filter(i => !this.gone(i));
+    const live = this.order.items.filter(i => !this.gone(i) && this.drink(i));
     const total = live.reduce((sum, i) => sum + i.qty, 0);
     const out: Sticker[] = [];
     let index = 0;
@@ -93,7 +95,7 @@ export class PrintPreviewComponent implements AfterViewInit {
   get lines(): Line[] {
     const invoice = this.invoice;
     if (invoice) return invoice.items_json.map(l => ({ name: l.size ? `${l.name}（${SIZE_LABELS[l.size]}）` : l.name, qty: l.qty, unit_price: l.unit_price }));
-    return this.order.items.filter(i => !this.gone(i)).map(i => ({ name: `${i.product_name}（${SIZE_LABELS[i.size as Size]}）`, qty: i.qty, unit_price: i.unit_price }));
+    return this.order.items.filter(i => !this.gone(i)).map(i => ({ name: this.drink(i) ? `${i.product_name}（${SIZE_LABELS[i.size as Size]}）` : i.product_name, qty: i.qty, unit_price: i.unit_price }));
   }
   get total(): number { return this.invoice?.amount ?? this.order.total; }
 

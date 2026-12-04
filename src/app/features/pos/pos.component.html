@@ -90,6 +90,22 @@
         @for (line of state.cart; track line.key; let index = $index) {
         <article class="cart-line">
           <span class="line-number" aria-hidden="true">{{ (index + 1).toString().padStart(2, '0') }}</span>
+          @if (isGoods(line.product)) {
+          <!-- 非飲料商品（073，購物袋等）：沒有杯型冰甜，直接用 －／＋ 改數量 -->
+          <div class="line-main goods-line">
+            <span class="line-description">
+              <span class="cart-line-title"><span class="line-name">{{ line.product.name }}</span><span class="line-spec">商品</span></span>
+            </span>
+            <span class="goods-qty">
+              <button type="button" [disabled]="!!state.pending || ui.busy || line.qty <= 1" (click)="state.quantity(line, -1)"
+                [attr.aria-label]="line.product.name + ' 少一個'">－</button>
+              <span>{{ line.qty }}</span>
+              <button type="button" [disabled]="!!state.pending || ui.busy || line.qty >= 100" (click)="state.quantity(line, 1)"
+                [attr.aria-label]="line.product.name + ' 多一個'">＋</button>
+            </span>
+            <strong class="line-price">{{ state.money(line.unitCents * line.qty / 100) }}</strong>
+          </div>
+          } @else {
           <button class="line-main" type="button" [disabled]="!!state.pending || ui.busy"
             (click)="state.openProduct(line.product, line)"
             [attr.aria-label]="'修改 ' + line.product.name + (line.toppingIds.length ? '，加料 ' + state.toppingsText(line.toppingIds) : '') + '，' + state.sizes[line.size] + ' ' + state.sugars[line.sugar] + ' ' + state.tempIces[line.tempIce] + '，' + line.qty + ' 杯'">
@@ -109,6 +125,7 @@
             <span class="line-qty">×{{ line.qty }}</span>
             <strong class="line-price" [title]="'每杯 ' + state.money(line.unitCents / 100)">{{ state.money(line.unitCents * line.qty / 100) }}</strong>
           </button>
+          }
           <button class="remove-button" type="button" [disabled]="!!state.pending || ui.busy" (click)="state.remove(line)"
             [attr.aria-label]="'移除 ' + line.product.name + (line.toppingIds.length ? '，加料 ' + state.toppingsText(line.toppingIds) : '')">✕</button>
         </article>
@@ -121,9 +138,16 @@
     </div>
     <!-- 合計與結帳按鈕固定在點餐區最下面；中間剩下的空間都給品項清單 -->
     <div class="cart-footer">
-      <button class="button primary checkout-button" [disabled]="!state.cart.length || ui.busy"
-        (click)="state.openCheckout()"><span>{{
-          state.pending ? '繼續確認送單' : ui.preview ? '登入後結帳' : '前往結帳' }}</span><app-icon name="arrow-right" /></button>
+      <!-- 預約放在結帳旁邊：按了直接開結帳視窗並切成預約；重送同一筆單時不能改成預約 -->
+      <div class="cart-actions">
+        @if (!state.pending) {
+        <button type="button" class="button secondary reserve-button" [disabled]="!state.cart.length || ui.busy"
+          (click)="state.openReservation()"><app-icon name="calendar" /><span>預約</span></button>
+        }
+        <button class="button primary checkout-button" [disabled]="!state.cart.length || ui.busy"
+          (click)="state.openCheckout()"><span>{{
+            state.pending ? '繼續確認送單' : ui.preview ? '登入後結帳' : '前往結帳' }}</span><app-icon name="arrow-right" /></button>
+      </div>
       @if (state.cart.length && hasMoreCartItems()) {
       <p class="cart-hint cart-hint-overflow"><span aria-hidden="true">↓</span> 向下滑動查看其餘品項</p>
       } @else {
@@ -342,38 +366,12 @@
     }
     @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
     }
-    <section class="checkout-items" aria-labelledby="checkout-items-title">
-      <div class="checkout-items-heading">
-        <h3 id="checkout-items-title">點餐明細（{{ state.cart.length }} 筆）</h3>
-        @if (state.cart.length > 2) {
-        <span class="checkout-items-hint">上下滑動查看</span>
-        }
-      </div>
-      <div class="checkout-detail-scroll" role="region" aria-labelledby="checkout-items-title" tabindex="0">
-        <ul class="checkout-list" role="list">
-          @for (line of state.cart; track line.key) {
-          <li>
-            <div class="checkout-item-heading">
-              <strong>{{ line.product.name }} × {{ line.qty }} 杯</strong>
-              <span>{{ state.money(line.unitCents * line.qty / 100) }}</span>
-            </div>
-            <div class="checkout-item-options">
-              {{ state.sizes[line.size] }} ／ {{ state.sugars[line.sugar] }} ／ {{ state.tempIces[line.tempIce] }}
-              @if (line.toppingIds.length) { <span>＋{{ state.toppingsText(line.toppingIds) }}</span> }
-              @if (line.optionIds.length) { <span>・{{ state.optionsText(line.optionIds) }}</span> }
-            </div>
-            @if (line.note) { <p class="checkout-note">品項備註：{{ line.note }}</p> }
-          </li>
-          }
-        </ul>
-        @if (state.orderNote) { <p class="checkout-note">訂單備註：{{ state.orderNote }}</p> }
-      </div>
-    </section>
   </div>
   <div class="modal-footer checkout-footer">
     <button class="button secondary" [disabled]="ui.busy" (click)="state.checkoutOpen = false">返回點餐</button>
-    <button class="button secondary" [disabled]="ui.busy || !!state.pending"
-      (click)="state.toggleSchedule()">{{ state.scheduling ? '取消預約' : '轉預約' }}</button>
+    @if (state.scheduling && !state.pending) {
+    <button class="button secondary" [disabled]="ui.busy" (click)="state.toggleSchedule()">取消預約</button>
+    }
     <button class="button primary" [disabled]="ui.busy" (click)="state.checkout()">
       {{ ui.busy ? '正在確認訂單…' : state.pending ? '重試同一筆送單' : state.scheduling ? '確認預約送單' :
       state.unpaid ? '確認接單（未付款）' : '確認收款並送單' }}

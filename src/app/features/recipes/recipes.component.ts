@@ -45,7 +45,18 @@ export class RecipesComponent implements OnInit {
   detail: RecipeDetail | null = null;
   detailError = '';
   /** archived：總部可以把飲品封存（不賣了）；只有總部看得到這個選項。 */
-  draft: { steps: string; materials: RecipeMaterial[]; archived: boolean } | null = null;
+  /** prices：總部改售價（null＝讀不到售價，這次不改）。 */
+  draft: { steps: string; materials: RecipeMaterial[]; archived: boolean; prices: PriceDraft | null } | null = null;
+  /** 打開編輯時讀到的售價，存檔時比對有沒有改。 */
+  private loadedPrices: PriceDraft | null = null;
+  priceError = '';
+  readonly priceSizes: { key: keyof PriceDraft; label: string }[] = [
+    { key: 'priceM', label: '中杯' }, { key: 'priceL', label: '大杯' }, { key: 'priceBottle', label: '瓶裝' }];
+  /** 非飲料商品（073，購物袋等）：只有一個售價，不能免費。 */
+  priceIsGoods = false;
+  get visiblePriceSizes(): { key: keyof PriceDraft; label: string }[] {
+    return this.priceIsGoods ? [{ key: 'priceM', label: '售價' }] : this.priceSizes;
+  }
   materialOptions: RecipeMaterialOption[] = [];
   materialOptionsError = '';
   selectedNewMaterialKey = '';
@@ -198,8 +209,23 @@ close(): void {
     this.draft = {
       steps: detail.steps ?? '',
       materials: detail.materials.map(material => ({ ...material })),
-      archived: this.selected?.archived ?? false
+      archived: this.selected?.archived ?? false,
+      prices: null
     };
+    this.priceError = ''; this.loadedPrices = null; this.priceIsGoods = false;
+    if (this.isHq) {
+      const productId = detail.productId;
+      try {
+        const p = await this.api.productPrices(productId);
+        if (this.draft && this.selected?.productId === productId) {
+          this.loadedPrices = { priceM: p.priceM, priceL: p.priceL, priceBottle: p.priceBottle };
+          this.draft.prices = { ...this.loadedPrices };
+          this.priceIsGoods = p.kind === 'GOODS';
+        }
+      } catch (error) {
+        this.priceError = '讀不到售價，這次不能改售價：' + errorMessage(error);
+      }
+    }
     if (this.isHq && this.materialOptions.length === 0) {
       try {
         this.materialOptions = await this.api.recipeMaterialOptions();
@@ -248,8 +274,18 @@ close(): void {
 
   async save(detail: RecipeDetail): Promise<void> {
     if (!this.canEdit || this.saving || !this.draft) return;
-    const { steps, materials, archived } = this.draft;
+    const { steps, materials, archived, prices } = this.draft;
     const wasArchived = this.selected?.archived ?? false;
+    // 售價：整數元、0～999999，空白＝不賣，至少要賣一種容量
+    const priceChanged = this.isHq && !!prices && !!this.loadedPrices
+      && this.priceSizes.some(({ key }) => normalizePrice(prices[key]) !== this.loadedPrices![key]);
+    if (priceChanged && prices) {
+      const bad = this.priceSizes.find(({ key }) => { const v = normalizePrice(prices[key]); return v !== null && (!Number.isInteger(v) || v < 0 || v > 999999); });
+      if (bad) { this.saveError = `${bad.label}售價要是 0～999999 的整數元；不賣就留空白。`; return; }
+      if (this.priceSizes.every(({ key }) => normalizePrice(prices[key]) === null)) { this.saveError = '至少要有一種容量的售價。'; return; }
+      // 購物袋等商品（073）依限塑規定不得免費提供
+      if (this.priceIsGoods && (normalizePrice(prices.priceM) ?? 0) < 1) { this.saveError = '商品（例如購物袋）不得免費提供，售價至少 1 元。'; return; }
+    }
     const invalid = materials.find(({ portions }) => portions !== null &&
       (!Number.isFinite(portions) || portions < 0.01 || portions > 999999.99
         || Math.round(portions * 100) / 100 !== portions));
@@ -269,6 +305,18 @@ close(): void {
         this.recipes = this.recipes.map(item =>
           item.productId === updated.productId ? { ...item, recipeStatus: updated.recipeStatus } : item
         );
+        // 總部改了售價：配方存好之後再改（只影響之後的新訂單）
+        if (priceChanged && prices) {
+          try {
+            const p = await this.api.setProductPrices(detail.productId, {
+              priceM: normalizePrice(prices.priceM), priceL: normalizePrice(prices.priceL), priceBottle: normalizePrice(prices.priceBottle) });
+            this.loadedPrices = { priceM: p.priceM, priceL: p.priceL, priceBottle: p.priceBottle };
+            if (this.draft) this.draft.prices = { ...this.loadedPrices };
+          } catch (error) {
+            this.saveError = '配方已儲存，但售價沒有改成功：' + errorMessage(error);
+            return;
+          }
+        }
         // 總部改了使用中／封存：配方存好之後再改狀態
         if (this.isHq && archived !== wasArchived) {
           try {
@@ -308,4 +356,12 @@ close(): void {
         this.saving = false;
       }
     }
+}
+
+/** 售價輸入框：中杯、大杯、瓶裝；null＝不賣。 */
+interface PriceDraft { priceM: number | null; priceL: number | null; priceBottle: number | null; }
+/** 數字輸入框清空時 ngModel 會給 null 或空字串，都當作「不賣」。 */
+function normalizePrice(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  return Number(value);
 }

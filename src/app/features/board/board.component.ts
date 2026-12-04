@@ -60,7 +60,8 @@ export class BoardComponent implements OnInit, OnDestroy {
         this.seen.set(order.order_id, order.updated_at);
       }
       for (const [id, mark] of this.highlighted) if (mark.until < this.now) this.highlighted.delete(id);
-      this.orders = orders; this.error = ''; this.lastRefresh = new Date();
+      // 只有購物袋等商品（073）的單不用做飲料，製作區不顯示（後端已經不回傳商品明細）
+      this.orders = orders.filter(o => o.items.length > 0); this.error = ''; this.lastRefresh = new Date();
     } catch (error) {
       // 保留上一次的畫面，下一輪自動重試
       this.error = errorMessage(error);

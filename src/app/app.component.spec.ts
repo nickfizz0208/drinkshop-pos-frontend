@@ -511,6 +511,68 @@ describe('POS 工作台', () => {
     expect(ui.notice).toContain('已儲存「紅茶」的配方');
   });
 
+  it('購物袋等商品（073）：點了直接加入、不開客製、再點加一個；杯數不算商品', () => {
+    TestBed.createComponent(AppComponent);
+    const bag = { ...PREVIEW_MENU.products[0], product_id: 900, name: '購物袋', category: '其他', price_m: 1, price_l: null, price_bottle: null, kind: 'GOODS' as const };
+    addTea();
+    pos.openProduct(bag);
+    expect(pos.product).toBeNull();
+    pos.openProduct(bag);
+    const line = pos.cart.find(l => l.product.product_id === 900)!;
+    expect(line.qty).toBe(2);
+    expect(line.unitCents).toBe(100);
+    expect(line.toppingIds).toEqual([]);
+    expect(pos.cups).toBe(1);
+    // 點購物車裡的商品那列也不會打開客製
+    pos.openProduct(bag, line);
+    expect(pos.product).toBeNull();
+  });
+
+  it('總部改飲品售價：顯示原本售價，改了才呼叫改價；空白＝不賣，全部空白擋下', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    app = fixture.componentInstance;
+    await signIn();
+    staff.set({ staffId: 6, username: 'hq', name: '總部', level: 'HQ' });
+    api.recipes.and.resolveTo([recipe]);
+    api.recipe.and.resolveTo(recipe);
+    api.updateRecipe.and.resolveTo(recipe);
+    const prices = { productId: 1, name: '紅茶', priceM: 30, priceL: 35, priceBottle: null };
+    const productPrices = jasmine.createSpy('productPrices').and.resolveTo(prices);
+    const setProductPrices = jasmine.createSpy('setProductPrices').and.callFake(async (_id: number, p: object) => ({ ...prices, ...p }));
+    Object.assign(api, { productPrices, setProductPrices });
+    await app.switchView('recipes');
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    fixture.nativeElement.querySelector('.recipe-row').click();
+    // 售價是打開編輯後另外讀的：等它讀完、畫面更新
+    const priceInput = (n: number) => fixture.nativeElement.querySelectorAll('.price-inputs input')[n] as HTMLInputElement;
+    for (let i = 0; i < 5 && !priceInput(1); i++) {
+      await new Promise(r => setTimeout(r)); await fixture.whenStable(); fixture.detectChanges();
+    }
+    expect(productPrices).toHaveBeenCalledOnceWith(1);
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    const large = priceInput(1);
+    await fixture.whenStable();
+    expect(large.value).toBe('35');
+    expect(priceInput(2).value).toBe('');
+    // 全部清空：擋下，不呼叫改價
+    for (const input of [priceInput(0), priceInput(1)]) {
+      input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await fixture.whenStable();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(setProductPrices).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain('至少要有一種容量的售價');
+    // 中杯 30、大杯 40、瓶裝不賣
+    const medium = priceInput(0);
+    medium.value = '30'; medium.dispatchEvent(new Event('input', { bubbles: true }));
+    large.value = '40'; large.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(setProductPrices).toHaveBeenCalledOnceWith(1, { priceM: 30, priceL: 40, priceBottle: null });
+  });
+
   it('總部點飲品直接進編輯，取消就關閉視窗', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     app = fixture.componentInstance;
