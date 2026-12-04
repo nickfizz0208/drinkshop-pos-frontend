@@ -34,6 +34,8 @@ export class PrintPreviewComponent {
   @Input({ required: true }) order!: Order;
   @Input() tab: PrintTab = 'stickers';
   @Input() reprint = false;
+  /** 視窗標題：結帳後自動跳出時顯示「結帳完成・取餐號 007」。 */
+  @Input() heading = '列印預覽';
   @Output() dismissed = new EventEmitter<void>();
   @ViewChild('sheet') sheet?: ElementRef<HTMLElement>;
 

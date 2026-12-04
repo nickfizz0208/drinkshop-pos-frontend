@@ -5,7 +5,7 @@ import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
-import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, taipeiDate } from '../../models/pos';
+import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from '../orders/orders-state.service';
@@ -74,11 +74,23 @@ export class PosStateService {
   scheduling = false;
   scheduledDate = '';
   scheduledTime = '';
+  private pendingReservationStamp: string | null = null;
+  private readonly scheduleFormatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+
+  get todayDate(): string { return this.taipeiStamp(new Date()).slice(0, 10); }
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
   /** 結帳的發票選擇（072，模擬）。 */
   invoice: InvoiceDraft = emptyInvoice();
+  /**
+   * 結帳後自動跳出列印預覽（072）：杯貼、發票證明聯不是店員決定要不要印，結帳完成就該印出來。
+   * 沒接印表機，先用預覽代替；有印表機時改成直接列印。預約單（還沒到時間）不跳。
+   */
+  printAfterCheckout: Order | null = null;
   // pending 是已送出但結果可能不明的請求；重試必須沿用內容與 requestId，不能當新單。
   pending: CreateOrder | null = null;
   lastOrder: Order | null = null;
@@ -212,7 +224,7 @@ export class PosStateService {
     return groupToppings(this.selection.toppingIds).map(g => {
       const topping = this.menu.toppings.find(t => t.topping_id === g.id);
       const charged = g.qty - (g.id === this.freeToppingId ? 1 : 0);
-      return { id: g.id, name: topping?.name ?? '（已停售的加料）', qty: g.qty, price: (topping?.price ?? 0) * charged };
+      return { id: g.id, name: topping?.name ?? '（已售完的加料）', qty: g.qty, price: (topping?.price ?? 0) * charged };
     });
   }
   // 相同商品、杯型、冰甜、加料及備註才可合併杯數；不同客製必須保留不同列。
@@ -237,7 +249,7 @@ export class PosStateService {
     this.cart = this.cart.map(item => item.key === line.key ? { ...item, qty } : item);
   }
   remove(line: CartLine): void { if (!this.pending && !this.ui.busy) this.cart = this.cart.filter(item => item.key !== line.key); }
-  // 購物車裡的加料若剛被停售，菜單已沒有它的名稱，照樣列出提醒員工（送單時後端會擋）
+  // 購物車裡的加料若剛被售完，菜單已沒有它的名稱，照樣列出提醒員工（送單時後端會擋）
   // ---- 客製選項（041）：不用錢、沒有衝突，只有每種的份數上限（custom_option.max_qty，預設 1） ----
   /** 菜單上的客製選項（舊後端沒有就是空的）。 */
   get options(): CustomOption[] { return this.menu.options ?? []; }
@@ -266,61 +278,61 @@ export class PosStateService {
   }
 
   /** 照加入順序，同一種寫「×2」：例如「波霸×2、芝芝」。 */
-  toppingsText(ids: number[]): string { return groupToppings(ids).map(g => (this.menu.toppings.find(t => t.topping_id === g.id)?.name ?? '（已停售的加料）') + (g.qty > 1 ? '×' + g.qty : '')).join('、'); }
-  get todayDate(): string { return taipeiDate(); }
+  toppingsText(ids: number[]): string { return groupToppings(ids).map(g => (this.menu.toppings.find(t => t.topping_id === g.id)?.name ?? '（已售完的加料）') + (g.qty > 1 ? '×' + g.qty : '')).join('、'); }
   openCheckout(): void {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }
     this.ui.modalError = ''; this.checkoutOpen = true;
-    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
+    this.scheduling = this.pendingReservationStamp !== null;
+    this.scheduledDate = this.pendingReservationStamp?.slice(0, 10) ?? '';
+    this.scheduledTime = this.pendingReservationStamp?.slice(11) ?? '';
     this.unpaid = this.pending?.unpaid ?? false; this.payment = this.pending?.payment ?? 'CASH'; this.received = this.pending?.receivedCash ?? null;
     if (!this.pending) this.invoice = emptyInvoice();
   }
-  /** 切換結帳彈窗的「轉預約」日期時間選擇器；開啟時預設帶入 30 分鐘後的台北日期時間。 */
-  toggleSchedule(on?: boolean): void {
+  toggleSchedule(): void {
     if (this.ui.busy || this.pending) return;
-    const next = on ?? !this.scheduling;
-    this.scheduling = next;
+    this.scheduling = !this.scheduling;
     this.ui.modalError = '';
-    if (next && (!this.scheduledDate || !this.scheduledTime)) {
-      const target = new Date(Date.now() + 30 * 60 * 1000);
-      const rounded = new Date(Math.ceil(target.getTime() / (5 * 60 * 1000)) * 5 * 60 * 1000);
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-      }).formatToParts(rounded);
-      const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
-      this.scheduledDate = `${part('year')}-${part('month')}-${part('day')}`;
-      this.scheduledTime = `${part('hour')}:${part('minute')}`;
+    if (this.scheduling && (!this.scheduledDate || !this.scheduledTime)) {
+      const fiveMinutes = 5 * 60 * 1000;
+      const target = new Date(Math.ceil((Date.now() + 30 * 60 * 1000) / fiveMinutes) * fiveMinutes);
+      const stamp = this.taipeiStamp(target);
+      this.scheduledDate = stamp.slice(0, 10);
+      this.scheduledTime = stamp.slice(11);
     }
   }
-  private nowTaipeiStamp(): string {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+
+  private taipeiStamp(at: Date): string {
+    const parts = this.scheduleFormatter.formatToParts(at);
+    const part = (kind: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === kind)?.value ?? '';
     return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
   }
+
   // 待確認送單以員工分開存 sessionStorage；只存訂單內容，不存登入帳密。
   // 此儲存只協助同分頁恢復重試，不是離線接單功能。
   private pendingKey(): string { return 'qingri.pending.' + this.api.staff()?.staffId; }
   private storePending(): void {
-    try { sessionStorage.setItem(this.pendingKey(), JSON.stringify({ request: this.pending, cart: this.cart, member: this.member, delivery: this.delivery })); }
+    try { sessionStorage.setItem(this.pendingKey(), JSON.stringify({ request: this.pending, cart: this.cart, member: this.member, delivery: this.delivery, reservationStamp: this.pendingReservationStamp })); }
     catch { /* In-memory retry remains available if browser storage is blocked. */ }
   }
   // 只清除送單重試資料：庫存不足時仍需保留購物車、會員與外送位置，供修正後再送。
   private clearPending(): void {
     try { sessionStorage.removeItem(this.pendingKey()); } catch { /* 瀏覽器儲存不可用時仍清除記憶體中的請求。 */ }
     this.pending = null;
+    this.pendingReservationStamp = null;
   }
   restorePending(): void {
+    this.pendingReservationStamp = null;
     try {
       const raw = sessionStorage.getItem(this.pendingKey());
       if (!raw) return;
-      const saved = JSON.parse(raw) as { request: CreateOrder; cart: CartLine[]; member?: Member | null; delivery?: Delivery | null };
+      const saved = JSON.parse(raw) as { request: CreateOrder; cart: CartLine[]; member?: Member | null; delivery?: Delivery | null; reservationStamp?: string | null };
       if (!saved.request?.requestId || !Array.isArray(saved.request.items) || !Array.isArray(saved.cart)) return;
       this.pending = saved.request; this.cart = saved.cart; this.source = saved.request.source; this.orderNote = saved.request.note;
+      if (saved.reservationStamp && saved.request.unpaid && this.orderNote.startsWith(`[預約 ${saved.reservationStamp}]`)) {
+        this.pendingReservationStamp = saved.reservationStamp;
+        this.orderNote = this.orderNote.slice(`[預約 ${saved.reservationStamp}]`.length).trimStart();
+      }
       this.member = saved.member ?? null;
       this.delivery = saved.delivery ?? null;
     } catch { /* Invalid browser data never becomes authentication state. */ }
@@ -333,53 +345,61 @@ export class PosStateService {
     if (!this.pending && this.api.staff()?.level === 'POS' && this.cashiers.missing) {
       this.ui.modalError = '請先按上方「收銀員」選目前收銀的人，再結帳。'; return;
     }
+    const retrying = this.pending !== null;
     if (!this.pending) {
       let note = this.orderNote.trim();
+      const unpaid = this.scheduling || this.unpaid;
       if (this.scheduling) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(this.scheduledDate) || !/^\d{2}:\d{2}$/.test(this.scheduledTime)) {
           this.ui.modalError = '請選擇預約日期與時間。'; return;
         }
         const stamp = `${this.scheduledDate} ${this.scheduledTime}`;
-        if (stamp < this.nowTaipeiStamp()) {
+        if (stamp < this.taipeiStamp(new Date())) {
           this.ui.modalError = '預約時間不能早於目前時間。'; return;
         }
-        const tag = `[預約 ${stamp}]`;
-        note = (note ? `${tag} ${note}` : tag).slice(0, 255);
+        this.pendingReservationStamp = stamp;
+        note = `[預約 ${stamp}]${note ? ' ' + note : ''}`.slice(0, 255);
       }
-      const isUnpaid = this.scheduling || this.unpaid;
-      if (!isUnpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
+      if (!unpaid && this.payment === 'CASH' && (this.received === null || !Number.isFinite(this.received) || this.received > 99999999.99 || Math.abs(this.received * 100 - Math.round(this.received * 100)) > 0.00001 || cents(this.received) < this.totalCents)) {
         this.ui.modalError = '請輸入足夠的實收現金，金額最多兩位小數。'; return;
       }
-      const invoiceProblem = isUnpaid ? null : invoiceError(this.invoice);
+      const invoiceProblem = unpaid ? null : invoiceError(this.invoice);
       if (invoiceProblem) { this.ui.modalError = invoiceProblem; return; }
-      const invoice = isUnpaid ? undefined : toInvoiceInfo(this.invoice);
+      const invoice = unpaid ? undefined : toInvoiceInfo(this.invoice);
       this.pending = {
-        requestId: crypto.randomUUID(), source: this.source, payment: isUnpaid ? null : this.payment, ...(isUnpaid ? { unpaid: true } : {}), note,
-        ...(!isUnpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
+        requestId: crypto.randomUUID(), source: this.source, payment: unpaid ? null : this.payment, ...(unpaid ? { unpaid: true } : {}), note,
+        ...(!unpaid && this.payment === 'CASH' ? { receivedCash: this.received! } : {}),
         items: this.cart.map(line => ({ productId: line.product.product_id, size: line.size, tempIce: line.tempIce, sugar: line.sugar, qty: line.qty, toppingIds: [...line.toppingIds], optionIds: [...(line.optionIds ?? [])], note: line.note })), ...this.deliveryFields(),
         ...(invoice ? { invoice } : {})
       };
       this.storePending();
     }
     this.ui.busy = true;
+    const reservation = this.pendingReservationStamp;
     try {
-      const scheduledNotice = this.scheduling ? `${this.scheduledDate} ${this.scheduledTime}` : '';
       this.lastOrder = await this.api.create(this.pending);
       this.clearPending(); this.cart = []; this.checkoutOpen = false; this.orderNote = ''; this.invoice = emptyInvoice();
       this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
+      if (reservation) this.orders.focusNewReservation(this.lastOrder.business_date);
+      else this.printAfterCheckout = this.lastOrder;
       // 確認建單成功才清除這一單的會員及配送內容，避免帶到下一張單。
       this.member = null; this.delivery = null; this.source = this.defaultSource;
-      this.ui.notice = scheduledNotice ? `預約訂單已建立（${scheduledNotice}），已歸入「未完成」。` : '訂單已建立，庫存已同步更新。'; this.ui.error = '';
+      this.ui.notice = reservation
+        ? `預約訂單已建立（${reservation}），已歸入「未完成」。`
+        : `訂單已建立${this.lastOrder.pickup_no != null ? '，取餐號 ' + pickupLabel(this.lastOrder.pickup_no) : ''}。`;
+      this.ui.error = '';
       if (this.api.staff()?.level === 'POS') void this.cashiers.refresh();
     } catch (error) {
       // 明確被拒絕可修正後再送；斷線／逾時可能其實已建單，保留原請求供安全重試。
-      if (error instanceof HttpErrorResponse && [400, 403, 404, 409].includes(error.status)) this.clearPending();
+      // 跨營業日重試收到 409 時，舊班的原始交易可能仍在提交。
+      if (error instanceof HttpErrorResponse && [400, 403, 404, 409].includes(error.status)
+        && !(retrying && reservation && error.status === 409)) this.clearPending();
       this.ui.modalError = (this.pending ? '送單結果尚待確認，請用相同內容重試。' : '') + errorMessage(error);
     } finally { this.ui.busy = false; }
   }
   async showLastOrder(): Promise<void> {
     if (!this.lastOrder) return;
-    const id = this.lastOrder.order_id; this.orders.orderDate = this.lastOrder.business_date;
+    const id = this.lastOrder.order_id; this.orders.browseOrderDate(this.lastOrder.business_date);
     await this.orders.showOrder(id); await this.orders.loadOrders();
   }
   selectSource(next: Source): void {
@@ -424,8 +444,8 @@ export class PosStateService {
   reset(): void {
     this.closeTransient(); this.hereMap.reset();
     this.member = null; this.delivery = null; this.menu = PREVIEW_MENU; this.rules = PREVIEW_RULES;
-    this.cart = []; this.pending = null; this.lastOrder = null; this.orderNote = ''; this.source = this.defaultSource;
-    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = '';
+    this.cart = []; this.pending = null; this.lastOrder = null; this.printAfterCheckout = null; this.orderNote = ''; this.source = this.defaultSource;
+    this.scheduling = false; this.scheduledDate = ''; this.scheduledTime = ''; this.pendingReservationStamp = null;
     this.category = ''; this.payment = 'CASH'; this.received = null; this.unpaid = false;
     this.editingKey = null; this.selection = initialSelection(); this.blocked = {}; this.locked = {}; this.tempIceLocked = {}; this.adjustment = '';
   }

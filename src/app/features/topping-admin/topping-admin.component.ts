@@ -8,7 +8,7 @@ import { AdminInventory, AdminPrep, MATERIAL_STATE_LABELS, MaterialState, format
 
 /**
  * 總部加料主檔（只限 HQ）：名稱、價格、用料（原料或半成品擇一）、每杯上限、可組合／首份免費、使用中／封存。
- * 不提供刪除（訂單明細會指到它）；停售是各店在停售管理頁決定。哪些情況不能加，在「衝突設定」頁設定。
+ * 不提供刪除（訂單明細會指到它）；售完是各店在售完管理頁決定。哪些情況不能加，在「衝突設定」頁設定。
  */
 @Component({
   selector: 'app-topping-admin',

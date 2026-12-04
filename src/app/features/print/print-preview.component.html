@@ -1,4 +1,4 @@
-<app-modal title="列印預覽" subtitle="" [subtitleHidden]="true" [wide]="true" (dismissed)="dismissed.emit()">
+<app-modal [title]="heading" subtitle="" [subtitleHidden]="true" [wide]="true" (dismissed)="dismissed.emit()">
   <div class="modal-body">
     <div class="pp-tabs choice-row" role="tablist">
       <button type="button" role="tab" [class.selected]="tab === 'stickers'" [attr.aria-selected]="tab === 'stickers'" (click)="tab = 'stickers'">杯貼（{{ stickers.length }} 張）</button>

@@ -13,26 +13,30 @@ export const CATEGORY_EDIT_LEVELS: readonly string[] = ['MANAGER'];
 export interface SaleRow {
   kind: SaleKind; id: number; name: string;
   category: string | null; categoryLabel: string;
-  state: SaleState; checked: boolean; changed: boolean; soldOut?: boolean;
-  /** 連動停售的原因，例如「珍珠 停售」。 */
+  state: SaleState; checked: boolean; changed: boolean;
+  /** 售完的話：true＝今日售完、false＝永久售完（含還沒儲存的選擇）。 */
+  todayOnly: boolean;
+  /** 連動售完的原因，例如「珍珠 售完」。 */
   reason: string;
   /** 補充說明，例如半成品「由 紅茶包 做成」。 */
   note: string;
-  /** 原料、半成品：停售時會一起停售的飲品與加料。 */
+  /** 原料、半成品：售完時會一起售完的飲品與加料。 */
   affects: string[];
 }
 
-/** 確認彈窗：這次要改的項目，以及因此連動停售／恢復的飲品與加料。 */
+/** 確認彈窗：這次要改的項目，以及因此連動售完／恢復的飲品與加料。 */
 export interface SalePreview {
   stop: string[]; resume: string[];
   linkedStop: string[]; linkedResume: string[];
 }
-/** 一列飲品或加料目前（含尚未儲存的勾選）的狀態。 */
-export type SaleState = 'on' | 'stopped' | 'linked' | 'sold-out';
+/** 一列目前（含尚未儲存的勾選）的狀態：販售中、自己售完、因材料售完而連動售完。 */
+export type SaleState = 'on' | 'stopped' | 'linked';
+/** 還沒儲存的一項：onSale＝false 售完；todayOnly＝今日售完（true）或永久售完（false）。 */
+interface Draft { onSale: boolean; todayOnly: boolean; }
 
 /**
- * 停售管理：勾選要停售的飲品、加料、原料、半成品。
- * 勾選的變更先留在畫面（draft），按「儲存」前會即時算出連動停售的品項，確認後一次送出。
+ * 售完管理：勾選要售完的飲品、加料、原料、半成品。
+ * 勾選的變更先留在畫面（draft），按「儲存」前會即時算出連動售完的品項，確認後一次送出。
  */
 @Injectable({ providedIn: 'root' })
 export class SaleStatusStateService {
@@ -44,12 +48,14 @@ export class SaleStatusStateService {
   loading = false;
   error = '';
   search = '';
-  /** 只看停售中（含連動）的項目。 */
+  /** 只看售完中（含連動）的項目。 */
   onlyStopped = false;
   confirmOpen = false;
   confirmError = '';
-  /** 尚未儲存的勾選：key 是編號，值是改成的 onSale。 */
-  private draft: Record<SaleKind, Map<number, boolean>> = this.emptyDraft();
+  /** 尚未儲存的勾選：key 是編號，值是改成的狀態。 */
+  private draft: Record<SaleKind, Map<number, Draft>> = this.emptyDraft();
+  /** 新勾售完時預設「今日售完」：最常見的是今天賣完了，明天自動恢復。 */
+  readonly defaultTodayOnly = true;
   private version = 0;
 
   constructor() {
@@ -76,15 +82,32 @@ export class SaleStatusStateService {
     finally { if (token === this.version) this.loading = false; }
   }
 
-  // ---- 勾選（停售＝勾起來） ----
+  // ---- 勾選（售完＝勾起來） ----
   onSale(kind: SaleKind, id: number): boolean {
     const drafted = this.draft[kind].get(id);
-    return drafted ?? this.original(kind, id);
+    return drafted ? drafted.onSale : this.original(kind, id);
   }
+  /** 售完的話是不是今日售完（含還沒儲存的選擇）；販售中的項目回傳下次勾售完時的預設值。 */
+  todayOnly(kind: SaleKind, id: number): boolean {
+    const drafted = this.draft[kind].get(id);
+    if (drafted) return drafted.todayOnly;
+    return this.original(kind, id) ? this.defaultTodayOnly : this.originalTodayOnly(kind, id);
+  }
+  /** 勾＝售完（照原本的期限；原本在賣的用預設的今日售完），取消勾＝恢復販售。 */
   toggle(kind: SaleKind, id: number, stopped: boolean): void {
     if (!this.canEdit || this.ui.busy) return;
-    const onSale = !stopped;
-    if (onSale === this.original(kind, id)) this.draft[kind].delete(id); else this.draft[kind].set(id, onSale);
+    const todayOnly = this.original(kind, id) ? this.defaultTodayOnly : this.originalTodayOnly(kind, id);
+    this.setDraft(kind, id, { onSale: !stopped, todayOnly });
+  }
+  /** 售完的項目改成今日售完或永久售完。 */
+  setTodayOnly(kind: SaleKind, id: number, todayOnly: boolean): void {
+    if (!this.canEdit || this.ui.busy || this.onSale(kind, id)) return;
+    this.setDraft(kind, id, { onSale: false, todayOnly });
+  }
+  /** 跟已儲存的一樣就不算變更。 */
+  private setDraft(kind: SaleKind, id: number, next: Draft): void {
+    const same = next.onSale === this.original(kind, id) && (next.onSale || next.todayOnly === this.originalTodayOnly(kind, id));
+    if (same) this.draft[kind].delete(id); else this.draft[kind].set(id, next);
   }
   changed(kind: SaleKind, id: number): boolean { return this.draft[kind].has(id); }
   discard(): void { if (!this.ui.busy) this.draft = this.emptyDraft(); }
@@ -93,13 +116,13 @@ export class SaleStatusStateService {
   prepAvailable(prep: SalePrep): boolean {
     return this.onSale('prep', prep.prepId) && !this.prepPartBlockers(prep.prepId).length;
   }
-  /** 讓這杯飲品不能賣的原料、半成品名稱（不含飲品自己停售）。 */
+  /** 讓這杯飲品不能賣的原料、半成品名稱（不含飲品自己售完）。 */
   productBlockers(p: SaleProduct): string[] { return this.blockers(p.inventoryIds, p.prepIds); }
   toppingBlockers(t: SaleTopping): string[] {
     return this.blockers(t.inventoryId === null ? [] : [t.inventoryId], t.prepId === null ? [] : [t.prepId]);
   }
   productState(p: SaleProduct): SaleState {
-    return !this.onSale('product', p.productId) ? 'stopped' : p.soldOut ? 'sold-out' : this.productBlockers(p).length ? 'linked' : 'on';
+    return !this.onSale('product', p.productId) ? 'stopped' : this.productBlockers(p).length ? 'linked' : 'on';
   }
   toppingState(t: SaleTopping): SaleState {
     return !this.onSale('topping', t.toppingId) ? 'stopped' : this.toppingBlockers(t).length ? 'linked' : 'on';
@@ -143,27 +166,26 @@ export class SaleStatusStateService {
     const shown = <T extends { show?: boolean }>(items: T[]): T[] => items.filter(x => x.show !== false);
     if (kind === 'product') return shown(d.products).map(p => {
       const state = this.productState(p);
-      return { ...this.row(kind, p.productId, p.name, p.category, state,
-        state === 'linked' ? this.productBlockers(p).join('、') + ' 停售' : '',
-        !p.inventoryIds.length && !p.prepIds.length ? '尚未建立配方，不會跟著原料停售' : '', []),
-        soldOut: p.soldOut ?? false };
+      return this.row(kind, p.productId, p.name, p.category, state,
+        state === 'linked' ? this.productBlockers(p).join('、') + ' 售完' : '',
+        !p.inventoryIds.length && !p.prepIds.length ? '尚未建立配方，不會跟著原料售完' : '', []);
     });
     if (kind === 'topping') return shown(d.toppings).map(t => {
       const state = this.toppingState(t);
-      return this.row(kind, t.toppingId, t.name, null, state, state === 'linked' ? this.toppingBlockers(t).join('、') + ' 停售' : '', '', []);
+      return this.row(kind, t.toppingId, t.name, null, state, state === 'linked' ? this.toppingBlockers(t).join('、') + ' 售完' : '', '', []);
     });
     if (kind === 'inventory') return shown(d.inventories).map(i =>
       this.row(kind, i.inventoryId, i.name, i.category, this.onSale(kind, i.inventoryId) ? 'on' : 'stopped', '', '', this.usedByNames(i)));
     return shown(d.preps).map(x => {
       const state = this.prepState(x);
-      return this.row(kind, x.prepId, x.name, x.category, state, state === 'linked' ? this.prepPartBlockers(x.prepId).join('、') + ' 停售' : '',
+      return this.row(kind, x.prepId, x.name, x.category, state, state === 'linked' ? this.prepPartBlockers(x.prepId).join('、') + ' 售完' : '',
         x.inventoryIds.length || x.subPrepIds?.length ? '由 ' + this.madeFrom(x) + ' 做成' : '', this.usedByNames(x));
     });
   }
   private row(kind: SaleKind, id: number, name: string, category: string | null, state: SaleState,
               reason: string, note: string, affects: string[]): SaleRow {
     return { kind, id, name, category, categoryLabel: category ?? UNCATEGORIZED, state, checked: !this.onSale(kind, id),
-      changed: this.changed(kind, id), reason, note, affects };
+      changed: this.changed(kind, id), todayOnly: this.todayOnly(kind, id), reason, note, affects };
   }
   /** 分類清單：常用分類＋資料裡出現的分類；有未分類的品項時最後加「未分類」。加料沒有分類。 */
   categoriesOf(kind: SaleKind): string[] {
@@ -174,13 +196,9 @@ export class SaleStatusStateService {
     if (rows.some(r => !r.category)) names.push(UNCATEGORIZED);
     return names;
   }
-  /** 種類或分類裡停售中（含連動）的數量。 */
+  /** 種類或分類裡售完中（含連動）的數量。 */
   private isStopped(row: SaleRow): boolean {
     return row.state === 'stopped' || row.state === 'linked';
-  }
-
-  get soldOutCount(): number {
-    return this.rowsOf('product').filter(row => row.state === 'sold-out').length;
   }
 
   stoppedCount(kind: SaleKind, category: string | null = null): number {
@@ -199,13 +217,13 @@ export class SaleStatusStateService {
     const order = this.categoriesOf(this.kind);
     return order.map(category => ({ category, rows: rows.filter(r => r.categoryLabel === category) })).filter(g => g.rows.length);
   }
-  /** 目前（含未儲存的勾選）停售中的數量。 */
+  /** 目前（含未儲存的勾選）售完中的數量。 */
   get counts(): { products: number; toppings: number; materials: number } {
     return { products: this.stoppedCount('product'), toppings: this.stoppedCount('topping'),
       materials: this.stoppedCount('inventory') + (this.data?.preps.filter(x => x.show !== false && !this.onSale('prep', x.prepId)).length ?? 0) };
   }
 
-  /** 改分類（店長、總部）：馬上存，不影響還沒儲存的停售勾選。 */
+  /** 改分類（店長、總部）：馬上存，不影響還沒儲存的售完勾選。 */
   async setCategory(kind: SaleKind, id: number, value: string): Promise<void> {
     if (!this.canEditCategory || this.ui.busy || (kind !== 'inventory' && kind !== 'prep')) return;
     const category = value.trim() === '' || value.trim() === UNCATEGORIZED ? null : value.trim();
@@ -218,32 +236,25 @@ export class SaleStatusStateService {
     finally { this.ui.busy = false; }
   }
 
-  /** 和已儲存的狀態比：這次改了什麼、連帶哪些飲品與加料停售或恢復。 */
+  /** 和已儲存的狀態比：這次改了什麼、連帶哪些飲品與加料售完或恢復。 */
   get preview(): SalePreview {
     const result: SalePreview = { stop: [], resume: [], linkedStop: [], linkedResume: [] };
     const d = this.data;
     if (!d) return result;
     const label: Record<SaleKind, string> = { inventory: '原料', prep: '半成品', product: '飲品', topping: '加料' };
     for (const kind of ['inventory', 'prep', 'product', 'topping'] as SaleKind[]) {
-      for (const [id, onSale] of this.draft[kind]) (onSale ? result.resume : result.stop).push(`${label[kind]}「${this.nameOf(kind, id)}」`);
+      for (const [id, d] of this.draft[kind]) {
+        const name = `${label[kind]}「${this.nameOf(kind, id)}」`;
+        if (d.onSale) result.resume.push(name); else result.stop.push(name + (d.todayOnly ? '（今日）' : '（永久）'));
+      }
     }
     for (const p of d.products) {
-      if (p.show !== false && !p.soldOut && !this.draft.product.has(p.productId)) this.linked(result, p.sellable, this.productState(p) === 'on', `飲品「${p.name}」`);
+      if (p.show !== false && !this.draft.product.has(p.productId)) this.linked(result, p.sellable, this.productState(p) === 'on', `飲品「${p.name}」`);
     }
     for (const t of d.toppings) {
       if (t.show !== false && !this.draft.topping.has(t.toppingId)) this.linked(result, t.sellable, this.toppingState(t) === 'on', `加料「${t.name}」`);
     }
     return result;
-  }
-
-  async setSoldOut(row: SaleRow): Promise<void> {
-    if (!this.canEdit || this.ui.busy || row.kind !== 'product') return;
-    this.ui.busy = true; this.error = '';
-    try {
-      this.data = await this.api.update({ soldOutProducts: [{ id: row.id, soldOut: !row.soldOut }] });
-      this.ui.notice = row.soldOut ? '已解除售完標記。' : '已標記售完。';
-    } catch (error) { this.error = errorMessage(error); }
-    finally { this.ui.busy = false; }
   }
 
   openConfirm(): void {
@@ -254,14 +265,15 @@ export class SaleStatusStateService {
 
   async save(): Promise<void> {
     if (!this.canEdit || this.ui.busy || !this.changeCount) return;
-    const list = (kind: SaleKind): SaleChange[] => [...this.draft[kind]].map(([id, onSale]) => ({ id, onSale }));
+    const list = (kind: SaleKind): SaleChange[] => [...this.draft[kind]].map(([id, d]) =>
+      d.onSale ? { id, onSale: true } : { id, onSale: false, todayOnly: d.todayOnly });
     const body: SaleUpdate = { inventories: list('inventory'), preps: list('prep'), products: list('product'), toppings: list('topping') };
     this.ui.busy = true; this.confirmError = '';
     try {
       this.data = await this.api.update(body);
       this.draft = this.emptyDraft(); this.confirmOpen = false;
       // 點餐菜單在回到「點餐收銀」時會自動重新讀取（AppComponent）
-      this.ui.notice = '已儲存停售設定。';
+      this.ui.notice = '已儲存售完設定。';
     } catch (error) { this.confirmError = errorMessage(error); }
     finally { this.ui.busy = false; }
   }
@@ -292,7 +304,7 @@ export class SaleStatusStateService {
   }
   /**
    * 讓半成品不能賣的材料名稱（不含它自己）：只看 link＝true 的材料（044），半成品材料再往下看，最多 MAX_SUB_PREP_LEVELS 層。
-   * link＝false 的材料停售不算，例如綠茶凍裡的綠茶。
+   * link＝false 的材料售完不算，例如綠茶凍裡的綠茶。
    */
   private prepPartBlockers(prepId: number): string[] {
     const names = new Set<string>();
@@ -332,7 +344,17 @@ export class SaleStatusStateService {
     if (kind === 'product') return d.products.find(p => p.productId === id)?.onSale ?? true;
     return d.toppings.find(t => t.toppingId === id)?.onSale ?? true;
   }
-  private emptyDraft(): Record<SaleKind, Map<number, boolean>> {
+  /** 已儲存的售完是不是今日售完（有 soldOutUntil）。 */
+  private originalTodayOnly(kind: SaleKind, id: number): boolean {
+    const d = this.data;
+    if (!d) return false;
+    const item = kind === 'inventory' ? d.inventories.find(i => i.inventoryId === id)
+      : kind === 'prep' ? d.preps.find(x => x.prepId === id)
+      : kind === 'product' ? d.products.find(p => p.productId === id)
+      : d.toppings.find(t => t.toppingId === id);
+    return !!item?.soldOutUntil;
+  }
+  private emptyDraft(): Record<SaleKind, Map<number, Draft>> {
     return { inventory: new Map(), prep: new Map(), product: new Map(), topping: new Map() };
   }
 }

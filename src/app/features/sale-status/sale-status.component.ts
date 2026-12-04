@@ -2,9 +2,9 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal.component';
 import { SALE_KINDS, SaleKind } from '../../models/sale-status';
-import { SaleState, SaleStatusStateService } from './sale-status-state.service';
+import { SaleRow, SaleStatusStateService } from './sale-status-state.service';
 
-/** 停售管理頁：勾選停售的飲品、加料、原料、半成品；原料停售時，用到它的飲品與加料一起停售。 */
+/** 售完管理頁：勾選售完的飲品、加料、原料、半成品，並選今日售完或永久售完；原料售完時，用到它的飲品與加料一起售完。 */
 @Component({
   selector: 'app-sale-status',
   imports: [FormsModule, ModalComponent],
@@ -23,5 +23,5 @@ export class SaleStatusComponent implements OnInit, OnDestroy {
   toggle(kind: SaleKind, id: number, event: Event): void {
     this.state.toggle(kind, id, (event.target as HTMLInputElement).checked);
   }
-  stateLabel(s: SaleState): string { return s === 'on' ? '販售中' : s === 'stopped' ? '停售' : s === 'sold-out' ? '售完' : '連動停售'; }
+  stateLabel(r: SaleRow): string { return r.state === 'on' ? '販售中' : r.state === 'stopped' ? (r.todayOnly ? '今日售完' : '永久售完') : '連動售完'; }
 }

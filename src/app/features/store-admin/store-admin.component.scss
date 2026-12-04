@@ -178,3 +178,23 @@
     > .store-form, > .manager-section { overflow: visible; }
     > .manager-section { padding-left: 0; border-left: 0; padding-top: 18px; border-top: 1px solid var(--border-color); } }
 }
+
+.manager-empty { margin: 6px 0 0; }
+
+@media (960px <= width <= 1190px) and (orientation: landscape) {
+  .store-edit-modal.no-managers { --modal-wide: 650px; }
+  .store-edit.two-col.no-managers {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 12px;
+    overflow: auto;
+
+    > .store-form, > .manager-section { overflow: visible; }
+    > .manager-section {
+      border-left: 0;
+      border-top: 1px solid var(--border-color);
+      padding: 12px 0 0;
+    }
+    .manager-head { margin-bottom: 0; }
+  }
+}

@@ -25,9 +25,13 @@ export class OrdersStateService {
   collecting: Order | null = null;
   /** 收款時的發票選擇（072，模擬）。 */
   invoice: InvoiceDraft = emptyInvoice();
+  /** 收款後自動跳出發票預覽（072）：收到錢就開發票、印證明聯。 */
+  printAfterCollect: Order | null = null;
   wantsRefund = true;
   refundInput: number | null = null;
   orderDate = taipeiDate();
+  private followsBusinessDay = true;
+  private newReservationDate: string | null = null;
   orderList: OrderSummary[] = [];
   /** 結帳就完成：當日訂單（完成、取消）放 history，還沒收款或改版前留下的未完成訂單放 active。 */
   orderTab: 'active' | 'history' = 'history';
@@ -61,8 +65,26 @@ export class OrdersStateService {
     if (this.ui.busy) return;
     this.orderTab = tab; this.selectedOrder = null;
   }
+  browseOrderDate(date: string): void {
+    this.followsBusinessDay = false;
+    this.newReservationDate = null;
+    this.orderDate = date;
+  }
+
   changeOrderDate(): void {
+    this.browseOrderDate(this.orderDate);
     this.orderTab = 'history'; this.selectedOrder = null; void this.loadOrders();
+  }
+
+  focusNewReservation(date: string): void {
+    this.followsBusinessDay = true;
+    this.newReservationDate = date;
+    this.orderDate = date;
+    this.orderTab = 'active';
+    this.selectedOrder = null;
+    this.orderList = [];
+    ++this.orderLoad;
+    this.orderLoading = false;
   }
   get emptyOrdersTitle(): string {
     return this.orderTab === 'active' ? '目前沒有未完成的訂單。' : '這一天還沒有訂單。';
@@ -105,9 +127,18 @@ export class OrdersStateService {
       this.selectedOrder = null;
     }
     const token = ++this.orderLoad; this.orderLoading = true; this.ui.error = '';
+    const reservationDate = this.newReservationDate;
     try {
-      const rows = await this.api.orders(this.orderDate);
+      let date = reservationDate ?? this.orderDate;
+      if (this.followsBusinessDay && !reservationDate) {
+        try { date = (await this.api.shiftToday()).businessDate || date; }
+        catch { /* Keep the most recent date when shift information is temporarily unavailable. */ }
+      }
+      if (token !== this.orderLoad) return;
+      this.orderDate = date;
+      const rows = await this.api.orders(date);
       if (token === this.orderLoad) {
+        this.newReservationDate = null;
         this.orderList = rows;
         if (this.selectedOrder && !rows.some(row => row.order_id === this.selectedOrder?.order_id && this.matchesOrderTab(row))) this.selectedOrder = null;
       }
@@ -206,7 +237,7 @@ export class OrdersStateService {
       const invoice = this.collecting.source === 'UBER_EATS' ? undefined : toInvoiceInfo(this.invoice);
       this.selectedOrder = invoice ? await this.api.collect(this.collecting.order_id, this.payment, cash, invoice)
         : await this.api.collect(this.collecting.order_id, this.payment, cash);
-      this.collecting = null; this.ui.notice = '已記錄收款。'; await this.loadOrders();
+      this.collecting = null; this.ui.notice = '已記錄收款。'; this.printAfterCollect = this.selectedOrder; await this.loadOrders();
     } catch (error) { this.ui.modalError = errorMessage(error); }
     finally { this.ui.busy = false; }
   }
@@ -249,11 +280,13 @@ export class OrdersStateService {
   private clearPhoto(): void { if (this.photoUrl) URL.revokeObjectURL(this.photoUrl); this.photoUrl = ''; this.photoItem = null; this.photoFile = null; }
   time(value: string): string { return new Date(value).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }); }
   closeTransient(): void {
-    this.cancelTarget = null; this.collecting = null; this.clearPhoto();
+    this.cancelTarget = null; this.collecting = null; this.printAfterCollect = null; this.clearPhoto();
   }
   reset(): void {
     this.closeTransient(); this.orderLoad++; this.orderLoading = false;
     this.orderList = []; this.selectedOrder = null; this.orderTab = 'active'; this.orderDate = taipeiDate();
+    this.followsBusinessDay = true;
+    this.newReservationDate = null;
     this.payment = 'CASH'; this.received = null; this.refundInput = null;
     this.cancelReason = ''; this.cancelReasonChoice = ''; this.refundConfirmed = false; this.wantsRefund = true;
   }

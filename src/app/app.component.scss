@@ -579,3 +579,15 @@ main.login-screen {
   font-size: 1rem; font-weight: 600; cursor: pointer; small { margin-left: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 500; } }
 .cashier-option.selected { border-color: #548568; background: #edf5e9; color: #24543c; box-shadow: inset 0 0 0 1px #548568; }
 
+@media (960px <= width <= 1190px) and (orientation: landscape) and (pointer: coarse) {
+  main.warehouse-wastage-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+
+    > .alert { grid-column: 1 / -1; }
+    > .warehouse-tabs { grid-column: 1; width: 100%; margin-bottom: 0; }
+    .warehouse-tab { flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; }
+  }
+}

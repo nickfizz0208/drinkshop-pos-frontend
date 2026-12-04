@@ -483,6 +483,26 @@ label.check {
   }
 }
 
+@media (960px <= width <= 1190px) and (orientation: landscape) and (pointer: coarse) {
+  .week-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .day {
+    min-height: 0;
+  }
+
+  .day-head,
+  .entry,
+  .add-entry {
+    min-height: 44px;
+  }
+
+  .entry .time {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 760px) {
   .week-grid {
     grid-template-columns: 1fr;

@@ -49,7 +49,11 @@
       <tbody>
         @for (r of visibleRows; track r.inventoryId) {
         <tr [class.row-short]="state(r) === 'short'" [class.row-low]="state(r) === 'low'" [class.picked]="selected.has(r.inventoryId)">
-          <td class="pick"><input type="checkbox" [checked]="selected.has(r.inventoryId)" (change)="toggle(r)" [attr.aria-label]="'選 ' + r.name"></td>
+          <td class="pick">
+            <label class="pick-target">
+              <input type="checkbox" [checked]="selected.has(r.inventoryId)" (change)="toggle(r)" [attr.aria-label]="'選 ' + r.name">
+            </label>
+          </td>
           <td class="name">
             <strong>{{ r.name }}</strong>
             <small>{{ r.category ?? '未分類' }}</small>

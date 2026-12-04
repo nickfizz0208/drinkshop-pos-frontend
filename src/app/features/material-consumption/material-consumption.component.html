@@ -67,7 +67,10 @@
   </div>
 
   <!-- 品項篩選選擇列 -->
-  <div class="material-filter-card card">
+  <details class="material-filter-card card">
+    <summary class="material-filter-summary">
+      品項篩選 <small>已選 {{ selectedIds.size }} / {{ materials.length }} 項</small>
+    </summary>
     <div class="filter-title-row">
       <div class="filter-title-left">
         <span class="filter-label">品項篩選（點擊切換折線顯示）：</span>
@@ -176,7 +179,7 @@
         }
       </div>
     }
-  </div>
+  </details>
 
   <!-- 主折線圖區塊 -->
   <div class="chart-card card">
@@ -193,7 +196,7 @@
     @if (selectedIds.size === 0) {
       <div class="empty-state">
         <app-icon name="clipboard-list" />
-        <p>尚未選取任何物料品項，請於上方勾選欲查看之原物料折線。</p>
+        <p>尚未選取物料。展開上方「品項篩選」即可選取。</p>
       </div>
     } @else {
       <div class="chart-stage">

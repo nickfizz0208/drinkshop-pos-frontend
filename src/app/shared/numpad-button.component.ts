@@ -15,8 +15,9 @@ import { NumpadMode, NumpadService } from './numpad.service';
     [attr.aria-label]="'用數字小鍵盤輸入' + label" [title]="'數字小鍵盤：' + label" (click)="open()"><app-icon name="calculator" /></button>`,
   styles: [`
     :host { display: contents; }
-    .numpad-trigger { flex: 0 0 auto; display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--field-border);
-      border-radius: 10px; background: var(--bg-input); color: var(--primary-accent); }
+    /* 大小、圓角、底色可由外層用 --numpad-size／--numpad-radius／--numpad-bg 改，跟旁邊的按鈕對齊 */
+    .numpad-trigger { flex: 0 0 auto; display: inline-grid; place-items: center; width: var(--numpad-size, 44px); height: var(--numpad-size, 44px);
+      border: 1px solid var(--field-border); border-radius: var(--numpad-radius, 10px); background: var(--numpad-bg, var(--bg-input)); color: var(--primary-accent); }
     .numpad-trigger:hover:not(:disabled) { background: var(--bg-card-sub); }
   `]
 })

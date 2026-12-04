@@ -75,7 +75,7 @@
       <button class="rail-link" [class.active]="ui.view === 'store-manage'" [disabled]="ui.busy"
         (click)="switchView('store-manage')"><app-icon name="shopping-bag" />店面管理</button>
       }
-      <!-- 停售管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
+      <!-- 售完管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
       @if (saleAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'sale-status'" [disabled]="ui.busy"
         (click)="switchView('sale-status')"><app-icon name="ban" />售完設定</button>
@@ -151,7 +151,7 @@
       </div>
     </header>
 
-    <main id="main-content">
+    <main id="main-content" [class.warehouse-wastage-layout]="ui.view === 'store' && warehouseTabs.length > 1 && !ui.preview">
       @if (ui.error) { <div class="alert error" role="alert">{{ ui.error }}<button class="text-button"
           (click)="ui.error = ''" aria-label="關閉錯誤訊息">×</button></div> }
       @if (shiftLocked) {
@@ -171,7 +171,11 @@
         <p>如要繼續營業，請按右上角的「重新開班」。</p>
         } @else {
         <h2 id="shift-gate-title">{{ shiftLoading ? '正在確認開班狀態…' : '無法確認開班狀態' }}</h2>
+        @if (isPosBack) {
+        <button type="button" class="button secondary" [disabled]="shiftLoading" (click)="loadShift()">重新確認</button>
+        } @else {
         <p>請按右上角的「重新確認」。</p>
+        }
         }
       </section>
       } @else {
