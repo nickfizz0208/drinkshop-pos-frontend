@@ -8,13 +8,13 @@
     }
     @if (notice) { <span class="chip success" role="status">✓ {{ notice }}</span> }
     @if (week?.modifiedAfterPublish && canEdit) {
-    <span class="chip pending" title="員工看到的還是上次發布的版本，確認後請按「發布修改」">● 有修改尚未發布</span>
+    <span class="chip pending" title="員工目前檢視的仍為上次發布版本，確認後請點選「發布修改」">● 有修改尚未發布</span>
     }
     @if (canEdit && overlaps.length) {
     <details class="chip warning">
       <summary>⚠ 本週 {{ overlaps.length }} 個時段重疊</summary>
       <div class="chip-pop">
-        <p>修正後才能發布：</p>
+        <p>修正後方可發布：</p>
         <ul>@for (w of overlaps; track w) { <li>{{ w }}</li> }</ul>
       </div>
     </details>
@@ -25,8 +25,8 @@
 
 @if (!loggedIn) {
 <section class="signin-prompt"><span class="leaf-mark" aria-hidden="true">✳</span>
-  <h2>登入後，查看本週班表。</h2>
-  <p>請使用右上角的「員工登入」。店長登入後可以排班與發布。</p>
+  <h2>請登入以查看本週班表。</h2>
+  <p>請點選右上角「員工登入」。店長登入後可進行排班與發布。</p>
 </section>
 } @else {
 
@@ -56,7 +56,7 @@
     }
     <input type="date" class="week-date-picker" aria-label="選日期跳至該週" title="選擇任意日期，直接跳至該週"
       [ngModel]="mode === 'day' ? selectedDate : (week?.weekStart ?? anchor)" (ngModelChange)="jumpToDate($event)" [disabled]="loading || busy">
-    <button class="text-button" [disabled]="loading || busy" (click)="thisWeek()">回到今天</button>
+    <button class="text-button" [disabled]="loading || busy" (click)="thisWeek()">返回今日</button>
     <!-- 匯出 Excel 只限店長、總部（canEdit 由後端依職級決定） -->
     @if (week && canEdit) {
     <button class="button secondary small" [disabled]="loading || exporting" (click)="exportExcel()"
@@ -72,7 +72,7 @@
     <span class="status-pill" [class]="'status-pill ' + statusClass">{{ statusLabel }}</span>
     <button class="button secondary small" [disabled]="busy" (click)="openTags()">標籤設定</button>
     <button class="button secondary small" [disabled]="busy || hasEntries"
-      [title]="hasEntries ? '本週已排班，只有空白的週才能複製上週' : ''" (click)="copyPrevious()">複製上週</button>
+      [title]="hasEntries ? '本週已有排班，僅空白週次可複製上週' : ''" (click)="copyPrevious()">複製上週</button>
     <button class="button primary small" [disabled]="busy || !canPublish"
       [title]="publishBlockedReason" (click)="confirmPublish = true">
       {{ publishLabel }}</button>
@@ -96,7 +96,7 @@
     (click)="selectedDate = day.date">
     <span>週{{ day.weekday }}</span><small>{{ day.label }}</small>
     @if (day.entries.length) { <i>{{ day.entries.length }}</i> }
-    @if (day.mine) { <b class="mine-dot" title="你這天有上班"></b> }
+    @if (day.mine) { <b class="mine-dot" title="您當日有排班"></b> }
   </button>
   }
 </nav>
@@ -135,7 +135,7 @@
   </div>
   @if (nowLeft !== null) { <p class="legend"><span class="now-dot"></span>目前時間</p> }
   } @else {
-  <div class="empty-state slim"><h3>這天沒有排班</h3></div>
+  <div class="empty-state slim"><h3>當日無排班</h3></div>
   }
 </section>
 } @else if (week) {
@@ -147,7 +147,7 @@
       <!-- 標籤放第二行；沒有標籤也保留高度，讓 7 欄標題一樣高 -->
       <span class="day-tags">
         @if (day.isToday) { <span class="today-tag">今天</span> }
-        @if (day.mine) { <span class="mine-tag" title="你這天有上班">上班日</span> }
+        @if (day.mine) { <span class="mine-tag" title="您當日有排班">上班日</span> }
       </span>
     </button>
     <div class="day-body">
@@ -216,7 +216,7 @@
         <button type="button" class="tag-option" [class.on]="f.tagIds.includes(t.tagId)"
           [attr.aria-pressed]="f.tagIds.includes(t.tagId)" [title]="t.description ?? ''" [disabled]="busy"
           (click)="toggleTag(f, t.tagId)">{{ t.name }}{{ t.active ? '' : '（已停用）' }}</button>
-        } @empty { <span class="muted">還沒有標籤，可以在「標籤設定」新增。</span> }
+        } @empty { <span class="muted">尚無標籤，可於「標籤設定」新增。</span> }
       </div>
       @for (hint of selectedTagHints(f); track hint) { <p class="tag-hint">{{ hint }}</p> }
     </div>
@@ -253,7 +253,7 @@
 @if (tagsOpen) {
 <app-modal title="標籤設定" subtitle="" [busy]="busy" (dismissed)="closeTags()">
   <div class="modal-body">
-    <p class="muted small-copy">標籤僅用於標示，不影響排班；不用的標籤請停用，舊班表仍會顯示。</p>
+    <p class="muted small-copy">標籤僅用於標示，不影響排班；不再使用的標籤請停用，既有班表仍會顯示。</p>
     <ul class="template-list">
       @for (t of tags; track t.tagId) {
       <li [class.inactive]="!t.active">

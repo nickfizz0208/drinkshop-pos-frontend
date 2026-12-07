@@ -17,7 +17,7 @@
           @if (phone.length >= minCreateDigits) {
           <button type="button" class="button primary small" (click)="startCreate()">以 {{ phone }} 建立會員</button>
           } @else {
-          <p class="muted small-copy">新客人請輸入完整電話，或按下方「新增會員」。</p>
+          <p class="muted small-copy">新顧客請輸入完整電話號碼，或點選下方「新增會員」。</p>
           }
         </div>
         } @else if (results.length) {
@@ -56,11 +56,11 @@
         [(ngModel)]="newMember.note" [disabled]="creating">
     </label>
     @if (!newMember.address.trim()) {
-      <p class="field-hint">沒有地址也能建立，之後可在地圖上設定送達位置。</p>
+      <p class="field-hint">未填地址亦可建立，日後可於地圖上設定送達位置。</p>
     }
     @if (createError) {
       <p class="alert error" role="alert">{{ createError }}
-        @if (createConflict) { <button type="button" class="text-button" (click)="searchExisting()">改為搜尋這支電話</button> }
+        @if (createConflict) { <button type="button" class="text-button" (click)="searchExisting()">改為搜尋此電話號碼</button> }
       </p>
     }
   </form>
@@ -80,7 +80,7 @@
           <button type="button" class="text-button" [disabled]="routeLoading || saving" (click)="startEditAddress()">修改地址</button>
         }
       </span>
-      @if (tempAddress) { <small class="temp-tag">只用於這張單・會員地址：{{ member.address || '未建檔' }}</small> }
+      @if (tempAddress) { <small class="temp-tag">僅用於本筆訂單・會員地址：{{ member.address || '未建檔' }}</small> }
     </div>
     @if (addressEditing) {
       <form class="address-edit" (ngSubmit)="useAddressForThisOrder()">
@@ -92,13 +92,13 @@
         <div class="address-actions">
           <button type="button" class="button secondary small" [disabled]="saving" (click)="cancelEditAddress()">取消</button>
           <button type="button" class="button secondary small" [disabled]="saving || !addressDraft.trim()" (click)="useAddressForThisOrder()">
-            {{ saving ? '計算中…' : '只用於這張單' }}
+            {{ saving ? '計算中…' : '僅用於本筆訂單' }}
           </button>
           <button type="button" class="button primary small" [disabled]="saving || !addressDraft.trim()" (click)="saveMemberAddress()">
             {{ saving ? '儲存中…' : '更新會員地址' }}
           </button>
         </div>
-        <p class="field-hint">「更新會員地址」會改掉會員資料，以後外送都用新地址；「只用於這張單」只寫在這張訂單的地址備註。</p>
+        <p class="field-hint">「更新會員地址」將變更會員資料，日後外送皆使用新地址；「僅用於本筆訂單」僅記錄於本筆訂單的地址備註。</p>
       </form>
     }
     @if (routeLoading) {
@@ -108,7 +108,7 @@
       <div class="route-summary">
         <span>機車路線距離</span><strong>{{ distanceText(route.distanceM) }}</strong>
       </div>
-      @if (addressNote) { <p class="route-note">這張單使用臨時{{ tempAddress && addressNote.startsWith('送達地址') ? '地址' : '位置' }}，會寫在訂單的地址備註；會員資料不變。</p> }
+      @if (addressNote) { <p class="route-note">本筆訂單使用臨時{{ tempAddress && addressNote.startsWith('送達地址') ? '地址' : '位置' }}，將記錄於訂單的地址備註；會員資料不變。</p> }
     }
     @if (routeError) { <p class="alert error" role="alert">{{ routeError }}</p> }
   </div>

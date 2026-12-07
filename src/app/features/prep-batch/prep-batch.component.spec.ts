@@ -44,7 +44,7 @@ describe('備料頁（隔離 API）', () => {
     expect(c.hasShort).toBeTrue();
     c.prepId = 1; c.qty = 3;
     await c.submit();
-    expect(c.error).toBe('請選擇是誰做的。'); expect(api.create).not.toHaveBeenCalled();
+    expect(c.error).toBe('請選擇製作人員。'); expect(api.create).not.toHaveBeenCalled();
     api.create.and.resolveTo(row({ batchId: 3, qty: 3 }));
     c.who = 31; c.note = '  新茶葉 ';
     await c.submit();

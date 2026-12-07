@@ -36,7 +36,7 @@
               <span class="when">套用：{{ when(r) }}</span>
               <span class="item-body">{{ what(r) }}</span>
             } @else {
-              <span class="item-meta"><span class="tag warn">舊格式</span> 資料庫直接寫入的規則，只能啟用／停用或刪除；要修改請新增一條新的再刪掉這條。</span>
+              <span class="item-meta"><span class="tag warn">舊格式</span> 此規則由資料庫直接寫入，僅可啟用、停用或刪除；如需修改，請新增規則後刪除此規則。</span>
               <span class="legacy">{{ r.summary }}</span>
             }
           </button>
@@ -53,7 +53,7 @@
           </div>
         </li>
       } @empty {
-        <li class="card state-box">{{ rules.length ? '沒有符合條件的規則。' : '還沒有規則。' }}</li>
+        <li class="card state-box">{{ rules.length ? '沒有符合條件的規則。' : '尚無規則。' }}</li>
       }
     </ul>
   }
@@ -78,7 +78,7 @@
         </fieldset>
 
         <fieldset class="group-field">
-          <legend>什麼時候套用</legend>
+          <legend>套用條件</legend>
           <div class="inline-select">
             <select name="category" aria-label="飲品分類" [(ngModel)]="form.category">
               <option [ngValue]="null">全部飲品</option>
@@ -98,7 +98,7 @@
 
         @switch (form.type) {
           @case ('MAX_COUNT') {
-            <label class="field">一杯最多幾種加料
+            <label class="field">每杯加料種類上限
               <select name="maxDistinct" [(ngModel)]="form.maxDistinct">
                 @for (n of maxChoices; track n) { <option [ngValue]="n">{{ n }} 種</option> }
               </select>
@@ -122,8 +122,8 @@
           }
           @default {
             <fieldset class="group-field">
-              <legend>{{ form.type === 'FORBID' ? '不能加的加料' : '互斥的加料（只能選一種）' }}</legend>
-              <div class="chip-checks" role="group" [attr.aria-label]="form.type === 'FORBID' ? '不能加的加料' : '互斥的加料'">
+              <legend>{{ form.type === 'FORBID' ? '禁止加入的加料' : '互斥加料（僅可擇一）' }}</legend>
+              <div class="chip-checks" role="group" [attr.aria-label]="form.type === 'FORBID' ? '禁止加入的加料' : '互斥加料'">
                 @for (t of toppings; track t.id) {
                   <label [class.selected]="form.toppingIds.includes(t.id)">
                     <input type="checkbox" [name]="'topping-' + t.id" [checked]="form.toppingIds.includes(t.id)" (change)="form.toppingIds = toggleIn(form.toppingIds, t.id)">
@@ -135,7 +135,7 @@
           }
         }
 
-        <label class="field"><span class="label-line">提示訊息 <small class="muted">點餐時店員會看到，例如「紅萱粉粿限冷飲」</small></span>
+        <label class="field"><span class="label-line">提示訊息 <small class="muted">點餐時將顯示予店員，例如「紅萱粉粿限冷飲」</small></span>
           <input name="message" [(ngModel)]="form.message" maxlength="200" required>
         </label>
         <label class="check-field">
@@ -157,7 +157,7 @@
   <app-modal title="刪除規則" [subtitle]="r.message" [busy]="saving" (dismissed)="cancelDelete()">
     <div class="modal-body">
       @if (formError) { <div class="alert error" role="alert">{{ formError }}</div> }
-      <p>刪除後點餐就不再套用這條規則，而且不能復原。只是暫時不用的話，可以改成「停用」。</p>
+      <p>刪除後點餐將不再套用此規則，且無法復原。如僅需暫時停用，請改為「停用」。</p>
     </div>
     <div class="modal-footer">
       <button type="button" class="button secondary" (click)="cancelDelete()" [disabled]="saving">取消</button>

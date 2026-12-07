@@ -2,6 +2,7 @@ import { Order, isGoods, pickupLabel } from '../../models/pos';
 import { PrintPreviewComponent } from '../print/print-preview.component';
 import { InvoiceInputComponent } from '../../shared/invoice-input.component';
 import { NumpadButtonComponent } from '../../shared/numpad-button.component';
+import { CashPadComponent } from './cash-pad.component';
 import { IconComponent } from '../../shared/icon.component';
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ import { DrinkCardComponent } from '../../drink-card/drink-card.component';
 
 @Component({
   selector: 'app-pos',
-  imports: [NumpadButtonComponent, IconComponent, FormsModule, ModalComponent, MemberSelectorComponent, DrinkCardComponent, InvoiceInputComponent, PrintPreviewComponent],
+  imports: [NumpadButtonComponent, CashPadComponent, IconComponent, FormsModule, ModalComponent, MemberSelectorComponent, DrinkCardComponent, InvoiceInputComponent, PrintPreviewComponent],
   templateUrl: './pos.component.html',
   styleUrl: './pos.component.scss'
 })

@@ -9,8 +9,8 @@ import { HqReportResponse, HqStore } from '../models/hq-report';
 import { AdminInventory, AdminPrep, InventoryForm, MaterialCategories, PrepForm } from '../models/material-admin';
 import { AdminRule, AdminTopping, LiquidSettings, RuleForm, RuleList, ToppingForm } from '../models/hq-menu';
 import { AdminStore, AdminStoreDetail, CityOption, GeocodeResult, NewManager, StoreForm } from '../models/store-admin';
-import { BoardOrder, InvoiceInfo, DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff, CashierState, setBusinessCloseTime } from '../models/pos';
-import { DailyShift, Inventory, RawWastageRequest, WastageSummary } from '../models/store-ops';
+import { InvoiceInfo, DeliveryRoute, MemberUpdate, PosConfig, CancelRequest, CreateOrder, ItemStatus, Member, Menu, Order, OrderSummary, Payment, Rule, Staff, CashierState, setBusinessCloseTime } from '../models/pos';
+import { DailyShift, Inventory, RawWastageRequest, WastageSummary, ShiftHistoryRow } from '../models/store-ops';
 
 // 登入結果存放在 sessionStorage 的名稱：只存 token 與員工顯示資料，不存密碼。
 export const AUTH_STORAGE_KEY = 'qingri.auth';
@@ -26,7 +26,9 @@ export const API_TIMEOUT_MS = 15000;
 /** 飲品售價（總部飲品頁）：null＝這個容量不賣。 */
 export interface ProductPrices { productId: number; name: string; priceM: number | null; priceL: number | null; priceBottle: number | null;
   /** 種類（073）：GOODS＝非飲料商品（購物袋等），只有一個售價（priceM），至少 1 元。 */
-  kind?: 'DRINK' | 'GOODS'; }
+  kind?: 'DRINK' | 'GOODS';
+  /** 分類主打（046）：可以當組合底的飲品，點餐頁會列出「加料＋這杯」的組合。 */
+  main?: boolean; }
 
 @Injectable({ providedIn: 'root' })
 export class PosApiService {
@@ -131,6 +133,10 @@ export class PosApiService {
     return this.wait(this.http.put<{ productId: number; archived: boolean }>(`/api/hq-materials/products/${productId}/state`, { active }, { headers: this.headers }));
   }
   /** 飲品售價（總部）：中杯、大杯、瓶裝；null＝這個容量不賣。 */
+  /** 設定分類主打（只限總部）。 */
+  setProductMain(productId: number, main: boolean): Promise<ProductPrices> {
+    return this.wait(this.http.put<ProductPrices>(`/api/hq-materials/products/${productId}/main`, { main }, { headers: this.headers }));
+  }
   productPrices(productId: number): Promise<ProductPrices> {
     return this.wait(this.http.get<ProductPrices>(`/api/hq-materials/products/${productId}/prices`, { headers: this.headers }));
   }
@@ -217,7 +223,21 @@ export class PosApiService {
     if (params.storeIds?.length) query['storeIds'] = params.storeIds.join(',');
     return this.wait(this.http.get<HqReportResponse>('/api/hq-reports', { headers: this.headers, params: query }));
   }
+  /** 店長的門市營收：和總部報表同格式，後端固定是登入帳號那間店。 */
+  storeReport(params: { mode: 'day' | 'month' | 'range'; date?: string; from?: string; to?: string; year?: number; month?: number }): Promise<HqReportResponse> {
+    const query: Record<string, string> = { mode: params.mode };
+    if (params.date) query['date'] = params.date;
+    if (params.from) query['from'] = params.from;
+    if (params.to) query['to'] = params.to;
+    if (params.year !== undefined) query['year'] = String(params.year);
+    if (params.month !== undefined) query['month'] = String(params.month);
+    return this.wait(this.http.get<HqReportResponse>('/api/store-reports', { headers: this.headers, params: query }));
+  }
   shift(date: string): Promise<DailyShift> { return this.wait(this.http.get<DailyShift>(`/api/daily-shifts/${date}`, { headers: this.headers })); }
+  /** 店長的對帳紀錄：某個月（YYYY-MM）每一天的班次，新的在前。 */
+  shiftHistory(month: string): Promise<ShiftHistoryRow[]> {
+    return this.wait(this.http.get<ShiftHistoryRow[]>('/api/daily-shifts/history', { headers: this.headers, params: { month } }));
+  }
   reconcileCash(date: string, countedCash: number, diffReason: string): Promise<DailyShift> {
     return this.wait(this.http.post<DailyShift>(`/api/daily-shifts/${date}/reconcile`, { countedCash, diffReason }, { headers: this.headers }));
   }
@@ -231,7 +251,6 @@ export class PosApiService {
   }
   orders(date: string): Promise<OrderSummary[]> { return this.wait(this.http.get<OrderSummary[]>('/api/orders', { headers: this.headers, params: { date } })); }
   /** 製作區畫面（071）：今天最近的訂單和每杯內容，新的在前；只讀。 */
-  board(limit = 24): Promise<BoardOrder[]> { return this.wait(this.http.get<BoardOrder[]>('/api/orders/board', { headers: this.headers, params: { limit } })); }
   order(id: number): Promise<Order> { return this.wait(this.http.get<Order>(`/api/orders/${id}`, { headers: this.headers })); }
   create(request: CreateOrder): Promise<Order> { return this.wait(this.http.post<Order>('/api/orders', request, { headers: this.headers })); }
   /** 已收款、還沒完成的訂單直接完成（結帳就完成以前留下來的）。 */

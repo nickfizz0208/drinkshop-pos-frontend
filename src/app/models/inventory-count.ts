@@ -50,7 +50,7 @@ export interface CountHistory { enabled: boolean; rows: CountRow[]; }
 
 /**
  * 帳面異動紀錄（GET /api/inventory-movements，068，只限店長）：帳面每次變動一筆，新的在前。
- * type：WITHDRAW 取料、WITHDRAW_VOID 取料作廢、PURCHASE_RECEIVE 進貨收貨、COUNT 盤點校正、MANUAL_SET／MANUAL_DEDUCT 手動。
+ * type：WITHDRAW 取料、WITHDRAW_VOID 取料作廢、PURCHASE_RECEIVE 進貨收貨、COUNT 盤點校正、MANUAL_SET／MANUAL_DEDUCT 手動、WASTAGE 報廢（倉庫，074）。
  * 帳面可以是負數＝帳面不足（實際拿的比帳面多，通常是漏收貨或盤點數錯）。
  */
 export interface InventoryMovement {

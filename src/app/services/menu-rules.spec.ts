@@ -13,6 +13,14 @@ describe('點餐規則與金額', () => {
     expect(unitCents({ ...milkTea, category: '鮮奶' }, sel([1]), toppings)).toBe(4000);
     expect(unitCents(PREVIEW_MENU.products[0], sel([1]), toppings)).toBe(3500); // 茶類照原價
   });
+  it('客製價格差（075）：每份都算，最多折到 0 元', () => {
+    const milkTea = PREVIEW_MENU.products[2];                     // 經典奶茶 40
+    const options = [{ option_id: 10, name: '環保杯', price_delta: -5 }, { option_id: 12, name: '大折扣', price_delta: -100 }, { option_id: 1, name: '加酸' }];
+    const sel = (ids: number[]) => ({ ...initialSelection(), toppingIds: [], optionIds: ids });
+    expect(unitCents(milkTea, sel([10]), [], options)).toBe(3500);
+    expect(unitCents(milkTea, sel([10, 1]), [], options)).toBe(3500);
+    expect(unitCents(milkTea, sel([12]), [], options)).toBe(0);
+  });
   it('預設 5 分糖、少冰', () => {
     expect(initialSelection().sugar).toBe('S5'); expect(initialSelection().tempIce).toBe('LESS');
   });

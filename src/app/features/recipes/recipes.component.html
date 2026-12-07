@@ -70,11 +70,11 @@
             <span class="portion-unit" [title]="unitText(material)">{{ unitText(material) }}</span>
         @if (isHq) {
         @if (liquidByIce) {
-        <label class="liquid-check" title="勾了的材料照冰量表算用量；好幾項時照份數比例分（例如拿鐵的茶湯、鮮奶）">
+        <label class="liquid-check" title="勾選之材料依冰量表計算用量；多項材料時依份數比例分配（例如拿鐵的茶湯與鮮奶）">
           <input type="checkbox" [name]="'liquid-' + material.kind + material.id" [(ngModel)]="material.liquid"> 隨冰量
         </label>
         @if (material.liquid && !material.unitSize) {
-        <small class="liquid-warn">還沒填每單位大小，會照固定份數扣</small>
+        <small class="liquid-warn">尚未填寫每單位大小，將依固定份數扣除</small>
         }
         }
         <button type="button" class="button secondary small remove-btn" [disabled]="saving"
@@ -111,14 +111,28 @@
       @for (size of visiblePriceSizes; track size.key) {
       <label class="field">{{ size.label }}
         <span class="price-input"><span aria-hidden="true">$</span><input type="number" min="0" max="999999" step="1" inputmode="numeric"
-          [name]="'price-' + size.key" [(ngModel)]="prices[size.key]" placeholder="不賣"></span>
+          [name]="'price-' + size.key" [(ngModel)]="prices[size.key]" placeholder="不販售"></span>
       </label>
       }
     </div>
-    <small class="muted">@if (priceIsGoods) { 這是商品（不是飲料）：依限塑規定購物袋不得免費提供，售價至少 1 元。 } @else { 空白＝這個容量不賣，至少要賣一種。 }改價只影響之後的新訂單，舊訂單照當時的價格。</small>
+    <small class="muted">@if (priceIsGoods) { 此為商品（非飲品）：依限塑規定，購物袋不得免費提供，售價至少 1 元。 } @else { 留空＝此容量不販售，至少須販售一種容量。 }價格調整僅影響日後新訂單，既有訂單依當時價格計算。</small>
     } @else if (priceError) { <p class="alert error">{{ priceError }}</p> }
     @else { <small class="muted">正在讀取售價…</small> }
   </fieldset>
+  @if (!priceIsGoods) {
+  <fieldset class="state-field" [disabled]="saving || form.main === null">
+    <legend>分類主打</legend>
+    <div class="state-options" role="radiogroup" aria-label="分類主打">
+      <label [class.selected]="form.main === true">
+        <input type="radio" name="productMain" [checked]="form.main === true" (change)="form.main = true"> 是
+      </label>
+      <label [class.selected]="form.main === false">
+        <input type="radio" name="productMain" [checked]="form.main === false" (change)="form.main = false"> 否
+      </label>
+    </div>
+    <small class="muted">分類主打可作為組合基底：點餐頁將另列「加料＋本品」之組合，例如珍珠＋奶茶＝珍珠奶茶。</small>
+  </fieldset>
+  }
   <fieldset class="state-field" [disabled]="saving">
     <legend>狀態</legend>
     <div class="state-options" role="radiogroup" aria-label="狀態">
@@ -130,8 +144,8 @@
       </label>
     </div>
     <small class="muted">
-      @if (form.archived) { 不賣了：每間店的點餐頁都不會出現，也不出現在售完管理頁；配方頁要按「顯示封存」才看得到。 }
-      @else { 每間店都可以賣；要不要售完、售完由各店在售完管理頁決定。 }
+      @if (form.archived) { 停止販售：各分店點餐頁及售完管理頁皆不顯示；配方頁須點選「顯示封存」方可檢視。 }
+      @else { 各分店皆可販售；是否售完由各分店於售完管理頁設定。 }
     </small>
   </fieldset>
   }
@@ -163,7 +177,7 @@
 <app-modal [closeOnBackdrop]="false" title="冰量表" subtitle="飲品配方・全店共用" [busy]="liquidSaving" (dismissed)="closeLiquid()">
   <form class="modal-body liquid-form" (ngSubmit)="saveLiquid()">
     @if (liquidError) { <p class="alert error" role="alert">{{ liquidError }}</p> }
-    <p class="muted liquid-intro">每種冰量一杯的液體總量（毫升）。配方裡勾「隨冰量」的材料照這裡算，好幾項（例如拿鐵的茶湯、鮮奶）就照配方份數的比例分，再用原料、半成品的「每單位大小」換回它們自己的單位（公克當毫升算）。沒填的冰量、或材料沒填大小，就照配方原本的份數。每份加料扣多少，在加料頁各自設定。</p>
+    <p class="muted liquid-intro">每種冰量一杯的液體總量（毫升）。配方中勾選「隨冰量」之材料依此計算；多項材料（例如拿鐵的茶湯與鮮奶）依配方份數比例分配，再依原料、半成品之「每單位大小」換算回各自單位（公克視同毫升）。未填寫之冰量或未設定大小之材料，依配方原份數計算。每份加料之扣除量請於加料頁個別設定。</p>
     @if (liquidLoading) {
     <p role="status">正在載入…</p>
     } @else {

@@ -37,7 +37,7 @@
   <label class="only-stopped"><input type="checkbox" [(ngModel)]="state.editingCategories" [disabled]="ui.busy">修改分類</label>
   }
 </div>
-@if (state.editingCategories) { <p class="hint">在每一項右邊選擇或輸入分類，離開欄位就會儲存；清空＝未分類。輸入新的名稱就會多一個分類。</p> }
+@if (state.editingCategories) { <p class="hint">請於各項目右側選擇或輸入分類，離開欄位後即自動儲存；清空＝未分類。輸入新名稱將新增分類。</p> }
 @if (state.search.trim()) { <p class="hint">搜尋「{{ state.search.trim() }}」：顯示{{ kindLabel }}的所有分類。</p> }
 
 <section class="panel" [attr.aria-label]="kindLabel + '清單'">
@@ -54,8 +54,8 @@
           @if (r.note) { <small>{{ r.note }}</small> }
           @if (r.kind === 'inventory' || r.kind === 'prep') {
           @if (r.affects.length) {
-          <small class="affects" [class.on]="r.checked"><b>{{ r.checked ? '一起售完：' : '售完後一起售完：' }}</b>{{ r.affects.join('、') }}</small>
-          } @else { <small>沒有飲品或加料用到，售完不影響點餐</small> }
+          <small class="affects" [class.on]="r.checked"><b>{{ r.checked ? '連動售完：' : '售完後將連動售完：' }}</b>{{ r.affects.join('、') }}</small>
+          } @else { <small>未被任何飲品或加料使用，售完不影響點餐</small> }
           }
         </span>
       </label>
@@ -66,11 +66,11 @@
       }
       <!-- 售完的項目：選今日售完（明天自動恢復）或永久售完（要手動恢復） -->
       @if (r.checked) {
-      <span class="duration" role="group" [attr.aria-label]="r.name + ' 售完多久'">
+      <span class="duration" role="group" [attr.aria-label]="r.name + ' 售完期間'">
         <button type="button" [class.selected]="r.todayOnly" [attr.aria-pressed]="r.todayOnly" [disabled]="!state.canEdit || ui.busy"
-          (click)="state.setTodayOnly(r.kind, r.id, true)" title="今日售完：明天自動恢復販售">今日</button>
+          (click)="state.setTodayOnly(r.kind, r.id, true)" title="今日售完：次日自動恢復販售">今日</button>
         <button type="button" [class.selected]="!r.todayOnly" [attr.aria-pressed]="!r.todayOnly" [disabled]="!state.canEdit || ui.busy"
-          (click)="state.setTodayOnly(r.kind, r.id, false)" title="永久售完：要回來取消勾選才會恢復">永久</button>
+          (click)="state.setTodayOnly(r.kind, r.id, false)" title="永久售完：須手動取消勾選方可恢復">永久</button>
       </span>
       } @else {
       <span class="tag" [class.off]="r.state !== 'on'">{{ stateLabel(r) }}</span>
@@ -78,7 +78,7 @@
     </li>
     }
   </ul>
-  } @empty { <p class="empty">{{ state.onlyStopped ? '這裡沒有售完的品項。' : '沒有符合的品項。' }}</p> }
+  } @empty { <p class="empty">{{ state.onlyStopped ? '目前無售完品項。' : '無符合條件的品項。' }}</p> }
 </section>
 <datalist id="sale-categories-inventory">@for (c of state.categoriesOf('inventory'); track c) { @if (c !== '未分類') { <option [value]="c"></option> } }</datalist>
 <datalist id="sale-categories-prep">@for (c of state.categoriesOf('prep'); track c) { @if (c !== '未分類') { <option [value]="c"></option> } }</datalist>
@@ -104,7 +104,7 @@
     @if (pv.linkedStop.length) { <h3 class="confirm-title">因原物料一起售完</h3><p class="linked-list">{{ pv.linkedStop.join('、') }}</p> }
     @if (pv.linkedResume.length) { <h3 class="confirm-title">因原物料恢復而恢復販售</h3><p>{{ pv.linkedResume.join('、') }}</p> }
     }
-    <p class="muted small-copy">售完的飲品在點餐頁會標記為售完，售完的加料會隱藏。今日售完明天會自動恢復販售；永久售完要回來取消勾選才會恢復。送單時會再次檢查飲品與加料的販售狀態。</p>
+    <p class="muted small-copy">售完的飲品在點餐頁會標記為售完，售完的加料會隱藏。今日售完將於次日自動恢復販售；永久售完須手動取消勾選方可恢復。送單時會再次檢查飲品與加料的販售狀態。</p>
   </div>
   <div class="modal-footer"><button type="button" class="button secondary" [disabled]="ui.busy"
       (click)="state.closeConfirm()">返回修改</button><button type="button" class="button primary" [disabled]="ui.busy"

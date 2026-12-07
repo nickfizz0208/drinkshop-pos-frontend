@@ -52,8 +52,8 @@
           <td class="mono">{{ s.username }}</td>
           <td><span class="level" [class.shared]="shared(s.level)" [class.trainee]="s.level === 'TRAINEE'">{{
               levelName(s.level) }}</span></td>
-          <td>@if (shared(s.level)) { <span class="muted">不用</span> } @else if (s.clockPinSet) { 已設定 } @else { <span
-              class="warn">還沒設定</span> }</td>
+          <td>@if (shared(s.level)) { <span class="muted">不適用</span> } @else if (s.clockPinSet) { 已設定 } @else { <span
+              class="warn">尚未設定</span> }</td>
           <td class="muted when">{{ s.createdAt }}</td>
           <td class="ops">
             <!-- POS 前台、後台帳號（總部建分店時一起建）只能重設密碼 -->
@@ -67,19 +67,19 @@
               [disabled]="busy">停用</button> }
             @else { <button type="button" class="text-button" (click)="restore(s)"
               [disabled]="busy || s.level === 'TRAINEE'"
-              [title]="s.level === 'TRAINEE' ? '新進帳號請先改成店員再恢復' : ''">恢復</button> }
+              [title]="s.level === 'TRAINEE' ? '新進帳號請先變更為店員後再恢復' : ''">恢復</button> }
             }
           </td>
         </tr>
         } @empty {
         <tr>
-          <td colspan="6" class="empty">{{ loading ? '讀取中…' : '還沒有員工帳號。' }}</td>
+          <td colspan="6" class="empty">{{ loading ? '讀取中…' : '尚無員工帳號。' }}</td>
         </tr>
         }
       </tbody>
     </table>
   </div>
-  @if (hasTrainee) { <p class="muted foot">「新進」等級已停用，請按「編輯」改成店員。</p> }
+  @if (hasTrainee) { <p class="muted foot">「新進」等級已停用，請點選「編輯」變更為店員。</p> }
 </section>
 
 @if (form; as f) {
@@ -94,20 +94,20 @@
     <label class="field">帳號 <input maxlength="30" [(ngModel)]="f.username" autocomplete="off"
         placeholder="3～30 碼英文、數字或 _ . -"></label>
     <label class="field">初始密碼 <input type="password" maxlength="64" [(ngModel)]="f.password" autocomplete="new-password"
-        placeholder="8 字以上，要有英文和數字"></label>
-    <p class="hint">員工第一次登入後，需至「打卡」頁設定打卡密碼。</p>
+        placeholder="8 字以上，須包含英文及數字"></label>
+    <p class="hint">員工首次登入後，需至「打卡」頁設定打卡密碼。</p>
     }
     @case ('edit') {
     <label class="field">姓名 <input maxlength="50" [(ngModel)]="f.name"></label>
-    @if (f.row.level === 'TRAINEE') { <p class="hint">「新進」等級已經不用了，儲存後會改成店員。</p> }
+    @if (f.row.level === 'TRAINEE') { <p class="hint">「新進」等級已停用，儲存後將變更為店員。</p> }
     }
     @case ('password') {
     <label class="field">新密碼 <input type="password" maxlength="64" [(ngModel)]="f.password" autocomplete="new-password"
-        placeholder="8 字以上，要有英文和數字"></label>
-    <p class="hint">打卡密碼不受影響。請將新密碼交給員工，員工可以在登入後再次修改。</p>
+        placeholder="8 字以上，須包含英文及數字"></label>
+    <p class="hint">打卡密碼不受影響。請將新密碼交付員工，員工可於登入後自行修改。</p>
     }
     @case ('pin') {
-    <p>重設後將會清除 <strong>{{ f.row.name }}</strong> 的打卡密碼。<br>清除後要由 <strong>{{ f.row.name }}</strong> 登入帳號，至「打卡」頁面重新設定。<br>重設後請務必提醒員工設定新密碼，避免影響正常作業。</p>
+    <p>重設後將會清除 <strong>{{ f.row.name }}</strong> 的打卡密碼。<br>清除後須由 <strong>{{ f.row.name }}</strong> 登入帳號，至「打卡」頁面重新設定。<br>重設後請務必提醒員工設定新密碼，避免影響正常作業。</p>
     <label class="field">重設原因 <input maxlength="100" [(ngModel)]="f.reason" placeholder="例如：忘記打卡密碼"></label>
     }
     @case ('deactivate') {

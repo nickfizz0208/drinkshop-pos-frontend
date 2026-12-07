@@ -44,7 +44,7 @@ export class OrdersStateService {
   cancelTarget: { order: Order; item: OrderItem | null } | null = null;
   cancelReason = '';
   cancelReasonChoice = '';
-  readonly cancelReasonOptions = ['配料不足', '茶湯不足（茶沒了）', '顧客取消', '顧客未取餐', '點餐／輸入錯誤', '製作錯誤', '飲品打翻', '其他'];
+  readonly cancelReasonOptions = ['配料不足', '茶湯不足', '顧客取消', '顧客未取餐', '點餐／輸入錯誤', '製作錯誤', '飲品打翻', '其他'];
   refundConfirmed = false;
   photoItem: OrderItem | null = null;
   photoFile: File | null = null;
@@ -87,7 +87,7 @@ export class OrdersStateService {
     this.orderLoading = false;
   }
   get emptyOrdersTitle(): string {
-    return this.orderTab === 'active' ? '目前沒有未完成的訂單。' : '這一天還沒有訂單。';
+    return this.orderTab === 'active' ? '目前沒有未完成的訂單。' : '本日尚無訂單。';
   }
   get hasMadeItems(): boolean {
     if (!this.cancelTarget) return false;

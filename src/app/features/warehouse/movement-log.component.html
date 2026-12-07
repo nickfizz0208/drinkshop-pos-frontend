@@ -15,11 +15,11 @@
     }
   </div>
   @if (item) {
-  <p class="item-filter">只看 <strong>{{ item.name }}</strong> <button type="button" class="text-button" (click)="clearItem()">看全部原料</button></p>
+  <p class="item-filter">僅顯示 <strong>{{ item.name }}</strong> <button type="button" class="text-button" (click)="clearItem()">看全部原料</button></p>
   }
 
   @if (error) { <p class="alert error" role="alert">{{ error }}</p> }
-  @if (rows.length >= maxRows) { <p class="alert warning" role="status">筆數太多，只顯示最新的 {{ maxRows }} 筆，請縮短日期或篩選類型。</p> }
+  @if (rows.length >= maxRows) { <p class="alert warning" role="status">資料筆數過多，僅顯示最新 {{ maxRows }} 筆，請縮短日期範圍或篩選類型。</p> }
 
   <div class="table-scroll">
     <table class="log-table">
@@ -31,7 +31,7 @@
         <tr>
           <td class="when">{{ m.at }}</td>
           <td class="name">@if (item) { {{ m.inventoryName }} } @else {
-            <button type="button" class="link" (click)="pickItem(m)" [title]="'只看 ' + m.inventoryName">{{ m.inventoryName }}</button> }</td>
+            <button type="button" class="link" (click)="pickItem(m)" [title]="'僅顯示 ' + m.inventoryName">{{ m.inventoryName }}</button> }</td>
           <td><span class="type" [attr.data-type]="m.type">{{ m.typeLabel }}</span>@if (m.refId) { <small class="muted"> #{{ m.refId }}</small> }</td>
           <td class="num"><span [class.minus]="m.qtyChange < 0" [class.plus]="m.qtyChange > 0">{{ signed(m.qtyChange, m) }}</span></td>
           <td class="num"><span [class.minus]="m.bookAfter < 0">{{ q(m.bookAfter, m) }}</span></td>
@@ -39,12 +39,12 @@
           <td class="note">{{ m.note }}</td>
         </tr>
         } @empty {
-        <tr><td colspan="7" class="empty">{{ loading ? '讀取中…' : '這段期間沒有帳面異動。' }}</td></tr>
+        <tr><td colspan="7" class="empty">{{ loading ? '讀取中…' : '此期間無帳面異動。' }}</td></tr>
         }
       </tbody>
     </table>
   </div>
   @if (item && visibleRows.length) {
-  <p class="foot muted">這段期間 {{ item.name }} 合計變動 {{ signed(totalChange, visibleRows[0]) }}。</p>
+  <p class="foot muted">此期間 {{ item.name }} 合計變動 {{ signed(totalChange, visibleRows[0]) }}。</p>
   }
 </section>

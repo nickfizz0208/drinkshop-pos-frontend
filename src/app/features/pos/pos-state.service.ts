@@ -5,7 +5,7 @@ import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
-import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel, isGoods } from '../../models/pos';
+import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel, isGoods, optionFitsSize } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from '../orders/orders-state.service';
@@ -84,6 +84,8 @@ export class PosStateService {
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
+  /** 結帳視窗左半邊的現金鍵盤：按「鍵盤」按鈕才出現，每次開結帳都先收起來。 */
+  cashPadOpen = false;
   /** 結帳的發票選擇（072，模擬）。 */
   invoice: InvoiceDraft = emptyInvoice();
   /**
@@ -149,7 +151,7 @@ export class PosStateService {
     const free = this.freeToppingId;
     return free === null ? '' : (this.menu.toppings.find(t => t.topping_id === free)?.name ?? '') + '首份免費';
   }
-  get selectedUnitCents(): number { return this.product ? unitCents(this.product, this.selection, this.menu.toppings) : 0; }
+  get selectedUnitCents(): number { return this.product ? unitCents(this.product, this.selection, this.menu.toppings, this.options) : 0; }
   get validCustomizerQuantity(): boolean {
     const { qty } = this.selection;
     return Number.isInteger(qty) && qty >= 1 && qty <= 100;
@@ -180,6 +182,13 @@ export class PosStateService {
     this.selection = result.selection; this.blocked = result.blocked; this.locked = result.locked;
     this.tempIceLocked = tempIceLocks(this.product, this.selection, this.rules);
     this.adjustment = result.notices.join(' ');
+    // 換容量後不能用的客製（075，例如回購瓶只限瓶裝）自動拿掉
+    const dropped = this.selection.optionIds.filter(id => { const o = this.options.find(x => x.option_id === id); return !!o && !optionFitsSize(o, this.selection.size); });
+    if (dropped.length) {
+      this.selection = { ...this.selection, optionIds: this.selection.optionIds.filter(id => !dropped.includes(id)) };
+      const names = [...new Set(dropped)].map(id => this.options.find(o => o.option_id === id)?.name).join('、');
+      this.adjustment = [this.adjustment, `${names}不適用於此容量，已自動移除。`].filter(Boolean).join(' ');
+    }
   }
   choose(field: 'size' | 'tempIce' | 'sugar', value: string): void {
     this.selection = { ...this.selection, [field]: value }; this.normalize();
@@ -191,8 +200,8 @@ export class PosStateService {
     if (this.blocked[id]) return this.blocked[id];
     // 每種加料的上限記在資料庫（topping.max_qty）；一杯全部加起來最多 5 份
     const max = toppingMax(this.menu.toppings.find(t => t.topping_id === id));
-    if (this.toppingCount(id) >= max) return `這種加料最多加 ${max} 份`;
-    if (this.selection.toppingIds.length >= MAX_TOPPINGS_PER_CUP) return `一杯最多加 ${MAX_TOPPINGS_PER_CUP} 份加料`;
+    if (this.toppingCount(id) >= max) return `此加料最多可加 ${max} 份`;
+    if (this.selection.toppingIds.length >= MAX_TOPPINGS_PER_CUP) return `每杯最多可加 ${MAX_TOPPINGS_PER_CUP} 份加料`;
     const kinds = new Set(this.selection.toppingIds).size;
     const limit = this.product ? toppingLimitRule(this.product, this.selection, this.rules) : null;
     if (limit && !this.selection.toppingIds.includes(id) && kinds >= limit.action_json.maxDistinct!) return limit.message;
@@ -254,7 +263,7 @@ export class PosStateService {
       if (this.cart.length >= 100) { this.ui.error = '每張訂單最多 100 筆明細。'; return; }
       // 商品只有一個售價：用它有賣的那個容量計價；溫度甜度只是送單格式需要，後端不檢查
       const selection = { size: sizesOf(product)[0] ?? 'M', tempIce: 'ROOM' as TempIce, sugar: 'NONE' as Sugar, qty: 1, toppingIds: [], optionIds: [], note: '' };
-      this.cart = [...this.cart, { ...selection, key: crypto.randomUUID(), product, unitCents: unitCents(product, selection, this.menu.toppings) }];
+      this.cart = [...this.cart, { ...selection, key: crypto.randomUUID(), product, unitCents: unitCents(product, selection, this.menu.toppings, this.options) }];
     }
     this.ui.notice = `已加入「${product.name}」。`; this.lastOrder = null;
   }
@@ -269,15 +278,30 @@ export class PosStateService {
   // ---- 客製選項（041）：不用錢、沒有衝突，只有每種的份數上限（custom_option.max_qty，預設 1） ----
   /** 菜單上的客製選項（舊後端沒有就是空的）。 */
   get options(): CustomOption[] { return this.menu.options ?? []; }
+  /** 這杯目前容量能選的客製（075：例如環保杯只限中杯、大杯）。 */
+  get visibleOptions(): CustomOption[] { return this.options.filter(o => optionFitsSize(o, this.selection.size)); }
+  /** 這杯選的客製合計價格差，例如「−5」；都不加價就是空字串。 */
+  get selectedOptionsDeltaText(): string {
+    const d = this.selection.optionIds.reduce((sum, id) => sum + (this.options.find(o => o.option_id === id)?.price_delta ?? 0), 0);
+    return d === 0 ? '' : (d < 0 ? '−' : '+') + money(Math.abs(d));
+  }
+  /** 客製按鈕上的金額：不加價／−5／+10。 */
+  optionPriceText(option: CustomOption): string {
+    const d = option.price_delta ?? 0;
+    return d === 0 ? '不加價' : (d < 0 ? '−' : '+') + money(Math.abs(d));
+  }
   optionCount(id: number): number { return this.selection.optionIds.filter(o => o === id).length; }
   /** 這個客製選項現在不能再選的原因；空字串＝可以選。 */
   optionReason(id: number): string {
     const max = this.options.find(o => o.option_id === id)?.max_qty ?? 1;
-    return this.optionCount(id) >= max ? (max === 1 ? '已經加入' : `最多 ${max} 份`) : '';
+    return this.optionCount(id) >= max ? (max === 1 ? '已加入' : `最多 ${max} 份`) : '';
   }
   addOption(id: number): void {
     if (this.optionReason(id)) return;
-    this.selection = { ...this.selection, optionIds: [...this.selection.optionIds, id] };
+    // 同一組（075，例如「自備容器」的環保杯、回購瓶）一杯只能選一個：選新的就換掉舊的
+    const group = this.options.find(o => o.option_id === id)?.option_group;
+    const kept = group ? this.selection.optionIds.filter(x => this.options.find(o => o.option_id === x)?.option_group !== group) : this.selection.optionIds;
+    this.selection = { ...this.selection, optionIds: [...kept, id] };
   }
   removeOption(id: number): void {
     const index = this.selection.optionIds.lastIndexOf(id);
@@ -298,7 +322,7 @@ export class PosStateService {
   openCheckout(): void {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }
-    this.ui.modalError = ''; this.checkoutOpen = true;
+    this.ui.modalError = ''; this.checkoutOpen = true; this.cashPadOpen = false;
     this.scheduling = this.pendingReservationStamp !== null;
     this.scheduledDate = this.pendingReservationStamp?.slice(0, 10) ?? '';
     this.scheduledTime = this.pendingReservationStamp?.slice(11) ?? '';
@@ -365,7 +389,7 @@ export class PosStateService {
     this.ui.modalError = '';
     // POS 前台：開班中要先選收銀員（070）；重送同一張單不擋
     if (!this.pending && this.api.staff()?.level === 'POS' && this.cashiers.missing) {
-      this.ui.modalError = '請先按上方「收銀員」選目前收銀的人，再結帳。'; return;
+      this.ui.modalError = '請先點選上方「收銀員」指定目前收銀人員，再進行結帳。'; return;
     }
     const retrying = this.pending !== null;
     if (!this.pending) {

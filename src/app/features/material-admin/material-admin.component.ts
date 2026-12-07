@@ -137,13 +137,13 @@ export class MaterialAdminComponent implements OnInit {
     if (item.usedInRecipes) parts.push(`${item.usedInRecipes} 個飲品`);
     if (item.usedInPreps) parts.push(`${item.usedInPreps} 個半成品`);
     if (item.usedInToppings) parts.push(`${item.usedInToppings} 個加料`);
-    return parts.length ? parts.join('、') : '沒有用到';
+    return parts.length ? parts.join('、') : '未被使用';
   }
 
   /** 編輯視窗標題旁的小字：有被用到才顯示，例如「用在 1 個加料，修改會影響每間店。」 */
   usageNote(item: { usedInPreps: number; usedInRecipes: number; usedInToppings: number } | null): string {
     if (!item || item.usedInPreps + item.usedInRecipes + item.usedInToppings === 0) return '';
-    return `用在 ${this.usage(item)}，修改會影響每間店。`;
+    return `使用於 ${this.usage(item)}，修改將影響所有分店。`;
   }
 
   packText(i: AdminInventory): string {
@@ -156,7 +156,7 @@ export class MaterialAdminComponent implements OnInit {
   }
 
   ingredientText(p: AdminPrep): string {
-    if (!p.ingredients.length) return '（還沒設定材料）';
+    if (!p.ingredients.length) return '（尚未設定材料）';
     return p.ingredients.map(l => `${l.name} ${Number(l.qty)}${l.unit}${l.link ? '' : '（不連動）'}`).join('、');
   }
 
@@ -189,13 +189,13 @@ export class MaterialAdminComponent implements OnInit {
     const f = this.inventoryForm;
     const text = (v: string | null) => (v ?? '').trim() || null;
     const num = (v: number | null) => (v === null || v === undefined || String(v) === '' ? null : Number(v));
-    if (!f.name.trim()) return '請填原料名稱';
-    if (!f.baseUnit.trim()) return '請填基本單位';
+    if (!f.name.trim()) return '請填寫原料名稱';
+    if (!f.baseUnit.trim()) return '請填寫基本單位';
     const packUnit = text(f.packUnit), perPack = num(f.perPack);
-    if ((packUnit === null) !== (perPack === null)) return '包裝單位和每包數量要一起填，或一起留空';
-    if (perPack !== null && perPack <= 0) return '每包數量要大於 0';
+    if ((packUnit === null) !== (perPack === null)) return '包裝單位與每包數量須同時填寫或同時留空';
+    if (perPack !== null && perPack <= 0) return '每包數量須大於 0';
     const unitCost = num(f.unitCost);
-    if (unitCost !== null && unitCost < 0) return '成本不能是負的';
+    if (unitCost !== null && unitCost < 0) return '成本不可為負數';
     const size = this.sizePayload(f.unitSize, f.unitSizeUnit);
     if (typeof size === 'string') return size;
     return { name: f.name.trim(), category: text(f.category), baseUnit: f.baseUnit.trim(), unitNote: text(f.unitNote), ...size, packUnit, perPack,
@@ -286,7 +286,7 @@ export class MaterialAdminComponent implements OnInit {
   private sizePayload(size: number | null, unit: SizeUnit | null): { unitSize: number | null; unitSizeUnit: SizeUnit | null } | string {
     if (size === null || size === undefined || String(size) === '') return { unitSize: null, unitSizeUnit: null };
     const n = Number(size);
-    if (!(n > 0)) return '每單位大小要大於 0';
+    if (!(n > 0)) return '每單位大小須大於 0';
     if (Math.round(n * 1000) / 1000 !== n) return '每單位大小最多小數 3 位';
     return { unitSize: n, unitSizeUnit: unit ?? 'g' };
   }
@@ -301,24 +301,24 @@ export class MaterialAdminComponent implements OnInit {
 
   private prepPayload(): PrepForm | string {
     const f = this.prepForm;
-    if (!f.name.trim()) return '請填半成品名稱';
+    if (!f.name.trim()) return '請填寫半成品名稱';
     if (f.name.trim().length > 30) return '半成品名稱最多 30 字';
     if ((f.unitNote ?? '').trim().length > 50) return '單位備註最多 50 字';
     if (this.lines.length > 30) return '材料最多 30 項';
     const ingredients: PrepForm['ingredients'] = [];
     for (const l of this.lines) {
       const name = this.lineName(l.key);
-      if (!l.key) return '有一列材料還沒選';
+      if (!l.key) return '尚有材料欄位未選擇';
       const qty = Number(l.qty);
-      if (l.qty === null || String(l.qty) === '' || !(qty > 0)) return `「${name}」的用量要大於 0`;
+      if (l.qty === null || String(l.qty) === '' || !(qty > 0)) return `「${name}」的用量須大於 0`;
       if (qty < 0.001) return `「${name}」的用量最少 0.001`;
       if (Math.round(qty * 1000) / 1000 !== qty) return `「${name}」的用量最多小數 3 位`;
-      if (qty >= 1e8) return `「${name}」的用量太大`;
+      if (qty >= 1e8) return `「${name}」的用量超出上限`;
       const id = Number(l.key.slice(2));
       ingredients.push({ inventoryId: l.key.startsWith('i:') ? id : null, subPrepId: l.key.startsWith('p:') ? id : null, qty, link: l.link });
     }
     const keys = this.lines.map(l => l.key);
-    if (new Set(keys).size !== keys.length) return '同一個材料不能列兩次';
+    if (new Set(keys).size !== keys.length) return '同一材料不可重複列出';
     const text = (v: string | null) => (v ?? '').trim() || null;
     const size = this.sizePayload(f.unitSize, f.unitSizeUnit);
     if (typeof size === 'string') return size;

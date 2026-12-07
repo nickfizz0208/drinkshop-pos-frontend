@@ -13,7 +13,7 @@
       <output class="numpad-value" [class.empty]="value === ''">{{ value === '' ? (r.mode === 'phone' ? '尚未輸入' : '0') : value }}</output>
       <p class="numpad-hint">{{ error || rangeHint }}</p>
       @if (r.quickCash && r.exact !== null) {
-      <p class="numpad-cash">應收 {{ money(r.exact) }}@if (change !== null) { ・{{ change >= 0 ? '找零 ' + money(change) : '還差 ' + money(-change) }} }</p>
+      <p class="numpad-cash">應收 {{ money(r.exact) }}@if (change !== null) { ・{{ change >= 0 ? '找零 ' + money(change) : '尚差 ' + money(-change) }} }</p>
       }
     </div>
 

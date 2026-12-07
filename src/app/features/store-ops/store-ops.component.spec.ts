@@ -65,8 +65,16 @@ describe('原料報廢回報（隔離 API，不連共用庫）', () => {
       const saved = JSON.parse(sessionStorage.getItem('qingri.raw-review.5')!);
       expect(saved.request).toEqual(request); api.inventories.and.rejectWith(new Error('reload failed')); return material;
     });
-    await state.submitRaw(); expect(api.rawWastage).toHaveBeenCalledWith({ inventoryId: 1, wastageQty: 2, reason: '打翻' });
+    await state.submitRaw(); expect(api.rawWastage).toHaveBeenCalledWith({ inventoryId: 1, wastageQty: 2, reason: '打翻', fromWarehouse: false });
     expect(state.error).toContain('操作已完成'); expect(state.rawReview).toBeNull(); expect(sessionStorage.getItem('qingri.raw-review.5')).toBeNull();
+  });
+  it('勾「從倉庫拿」才送 fromWarehouse=true（074，會扣帳面）；送出後取消勾選', async () => {
+    await state.load(); state.rawFromWarehouse = true; fillRaw();
+    expect(state.rawConfirm?.request.fromWarehouse).toBeTrue();
+    api.rawWastage.and.resolveTo(material);
+    await state.submitRaw();
+    expect(api.rawWastage).toHaveBeenCalledWith({ inventoryId: 1, wastageQty: 2, reason: '打翻', fromWarehouse: true });
+    expect(state.rawFromWarehouse).toBeFalse();
   });
   it('瀏覽器不能保存待核對標記時絕不送出原料 POST', async () => {
     await state.load(); fillRaw(); spyOn(Storage.prototype, 'setItem').and.throwError('blocked');

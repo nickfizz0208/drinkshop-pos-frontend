@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ToppingAdminComponent } from './topping-admin.component';
 import { PosApiService } from '../../services/pos-api.service';
 import { AdminTopping } from '../../models/hq-menu';
+import { OptionAdminApiService } from '../../services/option-admin-api.service';
 
 const topping = (id: number, name: string, onSale = true): AdminTopping => ({
   toppingId: id, name, price: 10, inventoryId: 6, prepId: null, materialName: name, materialUnit: '包', materialQty: 0.25, liquidDeduct: 100, maxQty: 2, free: false, onSale, showInSale: onSale });
@@ -9,6 +10,7 @@ const topping = (id: number, name: string, onSale = true): AdminTopping => ({
 describe('ToppingAdminComponent', () => {
   let api: jasmine.SpyObj<PosApiService>;
   let c: ToppingAdminComponent;
+  let optionApi: jasmine.SpyObj<OptionAdminApiService>;
 
   beforeEach(async () => {
     api = jasmine.createSpyObj<PosApiService>('api', ['adminToppings', 'adminInventories', 'adminPreps', 'adminRules', 'createAdminTopping', 'updateAdminTopping']);
@@ -18,7 +20,10 @@ describe('ToppingAdminComponent', () => {
     api.adminRules.and.resolveTo({ categories: [], toppings: [], rules: [
       { ruleId: 9, type: 'FORBID', category: null, tempIceIn: ['HOT'], toppingIds: [1], maxDistinct: null, setTempIce: null, setSugar: null,
         message: '熱飲不能加珍珠', enabled: true, editable: true, summary: null }] });
-    await TestBed.configureTestingModule({ imports: [ToppingAdminComponent], providers: [{ provide: PosApiService, useValue: api }] }).compileComponents();
+    optionApi = jasmine.createSpyObj<OptionAdminApiService>('optionApi', ['list', 'create', 'update']);
+    optionApi.list.and.resolveTo([{ optionId: 10, name: '環保杯', priceDelta: -5, maxQty: 1, sizes: ['M', 'L'], group: '自備容器', sortOrder: 90, active: true }]);
+    await TestBed.configureTestingModule({ imports: [ToppingAdminComponent], providers: [{ provide: PosApiService, useValue: api },
+      { provide: OptionAdminApiService, useValue: optionApi }] }).compileComponents();
     c = TestBed.createComponent(ToppingAdminComponent).componentInstance;
     await c.load();
   });
@@ -50,5 +55,18 @@ describe('ToppingAdminComponent', () => {
     c.form.materialQty = 0.1234;
     await c.save();
     expect(c.formError).toBe('每份用量最多小數 3 位');
+  });
+
+  it('客製選項（075）：顯示價格差、適用容量，新增時送出表單', async () => {
+    await c.loadOptions();
+    expect(c.optionPrice(c.options[0])).toBe('−$5');
+    expect(c.optionSizesText(c.options[0])).toBe('中杯、大杯');
+    c.openOption(null);
+    c.optionForm.name = '回購瓶'; c.optionForm.priceDelta = -10; c.toggleOptionSize('BOTTLE'); c.optionForm.group = '自備容器';
+    optionApi.create.and.resolveTo({ optionId: 11, name: '回購瓶', priceDelta: -10, maxQty: 1, sizes: ['BOTTLE'], group: '自備容器', sortOrder: 91, active: true });
+    await c.saveOption();
+    expect(optionApi.create).toHaveBeenCalledWith({ name: '回購瓶', priceDelta: -10, maxQty: 1, sizes: ['BOTTLE'], group: '自備容器', active: true });
+    expect(c.options.length).toBe(2);
+    expect(c.optionFormOpen).toBeFalse();
   });
 });

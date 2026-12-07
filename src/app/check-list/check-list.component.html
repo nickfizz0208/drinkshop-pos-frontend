@@ -1,8 +1,8 @@
 <!-- 每日檢查表：今日待辦（在班的人打勾）＋項目管理（店長） -->
 @if (!loggedIn) {
 <section class="signin-prompt"><span class="leaf-mark" aria-hidden="true">✳</span>
-  <h2>登入後，查看今天的待辦。</h2>
-  <p>請使用右上角的「員工登入」。</p>
+  <h2>請登入以查看今日待辦事項。</h2>
+  <p>請點選右上角「員工登入」。</p>
 </section>
 } @else {
 
@@ -20,7 +20,7 @@
     <div class="bar" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100">
       <span [style.width.%]="progressPercent"></span>
     </div>
-    <span>{{ pendingCount ? '還有 ' + pendingCount + ' 項' : '全部完成 🎉' }}</span>
+    <span>{{ pendingCount ? '尚餘 ' + pendingCount + ' 項' : '已全部完成' }}</span>
   </div>
   }
   <button class="text-button refresh" [disabled]="loading || busy" (click)="load()">重新整理</button>
@@ -43,8 +43,8 @@
 <p class="empty-state">讀取中…</p>
 } @else if (!board.length) {
 <div class="empty-state">
-  <h3>還沒有檢查項目</h3>
-  <p>{{ isManager ? '到「項目管理」新增第一個項目。' : '請店長新增檢查項目。' }}</p>
+  <h3>尚無檢查項目</h3>
+  <p>{{ isManager ? '請至「項目管理」新增項目。' : '請由店長新增檢查項目。' }}</p>
 </div>
 } @else {
 @for (freq of frequencies; track freq) {
@@ -69,7 +69,7 @@
             {{ r.staffName }} {{ doneLabel(row, r) }}
             @if (canUndo(r)) {
             <button [disabled]="busy" (click)="undo(row, r)" [attr.aria-label]="'取消 ' + r.staffName + ' 的紀錄'"
-              title="取消這筆">×</button>
+              title="取消此筆紀錄">×</button>
             }
           </li>
           }
@@ -78,7 +78,7 @@
       </div>
       <button class="button small done-button" [class.primary]="!row.completed" [class.secondary]="row.completed"
         [disabled]="!canCheck || busy" [title]="blockedReason" (click)="done(row)">
-        {{ row.completed ? '再記一次' : (isPosAccount ? '完成' : '我做好了') }}
+        {{ row.completed ? '再次記錄' : (isPosAccount ? '完成' : '標記完成') }}
       </button>
     </li>
     }
@@ -93,7 +93,7 @@
 @if (tab === 'manage' && isManager) {
 <section class="manage">
   <div class="manage-head">
-    <p class="muted small-copy">停用的項目不會出現在今日待辦，舊的打勾紀錄會保留。修改次數或頻率從下一次打勾開始生效。</p>
+    <p class="muted small-copy">停用的項目不會出現在今日待辦，既有完成紀錄將予以保留。修改次數或頻率將自下次記錄起生效。</p>
     <button class="button primary small" [disabled]="busy" (click)="newItem()">＋ 新增項目</button>
   </div>
   @if (items.length) {
@@ -122,8 +122,8 @@
   </table>
   } @else {
   <div class="empty-state">
-    <h3>還沒有檢查項目</h3>
-    <p>按「新增項目」開始建立，例如：刷吧檯、清茶桶。</p>
+    <h3>尚無檢查項目</h3>
+    <p>請點選「新增項目」開始建立，例如：清潔吧檯、清洗茶桶。</p>
   </div>
   }
 </section>
@@ -132,9 +132,9 @@
 
 <!-- POS 帳號：選是誰做的 -->
 @if (pickForm; as f) {
-<app-modal title="是誰完成的？" subtitle="CHECKLIST · 檢查" [busy]="busy" (dismissed)="pickForm = null">
+<app-modal title="選擇完成人員" subtitle="CHECKLIST · 檢查" [busy]="busy" (dismissed)="pickForm = null">
   <div class="modal-body">
-    <p class="muted">「{{ f.row.name }}」・只能選目前在班的人</p>
+    <p class="muted">「{{ f.row.name }}」・僅可選擇目前在班人員</p>
     <div class="people" role="radiogroup" aria-label="選擇員工">
       @for (p of onDuty; track p.shiftStaffId) {
       <button role="radio" [attr.aria-checked]="f.staffId === p.staffId" [class.selected]="f.staffId === p.staffId"
@@ -158,7 +158,7 @@
   <form class="modal-body" (ngSubmit)="saveItem()">
     @if (itemError) { <p class="alert error" role="alert">{{ itemError }}</p> }
     <label>項目名稱
-      <input type="text" name="name" [(ngModel)]="f.name" maxlength="50" placeholder="例如：刷吧檯" required
+      <input type="text" name="name" [(ngModel)]="f.name" maxlength="50" placeholder="例如：清潔吧檯" required
         [disabled]="busy">
     </label>
     <div class="row-2">

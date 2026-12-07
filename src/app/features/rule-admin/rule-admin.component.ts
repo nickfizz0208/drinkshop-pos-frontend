@@ -83,8 +83,8 @@ export class RuleAdminComponent implements OnInit {
   /** 做什麼。 */
   what(r: AdminRule | RuleForm): string {
     switch (r.type) {
-      case 'FORBID': return '不能加：' + this.toppingNames(r.toppingIds);
-      case 'MUTEX': return '只能選一種：' + this.toppingNames(r.toppingIds);
+      case 'FORBID': return '禁止加入：' + this.toppingNames(r.toppingIds);
+      case 'MUTEX': return '僅可擇一：' + this.toppingNames(r.toppingIds);
       case 'MAX_COUNT': return `加料最多 ${r.maxDistinct} 種`;
       case 'AUTO_ADJUST': return '固定為 ' + [r.setTempIce ? this.tempIceLabels[r.setTempIce] : '', r.setSugar ? this.sugarLabels[r.setSugar] : '']
         .filter(Boolean).join('、');
@@ -154,25 +154,25 @@ export class RuleAdminComponent implements OnInit {
       message, enabled: f.enabled };
     switch (f.type) {
       case 'FORBID':
-        if (!f.toppingIds.length) return '請選要禁止的加料';
+        if (!f.toppingIds.length) return '請選擇禁止加入的加料';
         base.toppingIds = f.toppingIds;
         break;
       case 'MUTEX':
-        if (f.toppingIds.length < 2) return '互斥至少要選 2 種加料';
+        if (f.toppingIds.length < 2) return '互斥規則至少須選擇 2 種加料';
         base.toppingIds = f.toppingIds;
         break;
       case 'MAX_COUNT':
         base.maxDistinct = Number(f.maxDistinct);
         break;
       case 'AUTO_ADJUST':
-        if (!f.setTempIce && !f.setSugar) return '請選要固定的溫度冰量或甜度';
+        if (!f.setTempIce && !f.setSugar) return '請選擇要固定的溫度冰量或甜度';
         if (f.setTempIce && f.tempIceIn.length && !f.tempIceIn.includes(f.setTempIce))
-          return '固定的溫度冰量不在套用條件裡，套用後條件就不成立了，請重新選';
+          return '固定的溫度冰量不在套用條件內，套用後將不符合條件，請重新選擇';
         base.setTempIce = f.setTempIce || null;
         base.setSugar = f.setSugar || null;
         break;
     }
-    if (!message) return '請填提示訊息（點餐時店員會看到）';
+    if (!message) return '請填寫提示訊息（點餐時將顯示予店員）';
     if (message.length > 200) return '提示訊息最多 200 字';
     return base;
   }

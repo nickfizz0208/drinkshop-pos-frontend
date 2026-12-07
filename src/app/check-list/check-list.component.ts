@@ -63,8 +63,8 @@ export class CheckListComponent implements OnDestroy {
   get meOnDuty(): boolean { return this.onDuty.some(r => r.staffId === this.me?.staffId); }
   get canCheck(): boolean { return this.isPosAccount ? this.onDuty.length > 0 : this.meOnDuty; }
   get blockedReason(): string {
-    if (this.isPosAccount) return this.onDuty.length ? '' : '目前沒有人在班，請先打卡上班';
-    return this.meOnDuty ? '' : '你目前不在班，請先在 POS 機打卡上班';
+    if (this.isPosAccount) return this.onDuty.length ? '' : '目前無人員在班，請先完成上班打卡';
+    return this.meOnDuty ? '' : '您目前不在班，請先於 POS 機完成上班打卡';
   }
 
   /** 個人帳號只能取消自己的；POS、店長可以取消任何紀錄。 */
@@ -155,7 +155,7 @@ export class CheckListComponent implements OnDestroy {
     const name = f.name.trim();
     if (!name) { this.itemError = '請填寫項目名稱'; return; }
     const target = Math.floor(Number(f.targetCount));
-    if (!(target >= 1 && target <= 99)) { this.itemError = '次數請填 1～99'; return; }
+    if (!(target >= 1 && target <= 99)) { this.itemError = '次數請填寫 1～99'; return; }
     this.busy = true; this.itemError = '';
     // 後端不接受多餘欄位：新增不送 active
     const body = { name, frequency: f.frequency, targetCount: target };

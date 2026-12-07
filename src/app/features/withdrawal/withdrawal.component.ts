@@ -11,7 +11,7 @@ import { WithdrawalItem, WithdrawalRow } from '../../models/withdrawal';
 import { purchaseQty } from '../../models/purchase';
 
 /**
- * 取料登記（067）：員工從倉庫拿原物料時登記，在 POS 後台操作（店長也能用自己的帳號登記）。
+ * 取料登記（067）：員工從倉庫拿原物料時登記，只能在 POS 後台操作；店長帳號只能查看、作廢紀錄。
  * 左邊：選拿的人、挑原料填數量（基本單位）；右邊：當天紀錄，可以作廢（要寫原因）。
  * 登記就扣帳面庫存，作廢加回去；帳面不夠照樣登記（扣成負數，店長在盤點頁會看到「帳面不足」）。
  */
@@ -48,6 +48,8 @@ export class WithdrawalComponent implements OnInit {
   voidError = '';
 
   get isManager(): boolean { return this.posApi.staff()?.level === 'MANAGER'; }
+  /** 只有 POS 後台可以登記取料（店長不行）。 */
+  get canRecord(): boolean { return this.posApi.staff()?.level === 'POS_BACK'; }
 
   ngOnInit(): void {
     this.today = this.date = taipeiDate(); // 營業日（069）：照這間店的結算時間
@@ -89,9 +91,10 @@ export class WithdrawalComponent implements OnInit {
 
   async submit(): Promise<void> {
     if (this.busy) return;
-    if (!this.isManager && this.staffId === null) { this.formError = '請選擇拿取的員工'; return; }
+    if (!this.canRecord) { this.formError = '取料須於 POS 後台登記'; return; }
+    if (this.staffId === null) { this.formError = '請選擇領取員工'; return; }
     const lines = this.chosen;
-    if (!lines.length) { this.formError = '請至少填一項原料的數量'; return; }
+    if (!lines.length) { this.formError = '請至少填寫一項原料數量'; return; }
     if (lines.some(l => Math.round(l.qty * 100) !== l.qty * 100)) { this.formError = '數量最多小數 2 位'; return; }
     this.busy = true; this.formError = '';
     try {
@@ -114,7 +117,7 @@ export class WithdrawalComponent implements OnInit {
   async confirmVoid(): Promise<void> {
     const r = this.voiding;
     if (!r || this.busy) return;
-    if (!this.voidReason.trim()) { this.voidError = '請填作廢原因'; return; }
+    if (!this.voidReason.trim()) { this.voidError = '請填寫作廢原因'; return; }
     this.busy = true; this.voidError = '';
     try {
       await this.api.void(r.withdrawalId, this.voidReason.trim());

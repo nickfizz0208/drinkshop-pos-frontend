@@ -96,14 +96,14 @@ export class PrepBatchComponent implements OnInit {
       this.error = '份數須介於 0.01 到 99999999.99 之間，最多兩位小數。';
       return;
     }
-    if (this.isPos && this.who === null) { this.error = this.mode === 'made' ? '請選擇是誰做的。' : '請選擇是誰處理的。'; return; }
+    if (this.isPos && this.who === null) { this.error = this.mode === 'made' ? '請選擇製作人員。' : '請選擇處理人員。'; return; }
     const note = this.note.trim();
     if (this.mode === 'waste' && !note) { this.error = '請填寫報廢原因。'; return; }
     this.ui.busy = true; this.error = '';
     try {
       if (this.mode === 'made') {
         const row = await this.api.create({ prepId: this.prepId, qty: this.qty, ...(this.isPos ? { madeBy: this.who! } : {}), ...(note ? { note } : {}) });
-        this.ui.notice = `已登記：${row.madeByName} 做了 ${row.prepName} ${row.qty} 份。`;
+        this.ui.notice = `已登記：${row.madeByName} 製作 ${row.prepName} ${row.qty} 份。`;
       } else {
         const row = await this.api.createWaste({ prepId: this.prepId, qty: this.qty, ...(this.isPos ? { wastedBy: this.who! } : {}), note });
         this.ui.notice = `已登記報廢：${row.prepName} ${row.qty} 份（${row.note}）。`;

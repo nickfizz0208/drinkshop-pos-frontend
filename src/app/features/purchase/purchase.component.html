@@ -17,7 +17,7 @@
         <label class="date">到 <input type="date" [(ngModel)]="to" (change)="load()" [disabled]="loading"></label>
       }
     </div>
-    @if (openStatus) { <p class="hint">還沒結束的申請不分日期，全部列出。</p> }
+    @if (openStatus) { <p class="hint">尚未結案之申請不限日期，全數列出。</p> }
   </div>
 
   @if (error) { <div class="card error-box" role="alert"><p>{{ error }}</p><button class="button secondary small" (click)="load()">重試</button></div> }
@@ -68,12 +68,12 @@
       </ul>
     </section>
     <section class="summary">
-      <h3>這次申請（{{ chosen.length }} 項）</h3>
+      <h3>本次申請（{{ chosen.length }} 項）</h3>
       @if (chosen.length) {
         <ul class="chosen">
           @for (c of chosen; track c.item.inventoryId) { <li><span>{{ c.item.name }}</span><span>{{ show(c.qty, c.item) }}</span></li> }
         </ul>
-      } @else { <p class="hint">在左邊填數量。</p> }
+      } @else { <p class="hint">請於左側填寫數量。</p> }
       <label class="field">備註（選填）
         <textarea rows="3" maxlength="200" [(ngModel)]="note" placeholder="例如：週末活動備貨"></textarea>
       </label>
@@ -91,7 +91,7 @@
 @if (receiving; as r) {
 <app-modal title="確認收貨" [subtitle]="'進貨申請 #' + r.requestId" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="receiving = null">
   <div class="modal-body">
-    <p class="hint">實收和核准數量不同時請改成實際收到的，並在說明寫原因。確認後實收數量會直接加進帳面庫存。</p>
+    <p class="hint">實收與核准數量不同時，請改為實際收到之數量，並於說明欄填寫原因。確認後實收數量將直接計入帳面庫存。</p>
     <table class="receive-table">
       <thead><tr><th>原料</th><th class="num">核准</th><th>實收</th></tr></thead>
       <tbody>

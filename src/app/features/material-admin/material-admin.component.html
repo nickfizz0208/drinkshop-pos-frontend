@@ -52,7 +52,7 @@
             <col class="w-usage"><col class="w-status"><col class="w-action">
           </colgroup>
           <thead>
-            <tr><th>原料</th><th>分類</th><th>單位</th><th>包裝</th><th>成本</th><th class="gap">用在</th><th>狀態</th><th><span class="sr-only">操作</span></th></tr>
+            <tr><th>原料</th><th>分類</th><th>單位</th><th>包裝</th><th>成本</th><th class="gap">使用於</th><th>狀態</th><th><span class="sr-only">操作</span></th></tr>
           </thead>
           <tbody>
             @for (i of filteredInventories; track i.inventoryId) {
@@ -90,7 +90,7 @@
               <small class="prep-meta">{{ searching ? (p.category || '未分類') : '' }}{{ searching && sizeText(p) ? '・' : '' }}{{ sizeText(p) ? '每份 ' + sizeText(p) : '' }}</small>
             }
             <span class="prep-recipe" [class.muted]="!p.ingredients.length">{{ ingredientText(p) }}</span>
-            <small class="prep-usage">用在：{{ usage(p) }}</small>
+            <small class="prep-usage">使用於：{{ usage(p) }}</small>
           </button>
           <button type="button" class="button secondary small prep-edit" [attr.aria-label]="'編輯 ' + p.name" (click)="openPrep(p)">編輯</button>
         </li>
@@ -127,7 +127,7 @@
           <label class="field"><span class="label-line">成本（每{{ inventoryForm.baseUnit || '基本單位' }}，元） <small class="muted">選填，算報廢和盤點差異金額用</small></span>
             <input name="unitCost" type="number" min="0" step="0.01" [(ngModel)]="inventoryForm.unitCost" placeholder="例如 4.5">
           </label>
-          <fieldset class="state-field compact" title="使用中：每間店都可以用，要不要售完由各店決定">
+          <fieldset class="state-field compact" title="使用中：各分店皆可使用，是否售完由各分店自行設定">
             <legend>狀態</legend>
             <div class="state-options" role="radiogroup" aria-label="狀態">
               @for (s of states; track s) {
@@ -139,7 +139,7 @@
             </div>
           </fieldset>
           @if (stateOf(inventoryForm) === 'archived') {
-            <p class="archived-note">封存：每間店都不能用，用到它的半成品、飲品、加料會連動售完，也不出現在售完管理頁。</p>
+            <p class="archived-note">封存：各分店皆無法使用，使用此原料的半成品、飲品及加料將連動售完，且不顯示於售完管理頁。</p>
           }
         </div>
 
@@ -160,7 +160,7 @@
           </div>
           @if (inventoryForm.unitNote && !inventoryForm.unitSize) { <p class="old-note">原本的備註：{{ inventoryForm.unitNote }}（請改填大小）</p> }
           @if (baseUnitChanged) {
-            <p class="alert warning">改基本單位不會換算現有的帳面、盤點、報廢數量（例如從「包」改成「克」，帳面的 10 會變成 10 克）。</p>
+            <p class="alert warning">變更基本單位不會換算現有的帳面、盤點及報廢數量（例如由「包」改為「克」，帳面的 10 將變為 10 克）。</p>
           }
           <div class="form-row">
             <label class="field"><span class="label-line">包裝單位 <small class="muted">選填</small></span>
@@ -228,11 +228,11 @@
         <!-- 右欄：配方材料（材料多時只有這一欄自己捲） -->
         <div class="prep-col prep-lines">
           <div class="lines-head">
-            <span>配方材料 <small class="muted">做一份的用量；原料用基本單位、半成品用份</small></span>
+            <span>配方材料 <small class="muted">製作一份之用量；原料以基本單位計，半成品以份計</small></span>
             <button type="button" class="button secondary small" (click)="addLine()" [disabled]="lines.length >= 30">＋ 新增材料</button>
           </div>
           <div class="lines-scroll">
-            @if (!lines.length) { <p class="muted small-copy">還沒有材料。可以先存，之後再補。</p> }
+            @if (!lines.length) { <p class="muted small-copy">尚未設定材料，可先儲存後再補充。</p> }
             @for (line of lines; track $index; let i = $index) {
               <div class="line-row">
                 <select [name]="'line-key-' + i" [(ngModel)]="line.key" aria-label="材料">
@@ -252,14 +252,14 @@
                   <input type="number" [name]="'line-qty-' + i" min="0.001" step="0.001" [(ngModel)]="line.qty" aria-label="用量">
                   <span class="unit" [title]="lineUnitNote(line.key) ? lineUnit(line.key) + '：' + lineUnitNote(line.key) : ''">{{ lineUnit(line.key) }}@if (lineUnitNote(line.key)) {<small>（{{ lineUnitNote(line.key) }}）</small>}</span>
                 </span>
-                <label class="link" title="這項材料售完時，這個半成品跟著售完">
+                <label class="link" title="此材料售完時，本半成品將一併售完">
                   <input type="checkbox" [name]="'line-link-' + i" [(ngModel)]="line.link"> 連動售完
                 </label>
                 <button type="button" class="icon-button small" aria-label="移除這項材料" (click)="removeLine(i)">×</button>
               </div>
             }
           </div>
-          <p class="field-hint">半成品可以用其他半成品做，但不能繞圈，最多 3 層。</p>
+          <p class="field-hint">半成品可由其他半成品製成，但不可形成循環引用，最多 3 層。</p>
         </div>
       </fieldset>
     </form>

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PosApiService } from '../../services/pos-api.service';
 import { ShiftCashComponent } from './shift-cash.component';
-import { DailyShift } from '../../models/store-ops';
+import { DailyShift, ShiftHistoryRow } from '../../models/store-ops';
 import { OrderSummary } from '../../models/pos';
 import { signal } from '@angular/core';
 
@@ -14,15 +14,20 @@ describe('班次與現金（訂單管理彈窗，隔離 API）', () => {
   function order(overrides: Partial<OrderSummary> = {}): OrderSummary {
     return { order_id: 1, order_no: 'test', business_date: date, source: 'TAKE_OUT', payment: 'CASH', payment_status: 'PAID', paid_amount: 25, refunded_amount: 10, total: 25, status: 'PENDING', created_at: date, ...overrides };
   }
-  async function open(): Promise<ShiftCashComponent> {
+  async function open(start: 'day' | 'list' = 'day'): Promise<ShiftCashComponent> {
     const fixture = TestBed.createComponent(ShiftCashComponent);
-    fixture.componentInstance.date = date; fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    fixture.componentInstance.date = date; fixture.componentInstance.start = start;
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     return fixture.componentInstance;
+  }
+  function row(overrides: Partial<ShiftHistoryRow> = {}): ShiftHistoryRow {
+    return { businessDate: date, status: 'CLOSED', pettyCash: 1000, revenue: 3000, cups: 80, expectedCash: 2000, countedCash: 2000, difference: 0,
+      diffReason: null, systemClose: false, needsCount: false, openedByName: '小明', openedAt: date + ' 09:00', closedByName: '阿華', closedAt: date + ' 22:00', ...overrides };
   }
   beforeEach(async () => {
     shift = { businessDate: date, status: 'OPEN', pettyCash: 1000, openedBy: 5, openedAt: date + 'T09:00:00', closedBy: null, closedAt: null, expectedCash: null, countedCash: null, diffReason: null, revenueByPayment: null, cups: null, rolesJson: '[]' };
-    api = jasmine.createSpyObj<PosApiService>('api', ['shift', 'orders', 'reconcileCash'], { staff: signal(null) });
-    api.shift.and.callFake(async () => shift); api.orders.and.resolveTo([]);
+    api = jasmine.createSpyObj<PosApiService>('api', ['shift', 'orders', 'reconcileCash', 'shiftHistory'], { staff: signal(null) });
+    api.shift.and.callFake(async () => shift); api.orders.and.resolveTo([]); api.shiftHistory.and.resolveTo([]);
     await TestBed.configureTestingModule({ imports: [ShiftCashComponent], providers: [{ provide: PosApiService, useValue: api }] }).compileComponents();
   });
 
@@ -54,6 +59,31 @@ describe('班次與現金（訂單管理彈窗，隔離 API）', () => {
     shift.diffReason = '人工清點'; shift.countedCash = 980;
     expect(page.needsCount).toBeFalse(); expect(page.differenceText).toContain('短少');
     expect(page.differenceText).toContain('20');
+  });
+  it('店長的對帳紀錄：選月份列出每一天、統計差額與待補記；點一天看詳細，員工顯示名字', async () => {
+    Object.defineProperty(api, 'staff', { value: signal({ level: 'MANAGER' }) });
+    api.shiftHistory.and.resolveTo([
+      row({ businessDate: '2026-11-06', difference: -20, countedCash: 1980 }),
+      row({ businessDate: '2026-11-05', systemClose: true, needsCount: true, countedCash: null, difference: null, closedByName: null }),
+      row({ businessDate: '2026-11-04', difference: 5, countedCash: 2005 }),
+      row({ businessDate: '2026-11-03' })]);
+    const page = await open('list');
+    expect(page.view).toBe('list');
+    expect(api.shiftHistory).toHaveBeenCalledWith('2026-11');
+    expect(api.shift).not.toHaveBeenCalled();
+    expect(page.historySummary).toEqual({ days: 4, diffDays: 2, pending: 1, diffTotal: -15 });
+    expect(page.statusText(page.history[0])).toBe('短少');
+    expect(page.statusText(page.history[1])).toBe('待補記');
+    expect(page.statusText(page.history[3])).toBe('相符');
+    page.openDay(page.history[0]); await new Promise(r => setTimeout(r));
+    expect(page.view).toBe('day'); expect(api.shift).toHaveBeenCalledWith('2026-11-06');
+    expect(page.openedByName).toBe('小明');
+    page.backToList(); expect(page.view).toBe('list');
+  });
+  it('POS 帳號就算帶 start=list 也只看當天班次，不讀對帳紀錄', async () => {
+    const page = await open('list');
+    expect(page.view).toBe('day'); expect(api.shiftHistory).not.toHaveBeenCalled();
+    expect(page.openedByName).toBe('員工 5');
   });
   it('店長不查 POS 訂單，確認成功後顯示清點差額；失敗保留輸入供核對', async () => {
     Object.defineProperty(api, 'staff', { value: signal({ level: 'MANAGER' }) });

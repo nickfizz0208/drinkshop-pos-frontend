@@ -101,8 +101,8 @@ export class ScheduleShiftComponent {
   get publishBlockedReason(): string {
     if (!this.week) return '讀取中';
     if (this.overlaps.length) return `本週有 ${this.overlaps.length} 個時段重疊，請先修正再發布`;
-    if (this.week.published && !this.week.modifiedAfterPublish) return '員工看到的已經是最新版本';
-    if (!this.week.published && !this.hasEntries) return '本週還沒有排班';
+    if (this.week.published && !this.week.modifiedAfterPublish) return '員工目前檢視的已是最新版本';
+    if (!this.week.published && !this.hasEntries) return '本週尚未排班';
     return '';
   }
   get canPublish(): boolean { return this.publishBlockedReason === ''; }
@@ -379,7 +379,7 @@ export class ScheduleShiftComponent {
       const result = f.scheduleId === null
         ? await this.api.createEntry(body) : await this.api.updateEntry(f.scheduleId, body);
       const done = f.scheduleId === null ? '已新增排班' : '已更新排班';
-      this.flash(result.warnings.length ? `${done}，但時段重疊（修正前不能發布）` : done);
+      this.flash(result.warnings.length ? `${done}，但時段重疊（修正前無法發布）` : done);
       this.entryForm = null;
       await this.reloadWeek();
     } catch (e) { this.entryError = errorMessage(e); }
@@ -405,7 +405,7 @@ export class ScheduleShiftComponent {
     this.busy = true; this.error = ''; this.flash('');
     try {
       this.setWeek(await this.api.copyPrevious(this.week.weekStart));
-      this.flash('已複製上週排班，確認後請按「發布本週」');
+      this.flash('已複製上週排班，確認後請點選「發布本週」');
     } catch (e) { this.error = errorMessage(e); }
     finally { this.busy = false; }
   }
@@ -416,7 +416,7 @@ export class ScheduleShiftComponent {
     try {
       this.setWeek(await this.api.publish(this.week.weekStart));
       this.confirmPublish = false;
-      this.flash('已發布，員工現在看到的是最新班表');
+      this.flash('已發布，員工可檢視最新班表');
     } catch (e) { this.error = errorMessage(e); this.confirmPublish = false; }
     finally { this.busy = false; }
   }

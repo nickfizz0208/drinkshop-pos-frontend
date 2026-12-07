@@ -9,11 +9,11 @@ export function emptyInvoice(): InvoiceDraft { return { mode: 'paper', buyerBan:
 /** 檢查格式；對了回傳 null，不對回傳要顯示的訊息。 */
 export function invoiceError(d: InvoiceDraft): string | null {
   const ban = d.buyerBan.trim();
-  if (ban && !/^\d{8}$/.test(ban)) return '統編要 8 位數字。';
-  if (d.mode === 'carrier' && !/^\/[0-9A-Z.+-]{7}$/.test(d.carrier.trim().toUpperCase())) return '手機條碼是 / 開頭共 8 碼，例如 /ABC1234。';
+  if (ban && !/^\d{8}$/.test(ban)) return '統一編號須為 8 位數字。';
+  if (d.mode === 'carrier' && !/^\/[0-9A-Z.+-]{7}$/.test(d.carrier.trim().toUpperCase())) return '手機條碼須以 / 開頭，共 8 碼，例如 /ABC1234。';
   if (d.mode === 'donate') {
-    if (ban) return '打統編的發票不能捐贈。';
-    if (!/^\d{3,7}$/.test(d.donateCode.trim())) return '捐贈碼要 3～7 位數字。';
+    if (ban) return '已填寫統一編號之發票不可捐贈。';
+    if (!/^\d{3,7}$/.test(d.donateCode.trim())) return '捐贈碼須為 3～7 位數字。';
   }
   return null;
 }
@@ -43,11 +43,17 @@ const CARRIER_LENGTH = 8;
   </div>
   @if (draft.mode === 'carrier') {
   <label class="field carrier-field">
-    <span class="label-line">手機條碼 <small class="carrier-hint">建議用掃描槍掃顧客手機上的條碼；沒有掃描槍再用下方鍵盤輸入</small></span>
-    <!-- inputmode="none"：平板不跳系統鍵盤（用下方專用鍵盤）；掃描槍、實體鍵盤照常能打 -->
-    <input #carrierInput name="invoiceCarrier" class="carrier-value" [ngModel]="draft.carrier" (ngModelChange)="typed($event)"
-      [attr.maxlength]="carrierLength" inputmode="none" placeholder="/ABC1234" autocomplete="off" spellcheck="false">
+    <span class="label-line">手機條碼 <small class="carrier-hint">建議使用掃描槍掃描顧客手機條碼；若無掃描槍，請點選「鍵盤」輸入</small></span>
+    <span class="carrier-input-row">
+      <!-- inputmode="none"：平板不跳系統鍵盤（按「鍵盤」用專用鍵盤）；掃描槍、實體鍵盤照常能打 -->
+      <input #carrierInput name="invoiceCarrier" class="carrier-value" [ngModel]="draft.carrier" (ngModelChange)="typed($event)"
+        [attr.maxlength]="carrierLength" inputmode="none" placeholder="/ABC1234" autocomplete="off" spellcheck="false">
+      <button type="button" class="keys-toggle" [class.active]="keysOpen" [attr.aria-pressed]="keysOpen"
+        [attr.aria-label]="keysOpen ? '收起手機條碼鍵盤' : '打開手機條碼鍵盤'" (mousedown)="$event.preventDefault()"
+        (click)="keysOpen = !keysOpen">{{ keysOpen ? '收起' : '鍵盤' }}</button>
+    </span>
   </label>
+  @if (keysOpen) {
   <div class="carrier-keys" role="group" aria-label="手機條碼鍵盤">
     @for (row of keys; track $index) {
     <div class="carrier-row">
@@ -62,6 +68,7 @@ const CARRIER_LENGTH = 8;
     </div>
   </div>
   }
+  }
   @if (draft.mode === 'donate') {
   <label class="field">捐贈碼<input name="invoiceDonate" [(ngModel)]="draft.donateCode" maxlength="7" inputmode="numeric" placeholder="例如 919" autocomplete="off"></label>
   } @else {
@@ -73,7 +80,11 @@ const CARRIER_LENGTH = 8;
 .invoice-input legend small { font-weight: 400; }
 .carrier-field { margin-bottom: 8px; }
 .carrier-hint { color: var(--warning-color); font-weight: 600; }
-.carrier-value { font-size: 20px; letter-spacing: 2px; font-family: ui-monospace, 'Consolas', monospace; }
+.carrier-input-row { display: flex; gap: 8px; min-width: 0; }
+.carrier-value { flex: 1; min-width: 0; font-size: 20px; letter-spacing: 2px; font-family: ui-monospace, 'Consolas', monospace; }
+.keys-toggle { flex: 0 0 auto; min-height: 44px; padding-inline: 14px; border: 1px solid var(--field-border); border-radius: 10px;
+  background: var(--bg-input); color: var(--primary-accent); font-weight: 650; }
+.keys-toggle.active { background: var(--primary-accent); border-color: var(--primary-accent); color: white; }
 .carrier-keys { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .carrier-row { display: flex; gap: 6px; justify-content: center; }
 .carrier-row button { flex: 1 1 0; max-width: 52px; min-height: 42px; border: 1px solid #d5dfd0; border-radius: 8px; background: white;
@@ -88,6 +99,8 @@ export class InvoiceInputComponent {
   @Input() disabled = false;
   @ViewChild('carrierInput') carrierInput?: ElementRef<HTMLInputElement>;
   readonly keys = CARRIER_KEYS;
+  /** 手機條碼鍵盤：按「鍵盤」才出現（大多用掃描槍，不用一直佔畫面）。 */
+  keysOpen = false;
   readonly carrierLength = CARRIER_LENGTH;
 
   /** 選手機條碼：游標直接跳到輸入框，接上掃描槍就能掃。 */

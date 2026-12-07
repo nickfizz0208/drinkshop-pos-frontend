@@ -9,3 +9,35 @@ dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .grand dd { font-size: 25px; }
 p { font-size: 14px; overflow-wrap: anywhere; }
 .hint, .muted { font-size: 13px; color: var(--text-muted); }
+
+/* 對帳紀錄（店長）：每月清單 */
+.shift-cash-modal { --modal-wide: 980px; }
+.history-body { overflow-y: auto; }
+.history-tools { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.month-field { margin: 0; min-width: 180px; }
+.history-summary { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px;
+  span { padding: 6px 12px; border-radius: 999px; background: var(--bg-card-sub); border: 1px solid var(--border-color); }
+  strong { font-variant-numeric: tabular-nums; }
+  .warn { color: var(--warning-color); border-color: currentColor; }
+  .short { color: var(--danger-color, #b42318); border-color: currentColor; }
+  .over { color: var(--primary-accent); border-color: currentColor; } }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; }
+.history-table { width: 100%; border-collapse: collapse; font-size: 14px;
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+  th { background: var(--bg-card-sub); color: var(--text-muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr:focus-visible { background: var(--bg-card-sub); outline: none; }
+  tr.short .diff { color: var(--danger-color, #b42318); font-weight: 700; }
+  tr.over .diff { color: var(--primary-accent); font-weight: 700; }
+  tr.pending { background: color-mix(in srgb, var(--warning-color) 8%, transparent); }
+  .who small { display: block; color: var(--text-muted); font-size: 11px; }
+  .empty { text-align: center; color: var(--text-muted); cursor: default; } }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap;
+  background: var(--bg-card-sub); color: var(--text-muted);
+  &.ok { color: var(--primary-accent); }
+  &.warn { color: var(--warning-color); background: color-mix(in srgb, var(--warning-color) 12%, transparent); } }
+.day-tools { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  .field { flex: 1; min-width: 180px; margin-bottom: 12px; }
+  .button { margin-bottom: 12px; } }

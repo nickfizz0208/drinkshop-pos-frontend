@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
-import { MonthlyConsumptionResponse } from '../models/consumption';
+import { ConsumptionCompare, MonthlyConsumptionResponse } from '../models/consumption';
 import { API_TIMEOUT_MS, PosApiService } from './pos-api.service';
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +23,13 @@ export class ConsumptionApiService {
       // 若後端未登入或離線預覽，回傳一組預設展示資料，讓畫面不中斷
       return this.generatePreviewData(year, month);
     }
+  }
+
+  /** 預估用量（照配方）vs 實際取料（只限店長）。 */
+  getCompare(year: number, month: number): Promise<ConsumptionCompare> {
+    return firstValueFrom(this.http.get<ConsumptionCompare>('/api/inventory-consumption/compare', {
+      headers: this.posApi.authHeaders(), params: { year, month }
+    }).pipe(timeout(API_TIMEOUT_MS)));
   }
 
   private generatePreviewData(year: number, month: number): MonthlyConsumptionResponse {

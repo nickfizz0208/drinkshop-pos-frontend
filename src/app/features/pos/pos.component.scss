@@ -1144,16 +1144,40 @@
   }
 }
 
-/* ========== 結帳視窗 ========== */
+/* ========== 結帳視窗：左半邊金額、右半邊細節 ========== */
+
+.checkout-modal { --modal-wide: 960px; }
 
 .checkout-body {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 24px;
   padding-block: 18px;
+  overflow-y: auto;
 
-  > :is(fieldset, p, .checkout-summary) {
-    margin: 0;
+  .checkout-wide { grid-column: 1 / -1; margin: 0; }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
+}
+
+.checkout-left,
+.checkout-right {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+
+  > :is(fieldset, p, .checkout-summary) { margin: 0; }
+}
+
+.checkout-left {
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card-sub);
 }
 
 .checkout-schedule {
@@ -1178,41 +1202,70 @@
 .checkout-footer { flex-wrap: wrap; }
 
 .checkout-summary {
-  padding-block: 12px;
+  display: grid;
+  gap: 2px;
+  padding-block: 4px 8px;
+  border-bottom: 1px solid var(--border-color);
   font-variant-numeric: tabular-nums;
+
+  strong { font-size: 34px; line-height: 1.15; }
 }
 
 .checkout-cash {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 16px;
+  gap: 10px;
 
-  .field {
-    margin: 0;
+  .field { margin: 0; }
+
+  .cash-input-row {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .cash-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    font-size: 26px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    /* 不用上下微調：拿掉數字欄位的箭頭 */
+    appearance: textfield;
+    -moz-appearance: textfield;
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  }
+
+  .pad-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 52px;
+    padding-inline: 14px;
+    border: 1px solid var(--field-border);
+    border-radius: 10px;
+    background: var(--bg-input);
+    color: var(--primary-accent);
+    font-weight: 650;
+
+    &.active { background: var(--primary-accent); border-color: var(--primary-accent); color: white; }
   }
 
   .change-line {
-    display: grid;
-    justify-items: end;
-    gap: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
     margin: 0;
-    padding: 4px 0;
-    white-space: nowrap;
-    font-size: 13px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-color);
+    font-size: 14px;
 
     strong {
-      font-size: 22px;
+      font-size: 24px;
       font-variant-numeric: tabular-nums;
-    }
-  }
-
-  @media (max-width: 420px) {
-    grid-template-columns: 1fr;
-
-    .change-line {
-      display: flex;
-      align-items: baseline;
     }
   }
 }

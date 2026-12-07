@@ -1,13 +1,13 @@
 <app-modal [title]="heading" subtitle="" [subtitleHidden]="true" [wide]="true" (dismissed)="dismissed.emit()">
   <div class="modal-body">
     @if (auto) {
-    <p class="pp-auto" role="status">{{ printerConnected ? '已送出列印：發票與杯貼。' : '已自動列印（模擬）：沒有接印表機，下面就是印出來的發票與杯貼。' }}</p>
+    <p class="pp-auto" role="status">{{ printerConnected ? '已送出列印：發票與杯貼。' : '已自動列印（模擬）：未連接印表機，以下為列印之發票與杯貼。' }}</p>
     } @else {
     <div class="pp-tabs choice-row" role="tablist">
       <button type="button" role="tab" [class.selected]="tab === 'stickers'" [attr.aria-selected]="tab === 'stickers'" (click)="tab = 'stickers'">杯貼（{{ stickers.length }} 張）</button>
       <button type="button" role="tab" [class.selected]="tab === 'receipt'" [attr.aria-selected]="tab === 'receipt'" (click)="tab = 'receipt'">發票／明細</button>
     </div>
-    <p class="muted">沒有接印表機：這裡是印出來的樣子。按「列印」可以用瀏覽器印出或存成 PDF。</p>
+    <p class="muted">未連接印表機：以下為列印預覽。點選「列印」可透過瀏覽器列印或另存為 PDF。</p>
     }
 
     <div class="pp-stage">
@@ -25,7 +25,7 @@
             @if (s.note) { <div class="pp-sticker-note">備註：{{ s.note }}</div> }
             <div class="pp-sticker-foot"><span>{{ logo }}</span><span>{{ dateText(order.created_at) }}</span></div>
           </div>
-          } @empty { @if (tab === 'stickers') { <p class="muted">這張訂單沒有要做的杯數（都取消了）。</p> } }
+          } @empty { @if (tab === 'stickers') { <p class="muted">此訂單無待製作杯數（已全數取消）。</p> } }
         }
         @if (showReceipt) {
           <div class="pp-paper pp-receipt">
@@ -45,7 +45,7 @@
                 </svg>
                 <div class="pp-qrs">
                   @for (side of ['L', 'R']; track side) {
-                  <svg class="pp-qr" viewBox="0 0 21 21" shape-rendering="crispEdges" role="img" aria-label="QR Code（模擬，不能掃）">
+                  <svg class="pp-qr" viewBox="0 0 21 21" shape-rendering="crispEdges" role="img" aria-label="QR Code（模擬，無法掃描）">
                     @for (c of qrCells(inv.invoice_no + side); track c.x + ',' + c.y) { <rect [attr.x]="c.x" [attr.y]="c.y" width="1" height="1" fill="#111" /> }
                   </svg>
                   }
@@ -89,7 +89,7 @@
 
     @if (showReceipt && voided.length) {
     <div class="pp-history">
-      <strong>這張訂單的發票紀錄</strong>
+      <strong>本訂單發票紀錄</strong>
       <ul>
         @for (v of voided; track v.invoice_id) {
         <li><span class="pp-void-tag">已作廢</span> {{ numberText(v.invoice_no) }} / {{ v.amount }} 元 / {{ dateText(v.voided_at ?? '') }} / {{ v.void_reason }}</li>

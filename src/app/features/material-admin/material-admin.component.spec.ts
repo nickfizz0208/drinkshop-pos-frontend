@@ -78,7 +78,7 @@ describe('MaterialAdminComponent', () => {
     expect(c.prepChoices.map(p => p.name)).toEqual(['紅茶湯']);
     c.addLine();
     await c.savePrep();
-    expect(c.formError).toContain('還沒選');
+    expect(c.formError).toContain('未選擇');
     c.lines[1].key = 'i:1';
     expect(c.takenByOther('i:1', 1)).toBeTrue();
     await c.savePrep();
@@ -95,7 +95,7 @@ describe('MaterialAdminComponent', () => {
     c.openInventory(null);
     c.inventoryForm = { ...c.inventoryForm, name: '鮮奶', baseUnit: '瓶', unitSize: -1 };
     await c.saveInventory();
-    expect(c.formError).toBe('每單位大小要大於 0');
+    expect(c.formError).toBe('每單位大小須大於 0');
     api.createAdminInventory.and.resolveTo(inv(9, '鮮奶', null));
     c.inventoryForm = { ...c.inventoryForm, unitSize: 1857, unitSizeUnit: 'ml' };
     await c.saveInventory();

@@ -5,6 +5,13 @@ export interface DailyShift {
   expectedCash: number | null; countedCash: number | null; diffReason: string | null;
   revenueByPayment: string | null; cups: number | null; rolesJson: string;
 }
+/** 店長的對帳紀錄（每月清單）的一天：金額都是元；difference＝實點－應有（還沒清點是 null）。 */
+export interface ShiftHistoryRow {
+  businessDate: string; status: 'OPEN' | 'CLOSED'; pettyCash: number; revenue: number | null; cups: number | null;
+  expectedCash: number | null; countedCash: number | null; difference: number | null; diffReason: string | null;
+  systemClose: boolean; needsCount: boolean; openedByName: string | null; openedAt: string | null;
+  closedByName: string | null; closedAt: string | null;
+}
 export interface ClosingSummary {
   businessDate: string; status: 'CLOSED'; pettyCash: number; totalRevenue: number;
   totalWastageCost: number | null; expectedCash: number; countedCash: number;
@@ -16,10 +23,12 @@ export interface Inventory {
   /** 有值時可用「大單位＋小單位」顯示（displayByPack = true，例如芒果 5 籃 3 顆）。 */
   packUnit?: string | null; perPack?: number | null; displayByPack?: boolean;
 }
-export interface RawWastageRequest { inventoryId: number; wastageQty: number; reason: string; }
+/** fromWarehouse（074）：倉庫裡還沒取料就直接報廢，會扣帳面；沒勾＝已經取料拿出來的，不扣（取料時扣過了）。 */
+export interface RawWastageRequest { inventoryId: number; wastageQty: number; reason: string; fromWarehouse?: boolean; }
 export interface RawWastage extends Omit<RawWastageRequest, 'wastageQty'> {
   wastageId: number; businessDate: string; quantity: number; unitCost: number | null;
   materialCost: number | null; reportedBy: number; reportedByName?: string | null; reportedAt: string;
+  fromWarehouse?: boolean;
 }
 export interface WastageSummary {
   date: string; totalWastedCount: number; totalWastageCost: number | null;

@@ -168,7 +168,7 @@ export class SaleStatusStateService {
       const state = this.productState(p);
       return this.row(kind, p.productId, p.name, p.category, state,
         state === 'linked' ? this.productBlockers(p).join('、') + ' 售完' : '',
-        !p.inventoryIds.length && !p.prepIds.length ? '尚未建立配方，不會跟著原料售完' : '', []);
+        !p.inventoryIds.length && !p.prepIds.length ? '尚未建立配方，不會隨原料連動售完' : '', []);
     });
     if (kind === 'topping') return shown(d.toppings).map(t => {
       const state = this.toppingState(t);
@@ -227,11 +227,11 @@ export class SaleStatusStateService {
   async setCategory(kind: SaleKind, id: number, value: string): Promise<void> {
     if (!this.canEditCategory || this.ui.busy || (kind !== 'inventory' && kind !== 'prep')) return;
     const category = value.trim() === '' || value.trim() === UNCATEGORIZED ? null : value.trim();
-    if (category && category.length > 20) { this.error = '分類最多 20 個字'; return; }
+    if (category && category.length > 20) { this.error = '分類名稱最多 20 字'; return; }
     this.ui.busy = true; this.error = '';
     try {
       this.data = await this.api.updateCategory({ kind: kind === 'inventory' ? 'INVENTORY' : 'PREP', id, category });
-      this.ui.notice = `已把「${this.nameOf(kind, id)}」改到「${category ?? UNCATEGORIZED}」。`;
+      this.ui.notice = `已將「${this.nameOf(kind, id)}」移至「${category ?? UNCATEGORIZED}」。`;
     } catch (error) { this.error = errorMessage(error); }
     finally { this.ui.busy = false; }
   }

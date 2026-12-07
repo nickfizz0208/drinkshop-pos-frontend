@@ -1,7 +1,7 @@
           <!-- 訂單只依狀態分頁顯示；完成或取消後仍可在當日紀錄查到。 -->
       @if (ui.preview) { <section class="signin-prompt"><app-icon class="leaf-mark" name="clipboard-list" />
-        <h2>登入後，照顧每一張訂單。</h2>
-        <p>使用員工帳號查看門市訂單。</p><button class="button primary" (click)="ui.openLogin()">員工登入</button>
+        <h2>請登入以管理門市訂單。</h2>
+        <p>請使用員工帳號登入以查看門市訂單。</p><button class="button primary" (click)="ui.openLogin()">員工登入</button>
       </section> }
       @else {
       <div class="order-toolbar">
@@ -15,7 +15,7 @@
           <!-- 班次與現金：這個營業日的底金、各付款淨收款與應有現金（關班前核對用） -->
           <button class="button secondary small" [disabled]="ui.busy" (click)="shiftCashOpen = true">班次與現金</button></div>
       </div>
-      <p class="order-filter-note">{{ state.orderDate }} / {{ state.orderTab === 'active' ? '還沒收款的訂單，收款後就算完成。' : '這個營業日已完成、已取消的訂單。結帳就完成，不用再按製作或取餐。' }}</p>
+      <p class="order-filter-note">{{ state.orderDate }} / {{ state.orderTab === 'active' ? '尚未收款之訂單，收款後即視為完成。' : '本營業日已完成及已取消之訂單。結帳後即完成，無須再操作製作或取餐。' }}</p>
       <div class="orders-layout" [class.single-panel]="!state.visibleOrders.length && !state.selectedOrder">
         <section class="order-list" aria-label="訂單列表">@if (state.orderLoading) { <p class="loading-state" role="status">
             正在讀取訂單…</p> } @else { @for (order of state.visibleOrders; track order.order_id) { <button class="order-row"
@@ -47,9 +47,9 @@
           @if (activeInvoice(order); as inv) { <p class="invoice-line">發票 {{ inv.invoice_no.slice(0, 2) }}-{{ inv.invoice_no.slice(2) }}（模擬）/ {{ inv.amount }} 元@if (inv.buyer_ban) { / 統編 {{ inv.buyer_ban }} }@if (inv.carrier) { / 載具 {{ inv.carrier }} }@if (inv.donate_code) { / 捐贈 {{ inv.donate_code }} }@if (voidedCount(order)) { / 已作廢 {{ voidedCount(order) }} 張 }</p> }
           @else if (voidedCount(order)) { <p class="invoice-line">發票已全部作廢（{{ voidedCount(order) }} 張）</p> }
           @if (state.canComplete(order)) { <div class="payment-record bulk-actions" aria-label="完成訂單">
-            <strong>這張訂單還沒完成</strong>
+            <strong>此訂單尚未完成</strong>
             <div class="choice-row"><button class="button small primary" [disabled]="ui.busy" (click)="state.complete()">完成</button></div>
-            <small>改成結帳就完成之前留下來的訂單，按「完成」就好。</small>
+            <small>此為流程調整前遺留之訂單，請點選「完成」結案。</small>
           </div> }
           @for (item of order.items; track item.item_id) { <article class="detail-line">
             <div class="line-title">
@@ -64,7 +64,7 @@
                 }}</span>
               @if (item.product_id && item.status !== 'CANCELLED' && item.status !== 'WASTED') {
                 <button type="button" class="button small secondary" [disabled]="ui.busy"
-                  (click)="openRecipe(item)">看配方</button>
+                  (click)="openRecipe(item)">檢視配方</button>
               }
               @if (state.canCancel(item)) { <button
                 class="text-button danger-text" [disabled]="ui.busy" (click)="state.openCancel(item)">取消</button> }@if
@@ -80,13 +80,13 @@
             <p>淨收款 {{ state.money(state.netReceived(order)) }}</p>@if (order.received_cash !== null)
             { <p>原實收現金 {{ state.money(order.received_cash) }} / 原找零 {{ state.money(order.received_cash - state.paidAmount(order)) }}</p>
             }<small>原料估算含杯材與加料；不含人事、租金等費用，並非店內淨損益。舊訂單若無成本快照則顯示未建檔。</small>@if (!state.isPaid(order) && order.status !==
-            'CANCELLED') { <p>尚未收款，收款後這張訂單就完成。</p><button class="button primary" [disabled]="ui.busy"
+            'CANCELLED') { <p>尚未收款，收款後此訂單即完成。</p><button class="button primary" [disabled]="ui.busy"
               (click)="state.openCollect(order)">收款 {{ state.money(order.total) }}</button> }
           </div>@if (order.note) { <p class="detail-meta">訂單備註：{{ order.note }}</p> }@if (state.canCancelWhole(order)) {
           <button class="button danger-outline" [disabled]="ui.busy" (click)="state.openCancel(null)">取消整張訂單</button> }
           } @else { <div class="empty-state detail-placeholder"><app-icon name="receipt-text" />
             <h3>選擇一張訂單</h3>
-            <p>在這裡查看飲品、收款與取消紀錄。</p>
+            <p>可於此檢視飲品、收款及取消紀錄。</p>
           </div> }
         </section>
         }
@@ -150,13 +150,13 @@
   <div class="modal-body">@if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }<p
       class="form-intro">{{ target.item ? target.item.product_name + '，共 ' + target.item.qty + ' 杯' : '訂單 #' +
       target.order.order_id + ' 的所有未取消品項' }}</p>
-    <div class="alert warning">取消後不記飲品損耗；飲品已經做好要報損耗，請到「原料報廢回報」。同一筆明細的杯數會一起取消。</div><label class="field">常用原因<select [(ngModel)]="state.cancelReasonChoice" [disabled]="ui.busy">
-        <option value="">請選擇，或直接在下方手填</option>@for (reason of state.cancelReasonOptions; track reason) { <option
+    <div class="alert warning">取消後不記錄飲品損耗；如飲品已製作完成需登記損耗，請至「原料報廢回報」。同一筆明細的杯數將一併取消。</div><label class="field">常用原因<select [(ngModel)]="state.cancelReasonChoice" [disabled]="ui.busy">
+        <option value="">請選擇，或於下方自行填寫</option>@for (reason of state.cancelReasonOptions; track reason) { <option
           [value]="reason">{{ reason }}</option> }
       </select></label>
     <label class="field">{{ state.cancelReasonChoice === '其他' ? '其他原因（必填）' : state.cancelReasonChoice ? '補充說明（選填）' : '自行填寫原因'
       }}<textarea rows="3" [(ngModel)]="state.cancelReason" [maxLength]="state.cancelNoteMaxLength" [disabled]="ui.busy"
-        placeholder="可以自行填寫，也可以補充常用原因的細節"></textarea></label>
+        placeholder="可自行填寫，或補充常用原因之細節"></textarea></label>
     @if (state.combinedCancelReason) { <p class="reason-preview">將記錄：{{ state.combinedCancelReason }}<small>{{
         state.combinedCancelReason.length }} / 255 字</small></p> }
     @if (state.combinedCancelReason.length > 255) { <p class="alert error" role="alert">原因與補充說明合計最多 255 字，請縮短內容。</p> }<div
@@ -213,7 +213,7 @@
     </fieldset>@if (state.payment === 'CASH') { <label class="field">實收現金<span class="numpad-field"><input #collectCash type="number" [(ngModel)]="state.received" min="0"
         step="0.01" [disabled]="ui.busy"><app-numpad-button [for]="collectCash" label="實收現金" quickCash [exact]="order.total" /></span></label>
     <p>預計找零 {{ state.money(state.collectionChange(state.received, order.total)) }}</p> }
-    @if (order.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy" /> }<p>請確認已收到款項；信用卡與 LINE Pay 由店員確認，系統只記錄收款。</p>
+    @if (order.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy" /> }<p>請確認已收到款項；信用卡與 LINE Pay 由店員確認，系統僅記錄收款。</p>
   </div>
   <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
       (click)="state.collecting = null">返回訂單</button><button class="button primary" [disabled]="ui.busy"

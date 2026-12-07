@@ -127,8 +127,8 @@ export class TimeTrackerComponent implements OnDestroy {
   get canPunch(): boolean { return this.isPosAccount && (this.shiftStatus === 'OPEN' || !!this.selectedOnDuty) && this.selectedStaffId !== null && !this.busy; }
   get shiftMessage(): string {
     if (!this.isPosAccount) return '';
-    return this.shiftStatus === 'NONE' ? '今天還沒開班，開班後才能打卡'
-      : this.shiftStatus === 'CLOSED' ? '今天已經關班，不能再打卡上班（需要時可在右上角重新開班）' : '';
+    return this.shiftStatus === 'NONE' ? '今日尚未開班，開班後方可打卡'
+      : this.shiftStatus === 'CLOSED' ? '今日已關班，無法再打卡上班（如有需要，可於右上角重新開班）' : '';
   }
 
   /** 在班的排前面，各自依上班時間排序。 */
@@ -257,13 +257,13 @@ export class TimeTrackerComponent implements OnDestroy {
     const f = this.pinForm;
     if (!f || this.busy) return;
     if (!f.password) { f.error = '請輸入登入密碼'; return; }
-    if (!/^[0-9]{4,6}$/.test(f.pin)) { f.error = '打卡密碼要是 4～6 位數字'; return; }
-    if (f.pin !== f.pin2) { f.error = '兩次輸入的打卡密碼不一樣'; return; }
+    if (!/^[0-9]{4,6}$/.test(f.pin)) { f.error = '打卡密碼須為 4～6 位數字'; return; }
+    if (f.pin !== f.pin2) { f.error = '兩次輸入的打卡密碼不一致'; return; }
     this.busy = true; f.error = '';
     try {
       await this.api.setPin(f.password, f.pin);
       this.pinForm = null; this.pinSet = true;
-      this.flash('已設定打卡密碼，之後在 POS 機打卡時輸入');
+      this.flash('已設定打卡密碼，日後於 POS 機打卡時輸入');
     } catch (e) { f.error = errorMessage(e); }
     finally { this.busy = false; }
   }
@@ -280,7 +280,7 @@ export class TimeTrackerComponent implements OnDestroy {
       await this.api.resetPin(f.staffId, f.reason.trim());
       const name = this.staffName(f.staffId);
       this.resetForm = null;
-      this.flash(`已重設 ${name} 的打卡密碼，請他用自己的帳號登入重新設定`);
+      this.flash(`已重設 ${name} 的打卡密碼，請該員工以本人帳號登入重新設定`);
       await this.load();
     } catch (e) { f.error = errorMessage(e); }
     finally { this.busy = false; }

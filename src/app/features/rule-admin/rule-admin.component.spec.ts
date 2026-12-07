@@ -21,7 +21,7 @@ describe('RuleAdminComponent', () => {
 
   it('describes a rule in words', () => {
     expect(c.when(c.rules[0])).toBe('全部飲品・熱、溫');
-    expect(c.what(c.rules[0])).toBe('不能加：珍珠、茶凍');
+    expect(c.what(c.rules[0])).toBe('禁止加入：珍珠、茶凍');
   });
 
   it('legacy rules cannot be opened in the form', () => {
@@ -33,10 +33,10 @@ describe('RuleAdminComponent', () => {
     c.open(null);
     c.form = { ...c.form, type: 'MUTEX', toppingIds: [1], message: '擇一' };
     await c.save();
-    expect(c.formError).toContain('至少要選 2 種');
+    expect(c.formError).toContain('至少須選擇 2 種');
     c.form = { ...c.form, type: 'AUTO_ADJUST', tempIceIn: ['HOT'], setTempIce: 'NORMAL', message: 'x' };
     await c.save();
-    expect(c.formError).toContain('不在套用條件裡');
+    expect(c.formError).toContain('不在套用條件內');
     api.createAdminRule.and.resolveTo(rule(3));
     c.form = { ...c.form, type: 'MAX_COUNT', maxDistinct: 2, message: '最多兩種' };
     await c.save();

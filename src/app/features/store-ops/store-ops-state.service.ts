@@ -35,6 +35,8 @@ export class StoreOpsStateService {
   rawId: number | null = null;
   rawQty: number | null = null;
   rawReason = '';
+  /** 從倉庫直接報廢（074）：勾了才扣帳面。 */
+  rawFromWarehouse = false;
   rawConfirm: RawReview | null = null;
   rawReview: RawReview | null = null;
   reviewRows: WastageSummary[] = [];
@@ -131,11 +133,11 @@ export class StoreOpsStateService {
     if (this.ui.busy || !this.canRaw) return;
     const material = this.selectedMaterial;
     if (!material || !validNumber(this.rawQty, 9999999999.99) || !this.rawQty || !this.rawReason.trim() || this.rawReason.trim().length > 255) {
-      this.error = '請選原料、填寫大於零的數量（最多兩位小數），以及 255 字內原因。'; return;
+      this.error = '請選擇原料，並填寫大於零的數量（最多兩位小數）及 255 字以內的原因。'; return;
     }
     this.error = '';
     this.rawConfirm = { staffId: this.api.staff()!.staffId, date: this.date, sentAt: new Date().toISOString(), materialName: material.name, unit: material.baseUnit,
-      request: { inventoryId: material.inventoryId, wastageQty: this.rawQty, reason: this.rawReason.trim() } };
+      request: { inventoryId: material.inventoryId, wastageQty: this.rawQty, reason: this.rawReason.trim(), fromWarehouse: this.rawFromWarehouse } };
   }
   async submitRaw(): Promise<void> {
     if (this.ui.busy || !this.rawConfirm) return;
@@ -149,10 +151,11 @@ export class StoreOpsStateService {
     this.ui.busy = true; this.error = '';
     try {
       await this.api.rawWastage(review.request); this.clearReview();
-      this.rawQty = null; this.rawReason = ''; this.ui.notice = '已登記原料報廢。帳面庫存不變，以盤點為準。';
+      this.ui.notice = review.request.fromWarehouse ? '已登記原料報廢，並從帳面庫存扣除。' : '已登記原料報廢（已取料的，不再扣帳面）。';
+      this.rawQty = null; this.rawReason = ''; this.rawFromWarehouse = false;
     } catch (error) {
       if (error instanceof HttpErrorResponse && [400, 401, 403, 404, 409, 422].includes(error.status)) this.clearReview();
-      this.error = errorMessage(error) + (this.rawReview ? ' 結果待核對，已鎖住再次登記；請先查閱紀錄。' : ' 本次未完成，請重新整理狀態。');
+      this.error = errorMessage(error) + (this.rawReview ? ' 結果待核對，已暫停再次登記；請先查閱紀錄。' : ' 本次未完成，請重新整理狀態。');
       this.loaded = false; return;
     } finally { this.ui.busy = false; this.rawConfirm = null; }
     await this.refreshAfterWrite();
@@ -187,12 +190,12 @@ export class StoreOpsStateService {
   reset(): void {
     this.closeTransient(); this.clearData(); this.date = taipeiDate(); this.month = taipeiDate().slice(0, 7);
     this.viewMode = 'date'; this.filterInventoryId = null; this.filterReporterId = null; this.filterKeyword = ''; this.error = '';
-    this.rawId = null; this.rawQty = null; this.rawReason = '';
+    this.rawId = null; this.rawQty = null; this.rawReason = ''; this.rawFromWarehouse = false;
     this.rawReview = null; this.reviewRows = []; this.reviewLoaded = false; this.reviewChecked = false;
   }
   private async refreshAfterWrite(): Promise<void> {
     await this.load();
-    if (this.error) this.error = '操作已完成，但資料重新讀取失敗。請重新整理，不要重複提交。' + this.error;
+    if (this.error) this.error = '操作已完成，但資料重新讀取失敗。請重新整理頁面，並請勿重複提交。' + this.error;
   }
   private clearData(): void { this.loaded = false; this.loading = false; this.shiftStatus = null; this.shiftDate = ''; this.wastage = null; this.inventory = []; }
   private reviewKey(): string { return 'qingri.raw-review.' + this.api.staff()?.staffId; }

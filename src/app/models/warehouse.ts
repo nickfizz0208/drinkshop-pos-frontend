@@ -38,7 +38,8 @@ export function suggestedQty(r: StockRow): number {
 /** 帳面異動類型（068）。 */
 export const MOVEMENT_TYPES: { type: string; label: string }[] = [
   { type: 'WITHDRAW', label: '取料' }, { type: 'WITHDRAW_VOID', label: '取料作廢' }, { type: 'PURCHASE_RECEIVE', label: '進貨收貨' },
-  { type: 'COUNT', label: '盤點校正' }, { type: 'MANUAL_SET', label: '手動校正' }, { type: 'MANUAL_DEDUCT', label: '手動扣除' }
+  { type: 'COUNT', label: '盤點校正' }, { type: 'MANUAL_SET', label: '手動校正' }, { type: 'MANUAL_DEDUCT', label: '手動扣除' },
+  { type: 'WASTAGE', label: '報廢（倉庫）' }
 ];
 /** 後端一次最多回傳幾筆。 */
 export const MOVEMENT_MAX_ROWS = 1000;

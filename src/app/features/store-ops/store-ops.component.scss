@@ -54,3 +54,11 @@ td { overflow-wrap: anywhere; } .review-panel { border-color: var(--warning-colo
     .date-filters, .date-tools > .button { grid-column: 2; justify-self: end; }
   }
 }
+
+/* 從倉庫直接報廢（074）：勾了才扣帳面 */
+.check-field { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 17px; font-size: 13px; font-weight: 600; cursor: pointer;
+  input { width: 20px; height: 20px; margin-top: 1px; flex: 0 0 auto; }
+  span { display: grid; gap: 3px; }
+  small { color: var(--text-muted); font-weight: 400; } }
+.from-warehouse { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--bg-card-sub);
+  border: 1px solid var(--border-color); color: var(--warning-color); font-size: 11px; font-weight: 700; white-space: nowrap; }

@@ -37,14 +37,13 @@ import { WithdrawalComponent } from './features/withdrawal/withdrawal.component'
 import { StockOverviewComponent } from './features/warehouse/stock-overview.component';
 import { MovementLogComponent } from './features/warehouse/movement-log.component';
 import { StoreManageComponent } from './features/store-manage/store-manage.component';
-import { BoardComponent } from './features/board/board.component';
 import { WarehouseHandoffService } from './features/warehouse/warehouse-handoff.service';
 import { CashierStateService } from './features/pos/cashier-state.service';
 
 /** 總部帳號看不到的門市頁面。 */
 /** 只有總部帳號能用的頁面。 */
 const HQ_ONLY_VIEWS: WorkspaceView[] = ['hq-report', 'store-admin', 'hq-inventory', 'hq-preps', 'hq-toppings', 'hq-rules', 'hq-purchase'];
-const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase', 'withdrawal', 'stock', 'movements', 'store-manage'];
+const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist', 'inventory-count', 'material-consumption', 'prep', 'purchase', 'withdrawal', 'stock', 'movements', 'store-manage', 'store-report'];
 
 /**
  * 工作台外框：登入、登出、切頁，以及上方工具列的開班／關班。
@@ -55,7 +54,7 @@ const HQ_HIDDEN_VIEWS: WorkspaceView[] = ['time-tracker', 'schedule', 'checklist
   imports: [NumpadButtonComponent, NumpadComponent, IconComponent, FormsModule, ModalComponent, PosComponent, OrdersComponent, StoreOpsComponent,
     TimeTrackerComponent, ScheduleShiftComponent, CheckListComponent, InventoryCountComponent, SaleStatusComponent, MaterialConsumptionComponent,
     RecipesComponent, HqReportComponent, StoreAdminComponent, MaterialAdminComponent, ToppingAdminComponent, RuleAdminComponent, PrepBatchComponent,
-    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent, StoreManageComponent, BoardComponent],
+    ShiftCashComponent, PurchaseComponent, HqPurchaseComponent, WithdrawalComponent, StockOverviewComponent, MovementLogComponent, StoreManageComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -83,13 +82,13 @@ export class AppComponent {
   closeCashier(): void { if (!this.cashierSaving) { this.cashierOpen = false; this.cashierPin = ''; } }
   async confirmCashier(): Promise<void> {
     if (this.cashierSaving) return;
-    if (this.cashierPick === null) { this.cashierError = '請選收銀員'; return; }
+    if (this.cashierPick === null) { this.cashierError = '請選擇收銀員'; return; }
     if (!/^[0-9]{4,6}$/.test(this.cashierPin)) { this.cashierError = '請輸入 4～6 位數的打卡密碼'; return; }
     this.cashierSaving = true; this.cashierError = '';
     try {
       await this.cashiers.set(this.cashierPick, this.cashierPin);
       this.cashierOpen = false;
-      this.ui.notice = `收銀員已換成 ${this.cashiers.cashier?.name ?? ''}。`;
+      this.ui.notice = `收銀員已更換為 ${this.cashiers.cashier?.name ?? ''}。`;
     } catch (error) { this.cashierError = errorMessage(error); }
     finally { this.cashierSaving = false; this.cashierPin = ''; }
   }
@@ -105,6 +104,8 @@ export class AppComponent {
   get stockAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   /** 店面管理（069）：自動關店時間、員工帳號，只限店長。 */
   get storeManageAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
+  /** 門市營收：只限店長，看自己店（和總部營運報表同格式）。 */
+  get storeReportAllowed(): boolean { return this.api.staff()?.level === 'MANAGER'; }
   warehouseAllowed(view: WorkspaceView): boolean {
     switch (view) {
       case 'stock': case 'movements': return this.stockAllowed;
@@ -272,7 +273,7 @@ export class AppComponent {
       await this.api.reopenShift(this.businessDate);
       this.shiftModal = null;
       await this.loadShift();
-      this.ui.notice = '已重新開班，接續今天的營業。';
+      this.ui.notice = '已重新開班，繼續今日營業。';
     } catch (error) {
       this.shiftError = errorMessage(error);
       await this.loadShift();
@@ -285,11 +286,11 @@ export class AppComponent {
     if (this.ui.busy) return;
     if (this.closerId === null) { this.shiftError = '請選擇關班人員'; return; }
     if (this.todayRecords.length > 0 && !this.onDutyStaff.some(s => s.staffId === this.closerId)) {
-      this.shiftError = '關班人員目前不在班，請選擇在班人員或先打卡上班'; return;
+      this.shiftError = '所選關班人員目前不在班，請選擇在班人員，或先完成上班打卡'; return;
     }
     if (this.countedCash === null || this.countedCash < 0) { this.shiftError = '請填寫實際清點的現金（0 以上）'; return; }
     // 本機還有送出但結果不明的訂單時不能關班，否則那筆訂單可能落在已日結的營業日
-    if (this.pos.pending) { this.shiftError = '本機還有送單結果待確認，請先回點餐確認，不能關班。'; return; }
+    if (this.pos.pending) { this.shiftError = '本機尚有待確認的送單結果，請先返回點餐頁面確認後再行關班。'; return; }
     this.ui.busy = true; this.shiftError = '';
     try {
       this.closeSummary = await this.api.closeShift({ businessDate: this.businessDate, staffId: this.closerId,
@@ -349,8 +350,8 @@ export class AppComponent {
       // POS 前台共用帳號：只留點餐收銀、訂單管理、停售管理
       if (!['pos', 'orders', 'sale-status'].includes(this.ui.view)) this.ui.view = 'pos';
       await this.loadShift();
-      if (this.shiftLocked) this.ui.notice = this.shiftStatus === 'NONE' ? '登入成功。點餐與訂單需要先開班。' : '';
-      else this.ui.notice = this.pos.pending ? '找到前次待確認訂單，請繼續確認送單結果。' : '登入成功，已載入門市菜單。';
+      if (this.shiftLocked) this.ui.notice = this.shiftStatus === 'NONE' ? '登入成功。點餐與訂單功能需先開班。' : '';
+      else this.ui.notice = this.pos.pending ? '偵測到前次待確認的訂單，請繼續確認送單結果。' : '登入成功，已載入門市菜單。';
       if (this.ui.view === 'orders' && !this.shiftLocked) await this.orders.loadOrders();
     } else if (this.isPosBack) {
       // POS 後台共用帳號：打卡、停售管理、備料、取料登記、外送點餐
@@ -366,6 +367,7 @@ export class AppComponent {
         || (this.ui.view === 'withdrawal' && !this.withdrawalAllowed)
         || ((this.ui.view === 'stock' || this.ui.view === 'movements') && !this.stockAllowed)
         || (this.ui.view === 'store-manage' && !this.storeManageAllowed)
+        || (this.ui.view === 'store-report' && !this.storeReportAllowed)
         || (this.ui.view === 'recipes' && !this.canViewRecipes)
         || (HQ_ONLY_VIEWS.includes(this.ui.view) && !this.isHq)) this.ui.view = 'time-tracker';
       // 總部帳號沒有門市的打卡、班表、檢核表、盤點，直接進總部營運報表
@@ -388,7 +390,7 @@ export class AppComponent {
   async switchView(view: WorkspaceView): Promise<void> {
     if (view === 'recipes' && !this.canViewRecipes) return;
     if (view === 'pos' && !this.posOrderingAllowed) return;
-    if ((view === 'orders' || view === 'board') && !this.counterAllowed) return;
+    if (view === 'orders' && !this.counterAllowed) return;
     if (view === 'time-tracker' && !this.clockAllowed) return;
     if ((view === 'schedule' || view === 'checklist' || view === 'inventory-count') && !this.personalStoreAllowed) return;
     if (view === 'prep' && !this.prepAllowed) return;
@@ -399,6 +401,7 @@ export class AppComponent {
     if (view === 'withdrawal' && !this.withdrawalAllowed) return;
     if ((view === 'stock' || view === 'movements') && !this.stockAllowed) return;
     if (view === 'store-manage' && !this.storeManageAllowed) return;
+    if (view === 'store-report' && !this.storeReportAllowed) return;
     if (HQ_ONLY_VIEWS.includes(view) && !this.isHq) return;
     if (this.hiddenForHq(view)) return;
     if (!this.ui.navigate(view)) return;

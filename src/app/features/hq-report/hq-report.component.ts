@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HqReportResponse, HqStore, HqStoreRow, HqTopProduct, HqTrendPoint } from '../../models/hq-report';
 import { money } from '../../models/pos';
@@ -13,6 +13,9 @@ import { PosApiService, errorMessage, hqFeatureError } from '../../services/pos-
 export class HqReportComponent implements OnInit {
   private readonly api = inject(PosApiService);
   readonly money = money;
+  /** hq＝總部營運報表（可以選分店、看各分店比較）；store＝店長的門市營收（固定自己的店，同樣格式）。 */
+  @Input() scope: 'hq' | 'store' = 'hq';
+  get isStore(): boolean { return this.scope === 'store'; }
 
   mode: 'month' | 'day' | 'range' = 'month';
   /** 區間模式：開始、結束日期（含），最多 MAX_RANGE_DAYS 天。 */
@@ -43,7 +46,7 @@ export class HqReportComponent implements OnInit {
   report: HqReportResponse | null = null;
 
   ngOnInit(): void {
-    void this.loadStores();
+    if (!this.isStore) void this.loadStores();
     void this.load();
   }
 
@@ -201,7 +204,7 @@ export class HqReportComponent implements OnInit {
   changeRange(): void { void this.load(); }
 
   private getRangeError(): string {
-    if (!this.rangeFrom || !this.rangeTo) return '請選擇開始和結束日期';
+    if (!this.rangeFrom || !this.rangeTo) return '請選擇開始與結束日期';
     if (this.rangeFrom > this.rangeTo) return '開始日期不能晚於結束日期';
     if (this.rangeDays > this.MAX_RANGE_DAYS) return `一次最多查詢 ${this.MAX_RANGE_DAYS} 天`;
     return '';
@@ -233,13 +236,12 @@ export class HqReportComponent implements OnInit {
     if (this.rangeError) return;
     this.loading = true;
     try {
-      const report = await this.api.hqReport(
-        this.mode === 'range'
-          ? { mode: 'range', from: this.rangeFrom, to: this.rangeTo, storeIds: this.scopeStoreIds }
+      const query = this.mode === 'range'
+          ? { mode: 'range' as const, from: this.rangeFrom, to: this.rangeTo }
           : this.mode === 'day'
-          ? { mode: 'day', date: this.selectedDate, storeIds: this.scopeStoreIds }
-          : { mode: 'month', year: this.selectedYear, month: this.selectedMonth, storeIds: this.scopeStoreIds }
-      );
+          ? { mode: 'day' as const, date: this.selectedDate }
+          : { mode: 'month' as const, year: this.selectedYear, month: this.selectedMonth };
+      const report = this.isStore ? await this.api.storeReport(query) : await this.api.hqReport({ ...query, storeIds: this.scopeStoreIds });
       if (this.mode === 'range' && (report.mode !== 'range' || report.from !== this.rangeFrom || report.to !== this.rangeTo)) {
         throw new Error('後端回傳的期間與所選區間不符，請重新查詢。');
       }

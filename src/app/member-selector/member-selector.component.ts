@@ -180,7 +180,7 @@ export class MemberSelectorComponent implements OnInit, OnDestroy {
       if (token !== this.routeToken) return;
       this.route = route;
       // 正在改地址時先不跳地圖，改完再說
-      if (route.needsReview && !this.addressEditing) this.openPicker('地址只比對到大概位置，請移動地圖確認送達位置。');
+      if (route.needsReview && !this.addressEditing) this.openPicker('地址僅比對至概略位置，請移動地圖確認送達位置。');
     } catch (error) {
       if (token === this.routeToken) this.routeError = errorMessage(error);
     } finally {
@@ -245,7 +245,7 @@ export class MemberSelectorComponent implements OnInit, OnDestroy {
       this.tempAddress = address;
       this.addressNote = `送達地址：${address}`.slice(0, 255);
       this.addressEditing = false;
-      if (route.needsReview) this.openPicker('新地址只比對到大概位置，請移動地圖確認送達位置。');
+      if (route.needsReview) this.openPicker('新地址僅比對至概略位置，請移動地圖確認送達位置。');
     } catch (error) {
       if (token === this.routeToken) this.addressError = errorMessage(error);
     } finally {

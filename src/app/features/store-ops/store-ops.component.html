@@ -26,7 +26,7 @@
     <section class="panel review-panel" aria-label="報廢結果待核對">
       <h2>上次報廢結果待核對</h2>
       <p>{{ review.date }} / {{ review.materialName }} / {{ qtyOf(review.request.inventoryId, review.request.wastageQty, review.unit) }} / {{ review.request.reason }}</p>
-      <p>請核對送出時間 {{ review.sentAt }} 前後的紀錄與實際庫存。若跨午夜，也要核對今日紀錄；相似紀錄不一定是同一次操作。核對前禁止再次登記。</p>
+      <p>請核對送出時間 {{ review.sentAt }} 前後的紀錄與實際庫存。若跨越午夜，亦須核對今日紀錄；相似紀錄未必為同一次操作。核對完成前不得再次登記。</p>
       <button class="button secondary" (click)="state.inspectReview()" [disabled]="ui.busy">讀取待核對日期的紀錄</button>
       @if (state.reviewLoaded) {
         @for (day of state.reviewRows; track day.date) {
@@ -43,15 +43,17 @@
   @if (state.ready) {
     <div class="ops-grid">
       <section class="panel" aria-labelledby="raw-title">
-        <h2 id="raw-title">回報原料報廢</h2><p>登記過期、打翻或製作失敗的原料。確認後保存數量、原因與成本；不會改動帳面庫存（帳面以盤點為準）。</p>
-        @if (!state.wastage?.rawWastageEnabled) { <p class="alert warning">原料損耗紀錄尚未啟用。請由資料庫負責人確認啟用；這裡不會修改資料表。</p> }
+        <h2 id="raw-title">回報原料報廢</h2><p>登記過期、潑灑或製作失敗之原料。確認後將保存數量、原因及成本；倉庫中尚未取料即直接報廢者，勾選「從倉庫拿」將一併扣除帳面庫存。</p>
+        @if (!state.wastage?.rawWastageEnabled) { <p class="alert warning">原料損耗紀錄尚未啟用。請由資料庫負責人確認啟用；本頁不會修改資料表。</p> }
         @else if (state.viewMode === 'month') { <p class="alert warning">目前為「月檢視」查詢模式；如要登記今日原料報廢，請切回上方「日檢視」。</p> }
-        @else if (!state.canRaw && !state.rawReview) { <p class="alert warning">{{ state.date !== today ? '只可登記台北今日的原料損耗；查看歷史日期不會回填當天庫存。' : state.shiftStatus === 'CLOSED' ? '今天已經關班，不能再登記原料報廢。' : '今天還沒開班，開班後才能登記原料報廢（開班請在門市 POS 操作）。' }}</p> }
+        @else if (!state.canRaw && !state.rawReview) { <p class="alert warning">{{ state.date !== today ? '僅可登記台北時間今日之原料損耗；查看歷史日期不會回填當日庫存。' : state.shiftStatus === 'CLOSED' ? '今日已關班，無法再登記原料報廢。' : '今日尚未開班，開班後方可登記原料報廢（開班請於門市 POS 操作）。' }}</p> }
         <form (ngSubmit)="state.prepareRaw()">
           <fieldset [disabled]="ui.busy || !state.canRaw">
             <label class="field">原料<select name="rawId" [(ngModel)]="state.rawId" required><option [ngValue]="null">選擇原料</option>@for (item of state.inventory; track item.inventoryId) { <option [ngValue]="item.inventoryId">{{ item.name }}</option> }</select></label>
             <label class="field">報廢數量{{ state.selectedMaterial ? '（' + state.selectedMaterial.baseUnit + '）' : '' }}<span class="numpad-field"><input #rawQtyInput name="rawQty" type="number" [(ngModel)]="state.rawQty" min="0.01" max="9999999999.99" step="0.01" required><app-numpad-button [for]="rawQtyInput" label="報廢數量" /></span></label>
-            <label class="field">報廢原因<textarea name="rawReason" [(ngModel)]="state.rawReason" rows="3" maxlength="255" required placeholder="例如：珍珠煮壞、茶湯打翻"></textarea></label>
+            <label class="field">報廢原因<textarea name="rawReason" [(ngModel)]="state.rawReason" rows="3" maxlength="255" required placeholder="例如：珍珠烹煮失敗、茶湯潑灑"></textarea></label>
+            <label class="check-field"><input type="checkbox" name="rawFromWarehouse" [(ngModel)]="state.rawFromWarehouse">
+              <span>從倉庫拿（尚未取料即直接報廢，例如整箱過期）<small>勾選後將扣除帳面庫存；已取料領出者請勿勾選，取料時已扣除。</small></span></label>
             <button type="submit" class="button danger-outline">確認報廢內容</button>
           </fieldset>
         </form>
@@ -87,7 +89,7 @@
           <span>共 <strong>{{ state.filteredRawWastages.length }}</strong> 筆{{ state.hasFilter ? '（已篩選，原 ' + state.visibleRawWastages.length + ' 筆）' : '' }}</span>
           ・ 報廢成本：<strong>{{ state.filteredCostLabel }}</strong>
         </p>
-        <p class="hint">報廢不改動帳面庫存，帳面以盤點為準。報廢成本以原料成本估算，不是售價。</p>
+        <p class="hint">標示「從倉庫」之報廢已扣除帳面庫存；其餘為已取料領出者，於取料時已扣除。報廢成本以原料成本估算，非售價。</p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -103,7 +105,7 @@
                   <td>{{ nameOf(item.inventoryId) }}</td>
                   <td>{{ qtyOf(item.inventoryId, item.quantity) }}</td>
                   <td>{{ item.materialCost === null ? '未建檔' : state.money(item.materialCost) }}</td>
-                  <td>{{ item.reason }}</td>
+                  <td>{{ item.reason }}@if (item.fromWarehouse) { <span class="from-warehouse">從倉庫</span> }</td>
                   <td class="nowrap">{{ item.reportedAt.replace('T', ' ').slice(0, 16) }}</td>
                   <td class="nowrap">{{ state.reporterLabel(item) }}</td>
                 </tr>
@@ -124,7 +126,7 @@
 
 @if (state.rawConfirm; as confirm) {
   <app-modal title="確認原料報廢" subtitle="確認後會留下報廢紀錄" [busy]="ui.busy" (dismissed)="state.rawConfirm = null">
-    <div class="modal-body"><p><strong>{{ confirm.materialName }}</strong> / {{ qtyOf(confirm.request.inventoryId, confirm.request.wastageQty, confirm.unit) }}</p><p>{{ confirm.request.reason }}</p><p class="alert warning">登記在台北今日的營業日。這不是盤點，不會改動帳面庫存。</p></div>
+    <div class="modal-body"><p><strong>{{ confirm.materialName }}</strong> / {{ qtyOf(confirm.request.inventoryId, confirm.request.wastageQty, confirm.unit) }}</p><p>{{ confirm.request.reason }}</p><p class="alert warning">登記在台北今日的營業日。{{ confirm.request.fromWarehouse ? '從倉庫直接報廢：會從帳面庫存扣掉這個數量。' : '已取料拿出來的報廢：不會再扣帳面庫存。' }}</p></div>
     <div class="modal-footer"><button class="button secondary" (click)="state.rawConfirm = null" [disabled]="ui.busy">返回修改</button><button class="button danger" (click)="state.submitRaw()" [disabled]="ui.busy">{{ ui.busy ? '登記中…' : '確認登記' }}</button></div>
   </app-modal>
 }

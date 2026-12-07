@@ -15,8 +15,8 @@ export function closeTimeText(time: string | null): string { return time ?? '未
 
 /** 密碼規則跟後端一樣：8～64 字、要有英文和數字、不能包含帳號。回傳錯誤訊息，沒問題回空字串。 */
 export function passwordProblem(password: string, username: string): string {
-  if (password.length < 8 || password.length > 64) return '密碼要 8～64 字';
-  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return '密碼要同時有英文和數字';
-  if (username && password.toLowerCase().includes(username.toLowerCase())) return '密碼不能包含帳號';
+  if (password.length < 8 || password.length > 64) return '密碼須為 8～64 字';
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return '密碼須同時包含英文及數字';
+  if (username && password.toLowerCase().includes(username.toLowerCase())) return '密碼不得包含帳號';
   return '';
 }

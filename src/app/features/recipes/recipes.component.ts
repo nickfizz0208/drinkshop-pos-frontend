@@ -46,7 +46,9 @@ export class RecipesComponent implements OnInit {
   detailError = '';
   /** archived：總部可以把飲品封存（不賣了）；只有總部看得到這個選項。 */
   /** prices：總部改售價（null＝讀不到售價，這次不改）。 */
-  draft: { steps: string; materials: RecipeMaterial[]; archived: boolean; prices: PriceDraft | null } | null = null;
+  draft: { steps: string; materials: RecipeMaterial[]; archived: boolean; prices: PriceDraft | null; main: boolean | null } | null = null;
+  /** 讀到的分類主打（046）；null＝還沒讀到，不能改。 */
+  loadedMain: boolean | null = null;
   /** 打開編輯時讀到的售價，存檔時比對有沒有改。 */
   private loadedPrices: PriceDraft | null = null;
   priceError = '';
@@ -121,7 +123,7 @@ export class RecipesComponent implements OnInit {
   private static amount(value: unknown): number | null | string {
     if (value === null || value === undefined || String(value) === '') return null;
     const n = Number(value);
-    if (!Number.isFinite(n) || n < 0) return '不能是負的或空白以外的文字';
+    if (!Number.isFinite(n) || n < 0) return '不可為負數或非數字文字';
     if (Math.round(n * 1000) / 1000 !== n) return '最多小數 3 位';
     return n;
   }
@@ -210,9 +212,10 @@ close(): void {
       steps: detail.steps ?? '',
       materials: detail.materials.map(material => ({ ...material })),
       archived: this.selected?.archived ?? false,
-      prices: null
+      prices: null,
+      main: null
     };
-    this.priceError = ''; this.loadedPrices = null; this.priceIsGoods = false;
+    this.priceError = ''; this.loadedPrices = null; this.priceIsGoods = false; this.loadedMain = null;
     if (this.isHq) {
       const productId = detail.productId;
       try {
@@ -221,9 +224,10 @@ close(): void {
           this.loadedPrices = { priceM: p.priceM, priceL: p.priceL, priceBottle: p.priceBottle };
           this.draft.prices = { ...this.loadedPrices };
           this.priceIsGoods = p.kind === 'GOODS';
+          this.loadedMain = !!p.main; this.draft.main = this.loadedMain;
         }
       } catch (error) {
-        this.priceError = '讀不到售價，這次不能改售價：' + errorMessage(error);
+        this.priceError = '無法讀取售價，本次無法修改售價：' + errorMessage(error);
       }
     }
     if (this.isHq && this.materialOptions.length === 0) {
@@ -274,15 +278,15 @@ close(): void {
 
   async save(detail: RecipeDetail): Promise<void> {
     if (!this.canEdit || this.saving || !this.draft) return;
-    const { steps, materials, archived, prices } = this.draft;
+    const { steps, materials, archived, prices, main } = this.draft;
     const wasArchived = this.selected?.archived ?? false;
     // 售價：整數元、0～999999，空白＝不賣，至少要賣一種容量
     const priceChanged = this.isHq && !!prices && !!this.loadedPrices
       && this.priceSizes.some(({ key }) => normalizePrice(prices[key]) !== this.loadedPrices![key]);
     if (priceChanged && prices) {
       const bad = this.priceSizes.find(({ key }) => { const v = normalizePrice(prices[key]); return v !== null && (!Number.isInteger(v) || v < 0 || v > 999999); });
-      if (bad) { this.saveError = `${bad.label}售價要是 0～999999 的整數元；不賣就留空白。`; return; }
-      if (this.priceSizes.every(({ key }) => normalizePrice(prices[key]) === null)) { this.saveError = '至少要有一種容量的售價。'; return; }
+      if (bad) { this.saveError = `${bad.label}售價須為 0～999999 的整數；不販售請留空。`; return; }
+      if (this.priceSizes.every(({ key }) => normalizePrice(prices[key]) === null)) { this.saveError = '至少須設定一種容量的售價。'; return; }
       // 購物袋等商品（073）依限塑規定不得免費提供
       if (this.priceIsGoods && (normalizePrice(prices.priceM) ?? 0) < 1) { this.saveError = '商品（例如購物袋）不得免費提供，售價至少 1 元。'; return; }
     }
@@ -313,7 +317,17 @@ close(): void {
             this.loadedPrices = { priceM: p.priceM, priceL: p.priceL, priceBottle: p.priceBottle };
             if (this.draft) this.draft.prices = { ...this.loadedPrices };
           } catch (error) {
-            this.saveError = '配方已儲存，但售價沒有改成功：' + errorMessage(error);
+            this.saveError = '配方已儲存，但售價更新失敗：' + errorMessage(error);
+            return;
+          }
+        }
+        // 總部改了分類主打：配方存好之後再改
+        if (this.isHq && main !== null && this.loadedMain !== null && main !== this.loadedMain) {
+          try {
+            const p = await this.api.setProductMain(detail.productId, main);
+            this.loadedMain = !!p.main;
+          } catch (error) {
+            this.saveError = '配方已儲存，但分類主打更新失敗：' + errorMessage(error);
             return;
           }
         }
@@ -322,7 +336,7 @@ close(): void {
           try {
             await this.api.setProductState(detail.productId, !archived);
           } catch (error) {
-            this.saveError = '配方已儲存，但使用中／封存沒有改成功：' + errorMessage(error);
+            this.saveError = '配方已儲存，但使用狀態更新失敗：' + errorMessage(error);
             return;
           }
           this.recipes = this.recipes.map(item => item.productId === detail.productId ? { ...item, archived } : item);
@@ -336,7 +350,7 @@ close(): void {
             try {
               await this.api.setProductLiquid(detail.productId, materials.filter(m => m.liquid).map(({ kind, id }) => ({ kind, id })));
             } catch (error) {
-              this.saveError = '配方已儲存，但「隨冰量」沒有改成功：' + errorMessage(error);
+              this.saveError = '配方已儲存，但「隨冰量」設定更新失敗：' + errorMessage(error);
               return;
             }
             const liquidKeys = new Set(materials.filter(m => m.liquid).map(m => `${m.kind}:${m.id}`));

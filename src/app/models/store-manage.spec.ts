@@ -14,8 +14,8 @@ describe('店面管理（069）', () => {
   });
   it('密碼規則跟後端一樣', () => {
     expect(passwordProblem('abc1234', 'chen')).toContain('8～64');
-    expect(passwordProblem('abcdefgh', 'chen')).toContain('英文和數字');
-    expect(passwordProblem('chen1234', 'chen')).toContain('不能包含帳號');
+    expect(passwordProblem('abcdefgh', 'chen')).toContain('英文及數字');
+    expect(passwordProblem('chen1234', 'chen')).toContain('不得包含帳號');
     expect(passwordProblem('tea12345', 'chen')).toBe('');
   });
   it('POS 前台、後台是共用帳號', () => {

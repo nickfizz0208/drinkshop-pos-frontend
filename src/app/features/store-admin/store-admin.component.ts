@@ -138,7 +138,7 @@ export class StoreAdminComponent implements OnInit {
 
   async confirmDeactivate(): Promise<void> {
     if (!this.detail) return;
-    if (!this.deactivateReason.trim()) { this.detailError = '停用分店請寫原因'; return; }
+    if (!this.deactivateReason.trim()) { this.detailError = '停用分店請填寫原因'; return; }
     await this.setActive(false, this.deactivateReason.trim());
   }
 
@@ -211,11 +211,11 @@ export class StoreAdminComponent implements OnInit {
   get locationStatus(): { text: string; warn: boolean } {
     const address = (this.form.address ?? '').trim();
     if (this.picked && this.picked.key === this.locationKey()) return { text: '已在地圖上確認：' + this.picked.label, warn: false };
-    if (!address) return { text: '沒有地址：外送路線會用系統預設起點', warn: true };
+    if (!address) return { text: '未填寫地址：外送路線將使用系統預設起點', warn: true };
     const old = this.formMode === 'edit' ? this.detail?.store : null;
     if (old && (old.address ?? '').trim() === address && (old.city ?? '') === this.form.city && old.lat !== null && old.lng !== null)
       return { text: '沿用目前的位置', warn: false };
-    return { text: '儲存時會依地址自動定位；確認或微調請按「在地圖上確認」', warn: false };
+    return { text: '儲存時將依地址自動定位；如需確認或微調，請點選「在地圖上確認」', warn: false };
   }
 
   /** 依地址請後端找位置，打開地圖讓總部微調；找不到就從目前的位置（或預設起點）開始手動移。 */
@@ -234,12 +234,12 @@ export class StoreAdminComponent implements OnInit {
         const result = await this.api.geocodeStoreAddress(address, this.form.city || null);
         this.pickerCenter = { lat: Number(result.lat), lng: Number(result.lng) };
         this.pickerLabel = result.label;
-        this.pickerHint = result.needsReview ? '地址只比對到大概位置，請把大頭針移到分店門口。' : '請確認大頭針在分店位置，可以拖曳地圖微調。';
+        this.pickerHint = result.needsReview ? '地址僅比對至概略位置，請將標記移至分店門口。' : '請確認標記位於分店位置，可拖曳地圖微調。';
       }
     } catch (err) {
       this.pickerCenter = current ? { lat: current.lat, lng: current.lng } : null;
       this.pickerLabel = '';
-      this.pickerHint = '地圖找不到這個地址（' + errorMessage(err) + '），請把地圖移到分店位置。';
+      this.pickerHint = '地圖無法找到此地址（' + errorMessage(err) + '），請將地圖移至分店位置。';
     } finally {
       this.locating = false;
     }
@@ -264,16 +264,16 @@ export class StoreAdminComponent implements OnInit {
     const m = this.managerForm;
     if (!m || !this.detail || this.managerSaving) return;
     const username = m.username.trim(), name = m.name.trim();
-    if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) { this.managerError = '帳號是 3～30 碼英文、數字或 _ . -'; return; }
-    if (!name) { this.managerError = '請填姓名'; return; }
+    if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) { this.managerError = '帳號須為 3～30 碼英文、數字或 _ . -'; return; }
+    if (!name) { this.managerError = '請填寫姓名'; return; }
     if (m.password.length < 8 || !/[A-Za-z]/.test(m.password) || !/[0-9]/.test(m.password)) {
-      this.managerError = '密碼要 8～64 字，同時有英文和數字'; return;
+      this.managerError = '密碼須為 8～64 字，並同時包含英文及數字'; return;
     }
     this.managerSaving = true; this.managerError = '';
     try {
       this.detail = await this.api.createStoreManager(this.detail.store.storeId, { username, name, password: m.password });
       this.managerForm = null;
-      this.managerNotice = `已建立店長帳號「${username}」，請把初始密碼當面交給 ${name}。`;
+      this.managerNotice = `已建立店長帳號「${username}」，請將初始密碼當面交付 ${name}。`;
       this.replace(this.detail.store);
     } catch (err) {
       this.managerError = errorMessage(err);
@@ -286,7 +286,7 @@ export class StoreAdminComponent implements OnInit {
   async setManagerActive(staffId: number, active: boolean): Promise<void> {
     if (!this.detail || this.managerSaving) return;
     const reason = this.managerReason.trim();
-    if (!active && !reason) { this.managerError = '停用帳號請寫原因'; return; }
+    if (!active && !reason) { this.managerError = '停用帳號請填寫原因'; return; }
     const manager = this.detail.managers?.find(m => m.staffId === staffId);
     this.managerSaving = true; this.managerError = ''; this.managerNotice = '';
     try {
@@ -302,13 +302,13 @@ export class StoreAdminComponent implements OnInit {
 
   /** 前端先擋明顯的錯，其餘以後端為準。 */
   private validate(): string {
-    if (this.formMode === 'create' && !/^[A-Za-z0-9]{2,10}$/.test((this.form.code ?? '').trim())) return '代碼是 2～10 碼英文或數字';
-    if (!this.form.name.trim()) return '請填分店名稱';
-    if (!this.form.city) return '請選縣市';
+    if (this.formMode === 'create' && !/^[A-Za-z0-9]{2,10}$/.test((this.form.code ?? '').trim())) return '代碼須為 2～10 碼英文或數字';
+    if (!this.form.name.trim()) return '請填寫分店名稱';
+    if (!this.form.city) return '請選擇縣市';
     if (this.formMode === 'create') {
       const pw = this.form.posPassword ?? '';
-      if (pw.length < 8 || pw.length > 64) return 'POS 帳號初始密碼要 8～64 字';
-      if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'POS 帳號初始密碼要同時有英文和數字';
+      if (pw.length < 8 || pw.length > 64) return 'POS 帳號初始密碼須為 8～64 字';
+      if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'POS 帳號初始密碼須同時包含英文及數字';
     }
     return '';
   }

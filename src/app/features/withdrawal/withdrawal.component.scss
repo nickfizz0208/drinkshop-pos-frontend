@@ -1,6 +1,7 @@
 // 取料登記：左邊登記、右邊紀錄；窄螢幕上下排
 :host { display: block; min-width: 0; }
 .withdrawal-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.withdrawal-layout.list-only { grid-template-columns: minmax(0, 1fr); }
 .card { background: var(--bg-card, #fff); border: 1px solid var(--border-color); border-radius: 16px; padding: 18px 20px; min-width: 0; }
 h2 { margin: 0 0 12px; font-size: 1.05rem; }
 .muted { color: var(--text-muted); font-size: 0.85rem; }

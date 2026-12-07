@@ -105,7 +105,7 @@ export class StoreManageComponent implements OnInit {
       switch (f.kind) {
         case 'create':
           row = await this.api.create({ username: f.username.trim(), name: f.name.trim(), level: 'STAFF', password: f.password });
-          notice = `已新增 ${row.name}（${row.username}）。請把帳號、初始密碼交給本人。`; break;
+          notice = `已新增 ${row.name}（${row.username}）。請將帳號及初始密碼交付本人。`; break;
         case 'edit':
           row = await this.api.update(f.row.staffId, { name: f.name.trim(), level: 'STAFF' });
           notice = `已更新 ${row.name}。`; break;
@@ -115,10 +115,10 @@ export class StoreManageComponent implements OnInit {
         case 'pin':
           await this.api.resetClockPin(f.row.staffId, f.reason.trim());
           row = { ...f.row, clockPinSet: false };
-          notice = `已重設 ${row.name} 的打卡密碼，請本人登入後到「打卡」頁重新設定。`; break;
+          notice = `已重設 ${row.name} 的打卡密碼，請本人登入後至「打卡」頁重新設定。`; break;
         case 'deactivate':
           row = await this.api.setActive(f.row.staffId, false, f.reason.trim());
-          notice = `已停用 ${row.name}，這個帳號馬上不能登入。`; break;
+          notice = `已停用 ${row.name}，此帳號將立即無法登入。`; break;
       }
       this.upsert(row);
       this.form = null;
@@ -138,13 +138,13 @@ export class StoreManageComponent implements OnInit {
   private check(f: Form): string {
     switch (f.kind) {
       case 'create':
-        if (!/^[A-Za-z0-9_.-]{3,30}$/.test(f.username.trim())) return '帳號是 3～30 碼英文、數字或 _ . -';
-        if (!f.name.trim()) return '請填姓名';
+        if (!/^[A-Za-z0-9_.-]{3,30}$/.test(f.username.trim())) return '帳號須為 3～30 碼英文、數字或 _ . -';
+        if (!f.name.trim()) return '請填寫姓名';
         return passwordProblem(f.password, f.username.trim());
-      case 'edit': return f.name.trim() ? '' : '請填姓名';
+      case 'edit': return f.name.trim() ? '' : '請填寫姓名';
       case 'password': return passwordProblem(f.password, f.row.username);
-      case 'pin': return f.reason.trim() ? '' : '請寫重設原因';
-      case 'deactivate': return f.reason.trim() ? '' : '請寫停用原因';
+      case 'pin': return f.reason.trim() ? '' : '請填寫重設原因';
+      case 'deactivate': return f.reason.trim() ? '' : '請填寫停用原因';
     }
   }
   private upsert(row: StoreStaff): void {

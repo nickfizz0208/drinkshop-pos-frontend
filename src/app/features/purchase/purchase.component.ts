@@ -133,13 +133,13 @@ export class PurchaseComponent implements OnInit {
   async submit(): Promise<void> {
     if (this.busy) return;
     const lines = this.chosen;
-    if (!lines.length) { this.createError = '請至少填一項原料的數量'; return; }
+    if (!lines.length) { this.createError = '請至少填寫一項原料數量'; return; }
     if (lines.some(l => Math.round(l.qty * 100) !== l.qty * 100)) { this.createError = '數量最多小數 2 位'; return; }
     this.busy = true; this.createError = '';
     try {
       const r = await this.api.create({ note: this.note.trim() || null, lines: lines.map(l => ({ inventoryId: l.item.inventoryId, qty: l.qty })) });
       this.createOpen = false;
-      this.flash(`已送出進貨申請 #${r.requestId}，等總部處理。`);
+      this.flash(`已送出進貨申請 #${r.requestId}，待總部處理。`);
       this.status = null;
       await this.load();
     } catch (e) { this.createError = errorMessage(e); }
@@ -172,14 +172,14 @@ export class PurchaseComponent implements OnInit {
     const lines: { lineId: number; receivedQty: number }[] = [];
     for (const l of r.lines) {
       const v = this.received[l.lineId];
-      if (v === null || v === undefined || !Number.isFinite(v) || v < 0) { this.receiveError = `請填「${l.name}」的實收數量（沒收到填 0）`; return; }
+      if (v === null || v === undefined || !Number.isFinite(v) || v < 0) { this.receiveError = `請填「${l.name}」的實收數量（未收到請填 0）`; return; }
       lines.push({ lineId: l.lineId, receivedQty: toBaseQty(v, l) });
     }
     this.busy = true; this.receiveError = '';
     try {
       await this.api.receive(r.requestId, { note: this.receiveNote.trim() || null, lines });
       this.receiving = null;
-      this.flash(`已確認收貨 #${r.requestId}，實收數量已加進帳面庫存。`);
+      this.flash(`已確認收貨 #${r.requestId}，實收數量已計入帳面庫存。`);
       await this.load();
     } catch (e) { this.receiveError = errorMessage(e); }
     finally { this.busy = false; }

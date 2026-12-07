@@ -1,0 +1,38 @@
+<!-- 預估 vs 實際：照配方算的用量 vs 實際取料登記 -->
+<div class="compare card">
+  <div class="compare-head">
+    <div class="stats">
+      <span class="stat over"><b>{{ totalOver }}</b> 項取料高於預估</span>
+      <span class="stat under"><b>{{ totalUnder }}</b> 項取料低於預估</span>
+      <span class="stat"><b>{{ rows.length }}</b> 項有使用</span>
+    </div>
+    <div class="chips" role="group" aria-label="顯示">
+      <button type="button" class="chip" [class.selected]="filter === 'gap'" (click)="filter = 'gap'">差距 {{ gapRate }}% 以上（{{ gapCount }}）</button>
+      <button type="button" class="chip" [class.selected]="filter === 'all'" (click)="filter = 'all'">全部</button>
+    </div>
+  </div>
+  <p class="muted note">預估用量係依配方，將本月訂單、加料及備料登記換算為原料用量；實際取料為取料登記之數量（不含已作廢紀錄）。差異＝實際取料－預估用量。</p>
+  @if (error) { <p class="alert error" role="alert">{{ error }}</p> }
+  <div class="table-scroll">
+    <table class="compare-table">
+      <thead>
+        <tr><th>原料</th><th class="num">預估用量</th><th class="num">實際取料</th><th class="num">差異</th><th class="num">差異 %</th><th class="num">報廢</th><th>可能原因</th></tr>
+      </thead>
+      <tbody>
+        @for (r of visibleRows; track r.inventory_id) {
+        <tr [class.gap-over]="isGap(r) && r.diff > 0" [class.gap-under]="isGap(r) && r.diff < 0">
+          <td class="name"><strong>{{ r.name }}</strong><small>{{ r.category }}</small></td>
+          <td class="num">{{ q(r.estimated, r) }}</td>
+          <td class="num">{{ q(r.withdrawn, r) }}</td>
+          <td class="num diff">{{ signed(r.diff, r) }}</td>
+          <td class="num diff">{{ rate(r) }}</td>
+          <td class="num">@if (r.wasted > 0) { {{ q(r.wasted, r) }} } @else { <span class="muted">—</span> }</td>
+          <td class="hint">{{ hint(r) }}</td>
+        </tr>
+        } @empty {
+        <tr><td colspan="7" class="empty">{{ loading ? '讀取中…' : filter === 'gap' ? '本月無差距較大的原料。' : '本月無原料使用紀錄。' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

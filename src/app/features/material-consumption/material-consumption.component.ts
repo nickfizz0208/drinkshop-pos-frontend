@@ -6,6 +6,7 @@ import { ConsumptionApiService } from '../../services/consumption-api.service';
 import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { IconComponent } from '../../shared/icon.component';
 import { UiStateService } from '../../shared/ui-state.service';
+import { ConsumptionCompareComponent } from './consumption-compare.component';
 
 export interface MaterialSeries {
   inventoryId: number;
@@ -24,7 +25,7 @@ const PALETTE = [
 
 @Component({
   selector: 'app-material-consumption',
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [CommonModule, FormsModule, IconComponent, ConsumptionCompareComponent],
   templateUrl: './material-consumption.component.html',
   styleUrl: './material-consumption.component.scss'
 })
@@ -52,6 +53,8 @@ export class MaterialConsumptionComponent implements OnInit {
 
   // 目前檢視模式：'order'（訂單物料消耗） | 'wastage'（報廢料損耗）
   consumptionMode: 'order' | 'wastage' = 'order';
+  /** 預估 vs 實際（照配方的用量 vs 取料登記）。 */
+  compareMode = false;
 
   // 品項選擇勾選狀態
   selectedIds = new Set<number>();

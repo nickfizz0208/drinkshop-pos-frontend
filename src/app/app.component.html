@@ -8,8 +8,8 @@
     <p class="login-loading" role="status">正在載入門市工作台…</p>
     } @else {
     <p class="login-context">STAFF SIGN IN / 員工登入</p>
-    <h1 id="login-title">歡迎回來，準備好茶。</h1>
-    <p class="form-intro">使用你的門市員工帳號登入工作台。</p>
+    <h1 id="login-title">歡迎使用門市工作台</h1>
+    <p class="form-intro">請使用您的門市員工帳號登入。</p>
     <form (ngSubmit)="login()">
       @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
       <label class="field">員工帳號<input name="username" [(ngModel)]="ui.username" autocomplete="username"
@@ -20,7 +20,7 @@
         [disabled]="ui.busy || !ui.username.trim() || !ui.password">{{ ui.busy ? '登入中…' : '登入工作台' }}<app-icon
           name="log-in" /></button>
     </form>
-    <p class="muted small-copy">帳號由門市管理人員建立。離職或停用帳號無法登入。</p>
+    <p class="muted small-copy">帳號由門市管理人員建立；已離職或停用之帳號無法登入。</p>
     }
   </section>
 </main>
@@ -43,9 +43,6 @@
       @if (counterAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'orders'" [disabled]="ui.busy"
         (click)="switchView('orders')"><app-icon name="receipt-text" />訂單管理</button>
-      <!-- 製作區（071）：給做飲料的平板看今天的訂單，只讀 -->
-      <button class="rail-link" [class.active]="ui.view === 'board'" [disabled]="ui.busy"
-        (click)="switchView('board')"><app-icon name="list-checks" />製作區</button>
       }
       <!-- 打卡：POS 後台與個人門市帳號（POS 前台與總部不顯示） -->
       @if (clockAllowed) {
@@ -74,6 +71,11 @@
       @if (storeManageAllowed) {
       <button class="rail-link" [class.active]="ui.view === 'store-manage'" [disabled]="ui.busy"
         (click)="switchView('store-manage')"><app-icon name="shopping-bag" />店面管理</button>
+      }
+      <!-- 門市營收：店長看自己店的營收（和總部營運報表同格式） -->
+      @if (storeReportAllowed) {
+      <button class="rail-link" [class.active]="ui.view === 'store-report'" [disabled]="ui.busy"
+        (click)="switchView('store-report')"><app-icon name="layout-grid" />門市營收</button>
       }
       <!-- 售完管理：只有門市 POS、店長帳號看得到（後端也會擋） -->
       @if (saleAllowed) {
@@ -116,7 +118,7 @@
       <div class="brand-word"><strong>青日茶所<span>Qingri Tea</span></strong><span class="top-divider"></span>
         <h1 class="page-title">{{ pageTitle }}</h1>
         <!-- 操作成功的提示：幾秒後自動消失，點一下也可以關掉 -->
-        @if (ui.notice) { <button type="button" class="top-notice" role="status" [title]="ui.notice + '（點一下關閉）'"
+        @if (ui.notice) { <button type="button" class="top-notice" role="status" [title]="ui.notice + '（點選即可關閉）'"
           (click)="ui.notice = ''"><span aria-hidden="true">✓</span>{{ ui.notice }}</button> }
       </div>
       <div class="top-right"><span class="date-label">{{ todayLabel }}</span>
@@ -130,7 +132,7 @@
         <!-- 收銀員（070）：開班中才顯示；沒選不能結帳 -->
         @if (shiftStatus === 'OPEN') {
         <button type="button" class="cashier-pill" [class.missing]="cashiers.missing" [disabled]="ui.busy" (click)="openCashier()"
-          [title]="cashiers.cashier ? '從 ' + cashiers.state?.since + ' 開始收銀，按一下換人' : '按一下選收銀員'">
+          [title]="cashiers.cashier ? '自 ' + cashiers.state?.since + ' 起擔任收銀，點選可更換收銀員' : '點選以指定收銀員'">
           收銀員：{{ cashiers.cashier?.name ?? (cashiers.loaded ? '未設定' : '…') }}</button>
         }
         @if (shiftStatus === 'NONE') { <button class="button small primary" [disabled]="ui.busy"
@@ -161,20 +163,20 @@
         @if (isPosBack && (shiftStatus === 'NONE' || shiftStatus === 'CLOSED')) {
         <!-- POS 後台沒有開關班按鈕（066）：開班、重新開班都在 POS 前台 -->
         <h2 id="shift-gate-title">{{ shiftStatus === 'NONE' ? '目前尚未營業' : '目前已經結束營業' }}</h2>
-        <p>開班、重新開班請到 POS 前台操作，完成後按下面的「重新確認」。</p>
+        <p>開班或重新開班請至 POS 前台操作，完成後請點選下方「重新確認」。</p>
         <button type="button" class="button secondary" [disabled]="shiftLoading" (click)="loadShift()">{{ shiftLoading ? '確認中…' : '重新確認' }}</button>
         } @else if (shiftStatus === 'NONE') {
         <h2 id="shift-gate-title">目前尚未營業</h2>
-        <p>請按右上角的「開店」，開始營業後才能操作頁面。</p>
+        <p>請點選右上角「開班」，開始營業後方可操作本頁面。</p>
         } @else if (shiftStatus === 'CLOSED') {
         <h2 id="shift-gate-title">目前已經結束營業</h2>
-        <p>如要繼續營業，請按右上角的「重新開班」。</p>
+        <p>如需繼續營業，請點選右上角「重新開班」。</p>
         } @else {
         <h2 id="shift-gate-title">{{ shiftLoading ? '正在確認開班狀態…' : '無法確認開班狀態' }}</h2>
         @if (isPosBack) {
         <button type="button" class="button secondary" [disabled]="shiftLoading" (click)="loadShift()">重新確認</button>
         } @else {
-        <p>請按右上角的「重新確認」。</p>
+        <p>請點選右上角「重新確認」。</p>
         }
         }
       </section>
@@ -191,7 +193,6 @@
       @switch (ui.view) {
       @case ('pos') { <app-pos /> }
       @case ('orders') { <app-orders /> }
-      @case ('board') { <app-board /> }
       @case ('store') { <app-store-ops /> }
       @case ('time-tracker') { @if (!isHq) { <app-time-tracker /> } }
       @case ('schedule') { @if (!isHq) { <app-schedule-shift /> } }
@@ -200,6 +201,11 @@
       @case ('inventory-count') { @if (!isHq) { <app-inventory-count /> } }
       @case ('sale-status') { <app-sale-status /> }
       @case ('material-consumption') { @if (consumptionAllowed) { <app-material-consumption /> } }
+      @case ('store-report') { @if (storeReportAllowed) {
+        @defer (on immediate) { <app-hq-report scope="store" /> }
+        @loading { <p role="status">正在載入門市營收…</p> }
+        @error { <p role="alert">無法載入門市營收，請重新整理。</p> }
+      } }
       @case ('hq-report') { @if (isHq) {
         @defer (on immediate) { <app-hq-report /> }
         @loading { <p role="status">正在載入營運報表…</p> }
@@ -255,7 +261,7 @@
 <app-modal title="開班" subtitle="OPEN SHIFT / 開班" [busy]="ui.busy" (dismissed)="closeShiftModal()">
   <form (ngSubmit)="openShift()">
     <div class="modal-body">
-      <p class="form-intro">營業日 {{ businessDate }}。開班後才能點餐、處理訂單與打卡。</p>
+      <p class="form-intro">營業日 {{ businessDate }}。開班後方可點餐、處理訂單及打卡。</p>
       @if (shiftError) { <p class="alert error" role="alert">{{ shiftError }}</p> }
       <label class="field">開班人員
         <select name="opener" [(ngModel)]="openerId" required [disabled]="ui.busy">
@@ -320,7 +326,7 @@
   } @else {
   <form (ngSubmit)="closeShift()">
     <div class="modal-body">
-      <p class="form-intro">營業日 {{ businessDate }}。關班後就不能點餐、處理訂單與上班打卡；需要時可以重新開班。</p>
+      <p class="form-intro">營業日 {{ businessDate }}。關班後將無法點餐、處理訂單及上班打卡；如有需要，可重新開班。</p>
       @if (shiftError) { <p class="alert error" role="alert">{{ shiftError }}</p> }
       @if (!shiftLoading && onDutyStaff.length === 0) {
       <p class="alert warning" role="status">目前沒有人員在班，請關班人員先至「打卡」頁打卡上班後再執行關班。</p>
@@ -334,7 +340,7 @@
         <span class="numpad-field"><input #countedInput name="countedCash" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="countedCash" required
           [disabled]="ui.busy"><app-numpad-button [for]="countedInput" label="實際清點現金" /></span></label>
       <label class="field">差異原因 <small>現金有差額時必填</small>
-        <input name="diffReason" maxlength="255" [(ngModel)]="diffReason" placeholder="例如：找錯零錢"
+        <input name="diffReason" maxlength="255" [(ngModel)]="diffReason" placeholder="例如：找零錯誤"
           [disabled]="ui.busy"></label>
     </div>
     <div class="modal-footer"><button type="button" class="button secondary" [disabled]="ui.busy"
@@ -348,16 +354,16 @@
 <!-- 數字小鍵盤：全畫面，由各數字欄位旁的按鈕打開（shared/numpad） -->
 <app-numpad />
 @if (cashReviewOpen && !ui.preview && api.staff()?.level === 'MANAGER') {
-  <app-shift-cash (dismissed)="cashReviewOpen = false" />
+  <app-shift-cash start="list" (dismissed)="cashReviewOpen = false" />
 }
 
 <!-- 收銀員（070）：選目前在班的人，輸入本人的打卡密碼 -->
 @if (cashierOpen) {
-<app-modal title="收銀員" [subtitle]="cashiers.cashier ? '目前：' + cashiers.cashier.name + '（' + cashiers.state?.since + ' 起）' : '目前沒有收銀員'"
+<app-modal title="收銀員" [subtitle]="cashiers.cashier ? '目前：' + cashiers.cashier.name + '（' + cashiers.state?.since + ' 起）' : '目前尚未指定收銀員'"
   [closeOnBackdrop]="false" [busy]="cashierSaving" (dismissed)="closeCashier()">
   <div class="modal-body cashier-body">
     @if (cashiers.state?.onDuty?.length) {
-    <p class="hint">選目前收銀的人（只列打卡上班中的人），再請本人輸入打卡密碼。</p>
+    <p class="hint">請選擇目前負責收銀的人員（僅列出已打卡上班者），並由本人輸入打卡密碼。</p>
     <div class="cashier-list" role="radiogroup" aria-label="收銀員">
       @for (p of cashiers.state!.onDuty; track p.staffId) {
       <button type="button" class="cashier-option" role="radio" [attr.aria-checked]="cashierPick === p.staffId"
@@ -369,7 +375,7 @@
       <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" [(ngModel)]="cashierPin" (keyup.enter)="confirmCashier()"
         [disabled]="cashierSaving" placeholder="4～6 位數字"></label>
     } @else {
-    <p class="alert warning">目前沒有人打卡上班。請先到 POS 後台打卡，再回來選收銀員。</p>
+    <p class="alert warning">目前無人員打卡上班。請先至 POS 後台完成打卡，再指定收銀員。</p>
     }
     @if (cashierError) { <p class="alert error" role="alert">{{ cashierError }}</p> }
   </div>

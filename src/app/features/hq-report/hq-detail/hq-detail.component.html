@@ -38,7 +38,7 @@
       <span class="kpi-sub">平均每杯 {{ money(d.totalCups ? d.totalRevenue / d.totalCups : 0) }}</span>
     </div>
     <div class="card kpi-card">
-      <span class="kpi-label">賣出幾種飲品</span>
+      <span class="kpi-label">售出飲品品項數</span>
       <strong class="kpi-value">{{ d.products.length }} <small>種</small></strong>
     </div>
     <div class="card kpi-card">
@@ -49,7 +49,7 @@
   </div>
 
   <div class="card table-card">
-    <div class="card-head"><h3>飲品銷售（點一杯看杯型、冷熱、甜度）</h3><span class="muted">上一期：{{ d.prevFrom === d.prevTo ? d.prevFrom : d.prevFrom + ' ～ ' + d.prevTo }}</span></div>
+    <div class="card-head"><h3>飲品銷售（點選品項可檢視杯型、冷熱及甜度）</h3><span class="muted">上一期：{{ d.prevFrom === d.prevTo ? d.prevFrom : d.prevFrom + ' ～ ' + d.prevTo }}</span></div>
     @if (d.products.length) {
     <div class="table-wrap">
       <table class="product-table">
@@ -99,7 +99,7 @@
         </tbody>
       </table>
     </div>
-    } @else { <p class="empty-hint">此期間沒有賣出的飲品。</p> }
+    } @else { <p class="empty-hint">此期間無飲品銷售紀錄。</p> }
   </div>
   } @else if (view === 'toppings') {
   @if (d.toppings; as tp) {
@@ -122,12 +122,12 @@
     <div class="card kpi-card">
       <span class="kpi-label">首份免費</span>
       <strong class="kpi-value">{{ tp.freePortions }} <small>份</small></strong>
-      <span class="kpi-sub">少收 {{ money(tp.freeValue) }}（奶茶、鮮奶第一份免費的料）</span>
+      <span class="kpi-sub">折讓 {{ money(tp.freeValue) }}（奶茶、鮮奶類首份加料免費）</span>
     </div>
   </div>
 
   <div class="card table-card">
-    <div class="card-head"><h3>加料排行</h3><span class="muted">份數＝杯數 × 每杯加幾份；實收不含首份免費</span></div>
+    <div class="card-head"><h3>加料排行</h3><span class="muted">份數＝杯數 × 每杯加料份數；實收不含首份免費</span></div>
     @if (tp.items.length) {
     <div class="table-wrap">
       <table class="product-table">
@@ -148,34 +148,34 @@
         </tbody>
       </table>
     </div>
-    } @else { <p class="empty-hint">此期間沒有加料。</p> }
+    } @else { <p class="empty-hint">此期間無加料紀錄。</p> }
   </div>
-  } @else { <div class="card state-box">目前的後端還沒有加料統計，請更新後端。</div> }
+  } @else { <div class="card state-box">目前後端版本尚未提供加料統計，請更新後端服務。</div> }
   } @else if (view === 'options') {
   @if (d.options; as op) {
   <div class="kpi-grid">
     <div class="card kpi-card primary">
-      <span class="kpi-label">有客製的杯數</span>
+      <span class="kpi-label">含客製選項之杯數</span>
       <strong class="kpi-value">{{ pct(op.optionCups, d.totalCups) }}<small>%</small></strong>
       <span class="kpi-sub">{{ op.optionCups }} / {{ d.totalCups }} 杯</span>
     </div>
     <div class="card kpi-card">
-      <span class="kpi-label">最常用的客製</span>
+      <span class="kpi-label">最常用客製選項</span>
       <strong class="kpi-value combo">{{ op.items[0]?.name ?? '—' }}</strong>
       @if (op.items[0]; as t) { <span class="kpi-sub">{{ t.cups }} 杯（{{ pct(t.cups, d.totalCups) }}%）</span> }
     </div>
     <div class="card kpi-card">
-      <span class="kpi-label">用到幾種客製</span>
+      <span class="kpi-label">使用之客製選項數</span>
       <strong class="kpi-value">{{ op.items.length }} <small>種</small></strong>
     </div>
   </div>
 
   <div class="card table-card">
-    <div class="card-head"><h3>客製選項（點一項看是哪些飲品用的）</h3><span class="muted">一杯用了好幾個客製時，每個都會算到</span></div>
+    <div class="card-head"><h3>客製選項（點選項目可檢視使用之飲品）</h3><span class="muted">單杯含多項客製時，各項分別計入</span></div>
     @if (op.items.length) {
     <div class="table-wrap">
       <table class="product-table">
-        <thead><tr><th>#</th><th>客製</th><th class="num">杯數</th><th class="bar-col">佔全部杯數</th><th class="num">比上一期</th><th>主要的飲品</th></tr></thead>
+        <thead><tr><th>#</th><th>客製</th><th class="num">杯數</th><th class="bar-col">佔全部杯數</th><th class="num">比上一期</th><th>主要飲品</th></tr></thead>
         <tbody>
           @for (o of op.items; track o.optionId; let i = $index) {
           <tr class="product-row" [class.open]="expandedOption === o.optionId" (click)="toggleOption(o.optionId)" tabindex="0"
@@ -191,9 +191,9 @@
           <tr class="breakdown-row"><td colspan="6">
             <div class="option-detail">
               <div>
-                <h4>是哪些飲品點了「{{ o.name }}」</h4>
+                <h4>使用「{{ o.name }}」的飲品</h4>
                 <table class="inner">
-                  <thead><tr><th>飲品</th><th class="num">杯數</th><th class="num">佔「{{ o.name }}」</th><th class="num">佔這杯飲品</th></tr></thead>
+                  <thead><tr><th>飲品</th><th class="num">杯數</th><th class="num">佔「{{ o.name }}」</th><th class="num">佔該飲品</th></tr></thead>
                   <tbody>
                     @for (p of o.products; track p.productId) {
                     <tr><td>{{ p.productName }}</td><td class="num">{{ p.cups }}</td><td class="num">{{ pct(p.cups, o.cups) }}%</td>
@@ -203,7 +203,7 @@
                 </table>
               </div>
               <div>
-                <h4>{{ d.trendBy === 'hour' ? '各時段' : '每天' }}的杯數</h4>
+                <h4>{{ d.trendBy === 'hour' ? '各時段' : '每日' }}杯數</h4>
                 <div class="spark" role="img" [attr.aria-label]="o.name + ' 趨勢'">
                   @for (t of o.trend; track t.key) {
                   <div class="spark-col" [title]="trendLabel(t.key) + '：' + t.cups + ' 杯'">
@@ -220,9 +220,9 @@
         </tbody>
       </table>
     </div>
-    } @else { <p class="empty-hint">此期間沒有用到客製選項。</p> }
+    } @else { <p class="empty-hint">此期間無客製選項使用紀錄。</p> }
   </div>
-  } @else { <div class="card state-box">目前的後端還沒有客製統計，請更新後端。</div> }
+  } @else { <div class="card state-box">目前後端版本尚未提供客製統計，請更新後端服務。</div> }
   } @else {
   <div class="kpi-grid">
     <div class="card kpi-card primary">
@@ -276,8 +276,8 @@
 
   <div class="card">
     <div class="card-head">
-      <h3>{{ d.trendBy === 'hour' ? '各時段' : '每天' }}的{{ trendOf === 'temp' ? '冷熱' : '甜度' }}</h3>
-      <div class="mini-switch" role="group" aria-label="趨勢圖看冷熱或甜度">
+      <h3>{{ d.trendBy === 'hour' ? '各時段' : '每日' }}{{ trendOf === 'temp' ? '冷熱' : '甜度' }}</h3>
+      <div class="mini-switch" role="group" aria-label="趨勢圖切換冷熱或甜度">
         <button type="button" [class.active]="trendOf === 'temp'" [attr.aria-pressed]="trendOf === 'temp'" (click)="trendOf = 'temp'">冷熱</button>
         <button type="button" [class.active]="trendOf === 'sugar'" [attr.aria-pressed]="trendOf === 'sugar'" (click)="trendOf = 'sugar'">甜度</button>
       </div>
@@ -296,11 +296,11 @@
       </div>
       }
     </div>
-    } @else { <p class="empty-hint">此期間沒有資料。</p> }
+    } @else { <p class="empty-hint">此期間無資料。</p> }
   </div>
 
   <div class="card table-card">
-    <div class="card-head"><h3>冷熱 × 甜度（杯數）</h3><span class="muted">顏色越深越多；只列有賣過的選項</span></div>
+    <div class="card-head"><h3>冷熱 × 甜度（杯數）</h3><span class="muted">顏色越深表示杯數越多；僅列出有銷售紀錄的選項</span></div>
     @if (d.cross.length) {
     <div class="table-wrap">
       <table class="cross">
@@ -317,7 +317,7 @@
         </tbody>
       </table>
     </div>
-    } @else { <p class="empty-hint">此期間沒有資料。</p> }
+    } @else { <p class="empty-hint">此期間無資料。</p> }
   </div>
   }
 }

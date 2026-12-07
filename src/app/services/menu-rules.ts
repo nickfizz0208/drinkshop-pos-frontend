@@ -1,4 +1,4 @@
-import { LegacyTemperature, Product, Rule, Selection, Sugar, TEMP_ICE_LABELS, SUGAR_LABELS, TempIce, Topping, cents, freeToppingId, isHotOrWarm, sizePrice, sizesOf } from '../models/pos';
+import { CustomOption, LegacyTemperature, Product, Rule, Selection, Sugar, TEMP_ICE_LABELS, SUGAR_LABELS, TempIce, Topping, cents, freeToppingId, isHotOrWarm, sizePrice, sizesOf } from '../models/pos';
 
 // 客製彈窗的預設值；容量選這杯有賣的最小容量。套規則後可能變成飲料限定的冰甜，例如冰沙。
 export function initialSelection(product?: Product): Selection {
@@ -114,11 +114,15 @@ export function toppingLimit(product: Product, selection: Selection, rules: Rule
     .reduce((limit, rule) => Math.min(limit, rule.action_json.maxDistinct ?? limit), 20);
 }
 // 顯示用單杯價格 = 這個容量的價格＋額外加料；不是整列總價，尚未乘 qty。
-export function unitCents(product: Product, selection: Selection, toppings: Topping[]): number {
+export function unitCents(product: Product, selection: Selection, toppings: Topping[], options: CustomOption[] = []): number {
   const free = freeToppingId(product, selection.toppingIds, toppings);
-  return cents(sizePrice(product, selection.size) ?? 0)
+  const total = cents(sizePrice(product, selection.size) ?? 0)
     // 同一種加料加兩份就算兩次錢（039）
     + selection.toppingIds.reduce((sum, id) => sum + cents(toppings.find(t => t.topping_id === id)?.price ?? 0), 0)
     // 奶茶、鮮奶的第一份 free 加料不用錢（046）
-    - (free === null ? 0 : cents(toppings.find(t => t.topping_id === free)?.price ?? 0));
+    - (free === null ? 0 : cents(toppings.find(t => t.topping_id === free)?.price ?? 0))
+    // 客製選項的價格差（075，例如環保杯 −5），每份都算
+    + (selection.optionIds ?? []).reduce((sum, id) => sum + cents(options.find(o => o.option_id === id)?.price_delta ?? 0), 0);
+  // 折扣最多折到 0 元（跟後端一樣）
+  return Math.max(0, total);
 }

@@ -69,8 +69,8 @@
       @for (entry of entries; track entry.key) {
       <app-drink-card [drink]="entry.product" [name]="entry.name" [presetTopping]="entry.topping?.name ?? ''" [disabled]="!!state.pending || ui.busy" (choose)="state.openEntry(entry)" />
       } @empty { <div class="empty-menu">
-        <h2>目前沒有可以點的飲品</h2>
-        <p>可能都售完了，或還沒有建立飲品。</p>
+        <h2>目前無可販售的飲品</h2>
+        <p>品項可能已全數售完，或尚未建立飲品。</p>
       </div> }
     </div>
   </section>
@@ -98,10 +98,10 @@
             </span>
             <span class="goods-qty">
               <button type="button" [disabled]="!!state.pending || ui.busy || line.qty <= 1" (click)="state.quantity(line, -1)"
-                [attr.aria-label]="line.product.name + ' 少一個'">－</button>
+                [attr.aria-label]="line.product.name + ' 減少一份'">－</button>
               <span>{{ line.qty }}</span>
               <button type="button" [disabled]="!!state.pending || ui.busy || line.qty >= 100" (click)="state.quantity(line, 1)"
-                [attr.aria-label]="line.product.name + ' 多一個'">＋</button>
+                [attr.aria-label]="line.product.name + ' 增加一份'">＋</button>
             </span>
             <strong class="line-price">{{ state.money(line.unitCents * line.qty / 100) }}</strong>
           </div>
@@ -131,8 +131,8 @@
         </article>
         } @empty { <div class="empty-cart">
           <app-icon class="empty-cup" name="shopping-bag" />
-          <h3>目前還沒有品項</h3>
-          <p>從菜單選擇飲品，客製後加入點餐。</p>
+          <h3>目前尚無品項</h3>
+          <p>請從菜單選擇飲品，完成客製後加入點餐。</p>
         </div> }
       </div>
     </div>
@@ -183,10 +183,10 @@
         <div class="choice-row">@for (value of state.tempIceOptions; track value) { <button
             [class.selected]="state.selection.tempIce === value"
             [disabled]="!!state.locked['tempIce'] || (!current.hot_allowed && state.isHotOrWarm(value)) || !!state.tempIceLocked[value]"
-            [attr.title]="state.tempIceLocked[value] ? state.tempIceLocked[value] + '（先移除加料）' : null"
+            [attr.title]="state.tempIceLocked[value] ? state.tempIceLocked[value] + '（請先移除加料）' : null"
             [attr.aria-pressed]="state.selection.tempIce === value" (click)="state.choose('tempIce', value)">{{
             state.tempIces[value] }}</button> }</div>@if (state.locked['tempIce']) { <p class="field-hint">{{
-          state.locked['tempIce'] }}</p> }@if (state.tempIceLockHint) { <p class="field-hint">{{ state.tempIceLockHint }}（先移除加料才能選）</p> }
+          state.locked['tempIce'] }}</p> }@if (state.tempIceLockHint) { <p class="field-hint">{{ state.tempIceLockHint }}（請先移除加料後再選擇）</p> }
       </fieldset>
     <!-- 加料、客製同一行左右排列（手機改成上下） -->
     <div class="extra-fields">
@@ -200,13 +200,13 @@
               state.money(state.selectedToppingsPrice) }}</b> }選擇加料 ›</span>
         </button>
       </div>
-      <!-- 客製（041）：不用錢的選項（加酸、少料、加梅子…），跟加料一樣按了開視窗加入 -->
-      @if (state.options.length) {
+      <!-- 客製（041）：加酸、少料…，跟加料一樣按了開視窗加入；環保杯、回購瓶這類有價格差（075），只列這個容量能用的 -->
+      @if (state.visibleOptions.length) {
       <div class="topping-field">
-        <span class="topping-field-label">客製 <small>不加價</small></span>
+        <span class="topping-field-label">客製 @if (state.selectedOptionsDeltaText) { <small>{{ state.selectedOptionsDeltaText }}</small> }</span>
         <button type="button" class="topping-open" aria-haspopup="dialog" (click)="state.optionPickerOpen = true">
           <span class="topping-open-text" [class.empty]="!state.selection.optionIds.length">{{
-            state.selection.optionIds.length ? state.optionsText(state.selection.optionIds) : '不需要' }}</span>
+            state.selection.optionIds.length ? state.optionsText(state.selection.optionIds) : '無' }}</span>
           <span class="topping-open-side">選擇客製 ›</span>
         </button>
       </div>
@@ -243,7 +243,7 @@
 <!-- 選擇加料：疊在客製視窗上面。左邊「已加入」清單（✕ 移除一份），右邊按「＋」加入；每種加料的上限在資料庫，一杯最多 5 份。
      到上限、或點餐規則擋下（例如溫熱飲不可加茶凍）的按鈕都直接鎖住，不顯示原因。按「完成」或關掉回到客製視窗 -->
 @if (state.toppingPickerOpen) {
-<app-modal variant="customizer" title="選擇加料" [titleNote]="'最多加' + state.maxToppingsPerCup + '份料'" [subtitle]="current.name"
+<app-modal variant="customizer" title="選擇加料" [titleNote]="'最多可加 ' + state.maxToppingsPerCup + ' 份'" [subtitle]="current.name"
   (dismissed)="state.toppingPickerOpen = false">
   <div class="modal-body customizer topping-picker">
     <section class="topping-added" aria-labelledby="topping-added-title">
@@ -257,7 +257,7 @@
             (click)="state.removeTopping(added.id)">✕</button></li>
         }
       </ul>
-      } @else { <p class="topping-added-empty">還沒加料，按右邊的加料加入。</p> }
+      } @else { <p class="topping-added-empty">尚未加料，請點選右側加料項目加入。</p> }
     </section>
     <div class="topping-choices" role="group" aria-label="加料選單">@for (topping of state.menu.toppings; track topping.topping_id) { <div><button
           type="button" class="topping-add" [disabled]="!!state.toppingReason(topping.topping_id)"
@@ -286,12 +286,12 @@
             (click)="state.removeOption(added.id)">✕</button></li>
         }
       </ul>
-      } @else { <p class="topping-added-empty">還沒有客製，按右邊的選項加入。</p> }
+      } @else { <p class="topping-added-empty">尚未選擇客製，請點選右側選項加入。</p> }
     </section>
-    <div class="topping-choices" role="group" aria-label="客製選單">@for (option of state.options; track option.option_id) { <div><button
+    <div class="topping-choices" role="group" aria-label="客製選單">@for (option of state.visibleOptions; track option.option_id) { <div><button
           type="button" class="topping-add" [disabled]="!!state.optionReason(option.option_id)"
           [attr.aria-label]="'加入 ' + option.name"
-          (click)="state.addOption(option.option_id)"><span>＋ {{ option.name }}</span><span>不加價</span></button></div> }</div>
+          (click)="state.addOption(option.option_id)"><span>＋ {{ option.name }}</span><span>{{ state.optionPriceText(option) }}</span></button></div> }</div>
   </div>
   <div class="modal-footer topping-picker-footer">
     <span>已加入 {{ state.selection.optionIds.length }} 項</span>
@@ -300,72 +300,88 @@
 </app-modal>
 }
 }
-<!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。 -->
+<!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。
+     左半邊：總額、實收現金（按「鍵盤」才出現現金鍵盤）、找零；右半邊：收款時間、付款方式、發票等細節。 -->
 @if (state.checkoutOpen) {
-<app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" (dismissed)="state.checkoutOpen = false">
+<app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" [wide]="true" class="checkout-modal" (dismissed)="state.checkoutOpen = false">
   <div class="modal-body checkout-body">
     @if (state.pending) {
-    <p class="alert warning">本次送單內容已保留，可以繼續確認送單結果。</p>
+    <p class="alert warning checkout-wide">本次送單內容已保留，可繼續確認送單結果。</p>
     }
-    <div class="checkout-summary">
-      <span>{{ state.sources[state.source] }} / {{ state.cups }} 杯</span>
-      <strong>{{ state.money(state.totalCents / 100) }}</strong>
-    </div>
-    @if (state.scheduling) {
-    <fieldset class="checkout-schedule">
-      <legend>預約取餐／送達時間</legend>
-      <div class="schedule-inputs">
-        <label class="field">預約日期<input type="date" [(ngModel)]="state.scheduledDate" [min]="state.todayDate"
-            [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
-            [disabled]="ui.busy || !!state.pending"></label>
-        <label class="field">預約時間<input type="time" [(ngModel)]="state.scheduledTime"
-            [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
-            [disabled]="ui.busy || !!state.pending"></label>
+    <!-- 左半邊：金額 -->
+    <section class="checkout-left" aria-label="金額">
+      <div class="checkout-summary">
+        <span>{{ state.sources[state.source] }} / {{ state.cups }} 杯</span>
+        <strong>{{ state.money(state.totalCents / 100) }}</strong>
       </div>
-      @if (ui.modalError) { <p id="checkout-schedule-error" class="alert error" role="alert">{{ ui.modalError }}</p> }
+      @if (state.scheduling) {
       <p class="muted small-copy">預約單先接單，取餐或送達時再收款。</p>
-    </fieldset>
-    } @else {
-    <fieldset>
-      <legend>收款時間</legend>
-      <div class="choice-row">
-        <button [class.selected]="!state.unpaid" [attr.aria-pressed]="!state.unpaid"
-          [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = false">現在收款</button>
-        <button [class.selected]="state.unpaid" [attr.aria-pressed]="state.unpaid"
-          [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
-      </div>
-    </fieldset>
-    @if (!state.unpaid) {
-    <fieldset>
-      <legend>付款方式</legend>
-      <div class="choice-row payments">
-        @for (method of state.paymentOptions; track method) {
-        <button [class.selected]="state.payment === method" [attr.aria-pressed]="state.payment === method"
-          [disabled]="ui.busy || !!state.pending" (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button>
+      } @else if (state.unpaid) {
+      <p class="alert warning">本次僅接單，尚未收款。後續請至訂單管理收款；取消時無須退款。</p>
+      } @else if (state.payment === 'CASH') {
+      <div class="checkout-cash">
+        <label class="field" for="checkout-received">實收現金</label>
+        <div class="cash-input-row">
+          <!-- 不用上下微調：隱藏數字欄位的箭頭；平板不跳系統鍵盤（用旁邊的鍵盤按鈕），實體鍵盤照常能打 -->
+          <input id="checkout-received" class="cash-input" type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
+            inputmode="none" placeholder="實收金額" (wheel)="$any($event.target).blur()" [disabled]="ui.busy || !!state.pending">
+          <button type="button" class="pad-toggle" [class.active]="state.cashPadOpen" [attr.aria-pressed]="state.cashPadOpen"
+            [attr.aria-label]="state.cashPadOpen ? '收起現金鍵盤' : '打開現金鍵盤'" [disabled]="ui.busy || !!state.pending"
+            (click)="state.cashPadOpen = !state.cashPadOpen"><app-icon name="calculator" />{{ state.cashPadOpen ? '收起' : '鍵盤' }}</button>
+        </div>
+        @if (state.cashPadOpen) {
+        <app-cash-pad [(value)]="state.received" [exact]="state.totalCents / 100" [disabled]="ui.busy || !!state.pending" />
         }
+        <div class="change-line">
+          <span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong>
+        </div>
       </div>
-    </fieldset>
-    @if (state.payment === 'CASH') {
-    <div class="checkout-cash">
-      <label class="field">實收現金
-        <span class="numpad-field">
-          <input #receivedInput type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
-            placeholder="請輸入收到的金額" [disabled]="ui.busy || !!state.pending">
-          <app-numpad-button [for]="receivedInput" label="實收現金" quickCash [exact]="state.totalCents / 100" />
-        </span>
-      </label>
-      <div class="change-line">
-        <span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong>
-      </div>
-    </div>
-    }
-    @if (state.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy || !!state.pending" /> }
-    <p class="muted small-copy">請先確認已收到款項，再完成結帳。其他付款方式由店員確認收款結果。</p>
-    } @else {
-    <p class="alert warning">本次只接單，尚未收款。之後請至訂單管理收款；取消時不需退款。</p>
-    }
-    @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
-    }
+      } @else {
+      <p class="muted small-copy">{{ state.payments[state.payment] }}：由店員確認收款結果後再送單。</p>
+      }
+    </section>
+
+    <!-- 右半邊：細節 -->
+    <section class="checkout-right" aria-label="結帳細節">
+      @if (state.scheduling) {
+      <fieldset class="checkout-schedule">
+        <legend>預約取餐／送達時間</legend>
+        <div class="schedule-inputs">
+          <label class="field">預約日期<input type="date" [(ngModel)]="state.scheduledDate" [min]="state.todayDate"
+              [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
+              [disabled]="ui.busy || !!state.pending"></label>
+          <label class="field">預約時間<input type="time" [(ngModel)]="state.scheduledTime"
+              [attr.aria-describedby]="ui.modalError ? 'checkout-schedule-error' : null"
+              [disabled]="ui.busy || !!state.pending"></label>
+        </div>
+        @if (ui.modalError) { <p id="checkout-schedule-error" class="alert error" role="alert">{{ ui.modalError }}</p> }
+      </fieldset>
+      } @else {
+      <fieldset>
+        <legend>收款時間</legend>
+        <div class="choice-row">
+          <button [class.selected]="!state.unpaid" [attr.aria-pressed]="!state.unpaid"
+            [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = false">現在收款</button>
+          <button [class.selected]="state.unpaid" [attr.aria-pressed]="state.unpaid"
+            [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
+        </div>
+      </fieldset>
+      @if (!state.unpaid) {
+      <fieldset>
+        <legend>付款方式</legend>
+        <div class="choice-row payments">
+          @for (method of state.paymentOptions; track method) {
+          <button [class.selected]="state.payment === method" [attr.aria-pressed]="state.payment === method"
+            [disabled]="ui.busy || !!state.pending" (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button>
+          }
+        </div>
+      </fieldset>
+      @if (state.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy || !!state.pending" /> }
+      <p class="muted small-copy">請先確認已收到款項，再完成結帳。</p>
+      }
+      @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
+      }
+    </section>
   </div>
   <div class="modal-footer checkout-footer">
     <button class="button secondary" [disabled]="ui.busy" (click)="state.checkoutOpen = false">返回點餐</button>

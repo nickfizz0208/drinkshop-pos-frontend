@@ -9,13 +9,13 @@
 </section>
 
 @if (shortCount) {
-<p class="alert warning" role="status">帳面不足＝實際拿的比帳面多，通常是進貨漏按「確認收貨」或上次盤點數錯：漏收貨就補收貨，不是的話盤點一次校正。</p>
+<p class="alert warning" role="status">帳面不足＝實際領用量高於帳面數量，通常為進貨時未執行「確認收貨」或上次盤點數量有誤：若為漏收貨請補行收貨，否則請重新盤點校正。</p>
 }
 
 <section class="card">
   <div class="toolbar">
     <div class="chips" role="group" aria-label="顯示">
-      <button type="button" class="chip" [class.selected]="filter === 'attention'" (click)="filter = 'attention'">需要注意（{{ attentionCount }}）</button>
+      <button type="button" class="chip" [class.selected]="filter === 'attention'" (click)="filter = 'attention'">需注意（{{ attentionCount }}）</button>
       <button type="button" class="chip" [class.selected]="filter === 'all'" (click)="filter = 'all'">全部</button>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" class="chip" [class.selected]="category === null" (click)="category = null">全部分類</button>
@@ -71,21 +71,21 @@
           </td>
           <td class="num">@if (r.withdrawn7d > 0) { {{ q(r.withdrawn7d, r) }} } @else { <span class="muted">—</span> }</td>
           <td class="num">@if (days(r) !== null) { <span [class.warn]="days(r)! < 3">{{ days(r) }} 天</span> } @else { <span class="muted">—</span> }</td>
-          <td class="when">{{ r.lastCountedAt ?? '沒有盤點紀錄' }}</td>
+          <td class="when">{{ r.lastCountedAt ?? '無盤點紀錄' }}</td>
           <td class="act"><button type="button" class="text-button" (click)="showMovements(r)" [disabled]="ui.busy">異動</button></td>
         </tr>
         } @empty {
-        <tr><td colspan="9" class="empty">{{ loading ? '讀取中…' : filter === 'attention' ? '目前沒有需要注意的原料。' : '沒有符合的原料。' }}</td></tr>
+        <tr><td colspan="9" class="empty">{{ loading ? '讀取中…' : filter === 'attention' ? '目前無需注意的原料。' : '沒有符合的原料。' }}</td></tr>
         }
       </tbody>
     </table>
   </div>
-  <p class="foot muted">「約可用」照最近 7 天的取料量估算；「申請中」是總部還沒處理的，「在途」是已核准或已出貨、還沒收貨的。</p>
+  <p class="foot muted">「約可用」依最近 7 天取料量估算；「申請中」為總部尚未處理之申請，「在途」為已核准或已出貨、尚未收貨者。</p>
 </section>
 
 <div class="action-bar" role="region" aria-label="申請進貨">
-  <span>@if (selected.size) { 已選 <strong>{{ selected.size }}</strong> 項 } @else { <span class="muted">勾選原料後可以一次申請進貨</span> }</span>
-  <button type="button" class="button secondary" (click)="selectNeeded()" [disabled]="!attentionCount">勾選需要補貨的</button>
+  <span>@if (selected.size) { 已選 <strong>{{ selected.size }}</strong> 項 } @else { <span class="muted">勾選原料後可一併申請進貨</span> }</span>
+  <button type="button" class="button secondary" (click)="selectNeeded()" [disabled]="!attentionCount">勾選需補貨品項</button>
   @if (selected.size) { <button type="button" class="button secondary" (click)="clearSelection()">清除</button> }
   <button type="button" class="button primary" (click)="requestPurchase()" [disabled]="!selected.size || ui.busy">申請進貨</button>
 </div>

@@ -2,9 +2,11 @@
   <!-- 頁面頂部控制列：切換年、月、數據來源與月統計 -->
   <div class="filter-header card">
     <div class="header-left">
-      <h2>{{ consumptionMode === 'wastage' ? '報廢料損耗走勢' : '物料消耗走勢' }}</h2>
+      <h2>{{ compareMode ? '預估 vs 實際' : consumptionMode === 'wastage' ? '報廢料損耗走勢' : '物料消耗走勢' }}</h2>
       <p class="subtitle">
-        @if (consumptionMode === 'wastage') {
+        @if (compareMode) {
+          依配方計算之預估用量與實際取料登記數量比較，差距較大者優先列出。
+        } @else if (consumptionMode === 'wastage') {
           依據門市回報之原料報廢紀錄（raw_material_wastage），獨立統計每日原料報廢損耗趨勢與回報人細項。
         } @else {
           統計訂單使用的物料與備料登記使用的原料。
@@ -18,21 +20,30 @@
         <button
           type="button"
           class="mode-switch-btn"
-          [class.active]="consumptionMode === 'order'"
-          (click)="switchConsumptionMode('order')">
+          [class.active]="!compareMode && consumptionMode === 'order'"
+          (click)="compareMode = false; switchConsumptionMode('order')">
           <app-icon name="package" />
           <span>訂單與備料消耗</span>
         </button>
         <button
           type="button"
           class="mode-switch-btn wastage-btn"
-          [class.active]="consumptionMode === 'wastage'"
-          (click)="switchConsumptionMode('wastage')">
+          [class.active]="!compareMode && consumptionMode === 'wastage'"
+          (click)="compareMode = false; switchConsumptionMode('wastage')">
           <app-icon name="ban" />
           <span>報廢料損耗</span>
         </button>
+        <button
+          type="button"
+          class="mode-switch-btn"
+          [class.active]="compareMode"
+          (click)="compareMode = true">
+          <app-icon name="clipboard-list" />
+          <span>預估 vs 實際</span>
+        </button>
       </div>
 
+      @if (!compareMode) {
       <button
         type="button"
         class="monthly-toggle-btn"
@@ -41,6 +52,7 @@
         <app-icon name="clipboard-list" />
         <span>{{ showMonthlySummary ? '收合月物料消耗' : '查看月物料消耗' }}</span>
       </button>
+      }
 
       <div class="year-selector">
         <label for="year-select">年份</label>
@@ -66,6 +78,10 @@
     </div>
   </div>
 
+  @if (compareMode) {
+  <!-- 預估 vs 實際：照配方算的用量 vs 實際取料 -->
+  <app-consumption-compare [year]="currentYear" [month]="currentMonth" />
+  } @else {
   <!-- 品項篩選選擇列 -->
   <details class="material-filter-card card">
     <summary class="material-filter-summary">
@@ -484,5 +500,6 @@
         </table>
       </div>
     </div>
+  }
   }
 </section>

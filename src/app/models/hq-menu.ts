@@ -46,10 +46,10 @@ export const RULE_TYPE_LABELS: Record<RuleType, string> = {
 };
 
 export const RULE_TYPE_HINTS: Record<RuleType, string> = {
-  FORBID: '符合條件時，這些加料不能加（例如熱飲不能加粉粿）',
-  MUTEX: '這些加料一杯只能選其中一種',
-  MAX_COUNT: '一杯最多加幾種不同的加料（同一種加兩份算一種）',
-  AUTO_ADJUST: '符合條件時，自動固定成指定的溫度冰量或甜度，店員不能改'
+  FORBID: '符合條件時，禁止加入下列加料（例如：熱飲不可加粉粿）',
+  MUTEX: '下列加料每杯僅可擇一',
+  MAX_COUNT: '每杯可加入的加料種類上限（同一加料加兩份視為一種）',
+  AUTO_ADJUST: '符合條件時，自動固定為指定的溫度冰量或甜度，店員無法修改'
 };
 
 /**

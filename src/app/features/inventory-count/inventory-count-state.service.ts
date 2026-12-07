@@ -125,15 +125,15 @@ export class InventoryCountStateService {
   invalid(item: InventoryItem): string {
     const e = this.entries[item.inventoryId];
     if (!e) return '';
-    if (e.packs !== null && (!Number.isInteger(e.packs) || e.packs < 0)) return '包數要是 0 以上的整數';
+    if (e.packs !== null && (!Number.isInteger(e.packs) || e.packs < 0)) return '包數須為 0 以上的整數';
     if (this.packOnlyFor(item)) return '';
     if (e.loose !== null && e.loose < 0) return '數量不能小於 0';
     // 盤點一律整數：數包裝或數得出的個數，開封、用到一半的不算
-    if (e.loose !== null && !Number.isInteger(e.loose)) return '只能填整數（開封、用到一半的不算）';
-    // 用「幾籃幾顆」記錄的原料：零散要少於 1 籃，不然顯示時「1 籃 33 顆」會變成「2 籃 3 顆」
-    if (e.loose !== null && byPack(item) && e.loose >= item.perPack!) return `零散要少於 1 ${item.packUnit}（${item.perPack} ${item.baseUnit}）`;
+    if (e.loose !== null && !Number.isInteger(e.loose)) return '僅可填寫整數（已開封或部分使用者不計入）';
+    // 用「幾籃幾顆」記錄的原料：零散數量須少於 1 籃，不然顯示時「1 籃 33 顆」會變成「2 籃 3 顆」
+    if (e.loose !== null && byPack(item) && e.loose >= item.perPack!) return `零散數量須少於 1 ${item.packUnit}（${item.perPack} ${item.baseUnit}）`;
     const c = this.counted(item);
-    if (c !== null && c > MAX_QTY) return '數量太大';
+    if (c !== null && c > MAX_QTY) return '數量超出上限';
     return '';
   }
   selectedCategory = 'ALL';
@@ -243,7 +243,7 @@ export class InventoryCountStateService {
         // 例如類型剛被店長停用（409）：重新讀取類型
         if (error.status === 409) this.api.types().then(t => this.setTypes(t)).catch(() => undefined);
       } else {
-        this.confirmError = errorMessage(error) + ' 結果不確定：內容不要修改，直接再按一次「確認送出」，不會重複記錄。';
+        this.confirmError = errorMessage(error) + ' 結果不明：請勿修改內容，直接再次點選「確認送出」即可，系統不會重複記錄。';
       }
       return;
     } finally { this.ui.busy = false; }
@@ -298,7 +298,7 @@ export class InventoryCountStateService {
     if (!f || this.ui.busy) return;
     const name = f.name.trim();
     if (!name || name.length > 20) { this.typeError = '請填寫 20 字以內的類型名稱'; return; }
-    if (!f.allItems && f.itemIds.size === 0) { this.typeError = '請至少選一項要盤的原料，或勾選「全部原料」'; return; }
+    if (!f.allItems && f.itemIds.size === 0) { this.typeError = '請至少選擇一項盤點原料，或勾選「所有原料」'; return; }
     const body: SaveType = { name, inputMode: f.inputMode, allItems: f.allItems, itemIds: f.allItems ? [] : [...f.itemIds].sort((a, b) => a - b), active: f.active };
     this.ui.busy = true; this.typeError = '';
     try {

@@ -1,12 +1,12 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 
-export type WorkspaceView = 'pos' | 'orders' | 'store' | 'time-tracker' | 'schedule' | 'checklist' | 'inventory-count' | 'sale-status' | 'material-consumption' | 'recipes' | 'hq-report' | 'store-admin' | 'hq-inventory' | 'hq-preps' | 'hq-toppings' | 'hq-rules' | 'prep' | 'purchase' | 'hq-purchase' | 'withdrawal' | 'stock' | 'movements' | 'store-manage' | 'board';
+export type WorkspaceView = 'pos' | 'orders' | 'store' | 'time-tracker' | 'schedule' | 'checklist' | 'inventory-count' | 'sale-status' | 'material-consumption' | 'recipes' | 'hq-report' | 'store-admin' | 'hq-inventory' | 'hq-preps' | 'hq-toppings' | 'hq-rules' | 'prep' | 'purchase' | 'hq-purchase' | 'withdrawal' | 'stock' | 'movements' | 'store-manage' | 'store-report';
 /** 各頁標題：顯示在最上面的橫幅（AppComponent），頁面內不再放大標題。 */
 export const VIEW_TITLES: Record<WorkspaceView, string> = {
   'pos': '點餐收銀', 'orders': '訂單管理', 'store': '原料報廢回報', 'time-tracker': '打卡', 'schedule': '班表',
   'checklist': '檢核表', 'inventory-count': '原料盤點', 'sale-status': '停售管理', 'material-consumption': '消耗分析', 'recipes': '飲品',
   'hq-report': '總部營運報表', 'store-admin': '分店管理', 'hq-inventory': '原料', 'hq-preps': '半成品', 'hq-toppings': '加料', 'hq-rules': '衝突設定', 'prep': '備料',
-  'purchase': '進貨', 'hq-purchase': '進貨審核', 'withdrawal': '取料登記', 'stock': '庫存總覽', 'movements': '帳面異動紀錄', 'store-manage': '店面管理', 'board': '製作區'
+  'purchase': '進貨', 'hq-purchase': '進貨審核', 'withdrawal': '取料登記', 'stock': '庫存總覽', 'movements': '帳面異動紀錄', 'store-manage': '店面管理', 'store-report': '門市營收'
 
 };
 /**
@@ -19,7 +19,7 @@ export const WAREHOUSE_TAB_LABELS: Partial<Record<WorkspaceView, string>> = {
   'movements': '異動紀錄', 'material-consumption': '消耗分析'
 };
 /** 只有門市 POS 共用帳號能用的頁面（後端 /api/orders、/api/daily-shifts 也只限 POS）。 */
-export const COUNTER_VIEWS: readonly WorkspaceView[] = ['pos', 'orders', 'board'];
+export const COUNTER_VIEWS: readonly WorkspaceView[] = ['pos', 'orders'];
 /** 原料報廢回報（view 代號沿用 store）只限店員、店長的個人帳號；POS 共用帳號與其他等級看不到。 */
 export const STORE_LEVELS: readonly string[] = ['STAFF', 'MANAGER'];
 /** 只有個人帳號能用的頁面（盤點要記在員工本人名下，POS 共用帳號不行）。 */

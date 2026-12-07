@@ -88,12 +88,12 @@
   <app-modal [title]="detail.store.name" [subtitle]="'分店管理 · ' + detail.store.code" [busy]="toggling" (dismissed)="closeDetail()">
     <div class="modal-body store-detail">
       @if (!detail.store.active) {
-        <div class="alert warning">這間分店已停用：該店帳號不能登入，報表照樣看得到歷史資料。</div>
+        <div class="alert warning">此分店已停用：該店帳號無法登入，報表仍可查閱歷史資料。</div>
       }
       @if (detailError) { <div class="alert error" role="alert">{{ detailError }}</div> }
 
       <dl class="info-grid">
-        <dt>代碼</dt><dd>{{ detail.store.code }} <small class="muted">（建立後不能改）</small></dd>
+        <dt>代碼</dt><dd>{{ detail.store.code }} <small class="muted">（建立後不可修改）</small></dd>
         <dt>區域／縣市</dt><dd>{{ detail.store.region }}・{{ detail.store.city || '未設定縣市' }}</dd>
         <dt>地址</dt><dd>{{ detail.store.address || '—' }}</dd>
         <dt>電話</dt><dd>{{ detail.store.phone || '—' }}</dd>
@@ -116,7 +116,7 @@
             停用原因（必填，會記在修改紀錄）
             <textarea rows="2" maxlength="200" [(ngModel)]="deactivateReason" placeholder="例如：店面整修、租約到期" [disabled]="toggling"></textarea>
           </label>
-          <p class="field-hint">停用後該店所有帳號立即無法登入、無法開班和點餐。可以隨時重新啟用。</p>
+          <p class="field-hint">停用後該店所有帳號立即無法登入、無法開班及點餐。可隨時重新啟用。</p>
         </div>
       }
     </div>
@@ -154,7 +154,7 @@
           }
         </ol>
       } @else {
-        <p class="muted">還沒有紀錄（055 之前建立的分店沒有新增紀錄）。</p>
+        <p class="muted">尚無紀錄（055 版以前建立之分店無新增紀錄）。</p>
       }
     </div>
     <div class="modal-footer">
@@ -178,12 +178,12 @@
             <label class="field code-field">
               代碼
               <input name="code" [(ngModel)]="form.code" maxlength="10" autocomplete="off" placeholder="例如 FS" required>
-              <span class="field-hint">2～10 碼英文或數字，新訂單編號會以代碼開頭，建立後不能改。</span>
+              <span class="field-hint">2～10 碼英文或數字，新訂單編號將以代碼開頭，建立後不可修改。</span>
             </label>
           } @else {
             <div class="field code-field">
               代碼
-              <input [value]="detail?.store?.code ?? ''" disabled aria-label="代碼（不能修改）">
+              <input [value]="detail?.store?.code ?? ''" disabled aria-label="代碼（不可修改）">
             </div>
           }
           <label class="field">
@@ -221,8 +221,8 @@
         <!-- POS 前台、後台帳號跟著分店一起建（071） -->
         <label class="field">
           POS 帳號初始密碼
-          <input name="posPassword" type="password" [(ngModel)]="form.posPassword" maxlength="64" autocomplete="new-password" placeholder="8 字以上，要有英文和數字" required>
-          <span class="field-hint">會一起建立 POS 前台「{{ posUsername('pos') }}」、POS 後台「{{ posUsername('back') }}」兩個帳號，用這個密碼登入；店長之後可以改密碼。</span>
+          <input name="posPassword" type="password" [(ngModel)]="form.posPassword" maxlength="64" autocomplete="new-password" placeholder="8 字以上，須包含英文及數字" required>
+          <span class="field-hint">將一併建立 POS 前台「{{ posUsername('pos') }}」、POS 後台「{{ posUsername('back') }}」兩個帳號，並以此密碼登入；店長日後可自行變更密碼。</span>
         </label>
         }
       </fieldset>
@@ -233,7 +233,7 @@
       <div class="manager-head">
         <div>
           <h3 id="manager-title" class="section-title">管理者帳號</h3>
-          @if (noManagers) { <p class="muted manager-empty">這間店還沒有管理者帳號。</p> }
+          @if (noManagers) { <p class="muted manager-empty">此分店尚無管理者帳號。</p> }
         </div>
         @if (!managerForm) {
           <button type="button" class="button secondary small" (click)="openManagerForm()"
@@ -270,7 +270,7 @@
                   <button type="button" class="button danger small" [disabled]="managerSaving" (click)="setManagerActive(m.staffId, false)">
                     {{ managerSaving ? '停用中…' : '確定停用' }}</button>
                 </div>
-                <p class="field-hint">停用後這個帳號馬上不能登入，已經登入的也會被登出；之後可以重新啟用。</p>
+                <p class="field-hint">停用後此帳號將立即無法登入，已登入者亦將被登出；日後可重新啟用。</p>
               }
             </li>
           }
@@ -290,7 +290,7 @@
             </div>
             <label class="field">初始密碼
               <input name="m-password" type="password" [(ngModel)]="m.password" maxlength="64" autocomplete="new-password">
-              <span class="field-hint">8～64 字，要有英文和數字，不能包含帳號。請當面交給店長，不要用訊息傳。</span>
+              <span class="field-hint">8～64 字，須包含英文及數字，且不得包含帳號。請當面交付店長，勿以訊息傳送。</span>
             </label>
             <div class="manager-actions">
               <button type="button" class="button secondary small" (click)="managerForm = null">取消</button>

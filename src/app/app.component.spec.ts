@@ -288,7 +288,7 @@ describe('POS 工作台', () => {
   it('客製選項（不用錢）：加入、不能重複、移除；不同客製不會合併成同一列，送單帶 optionIds', () => {
     pos.openProduct(PREVIEW_MENU.products[0]);
     pos.addOption(3); pos.addOption(4); pos.addOption(3);
-    expect(pos.selection.optionIds).toEqual([3, 4]); expect(pos.optionReason(3)).toBe('已經加入');
+    expect(pos.selection.optionIds).toEqual([3, 4]); expect(pos.optionReason(3)).toBe('已加入');
     expect(pos.optionsText(pos.selection.optionIds)).toBe('加梅子、不加梅子');
     expect(pos.selectedUnitCents).toBe(2500);
     pos.removeOption(4); expect(pos.addedOptions).toEqual([{ id: 3, name: '加梅子', qty: 1 }]);
@@ -302,7 +302,7 @@ describe('POS 工作台', () => {
     pos.addTopping(2); expect(pos.toppingReason(2)).toContain('最多加 1 份');
     for (let i = 0; i < 6; i++) pos.addTopping(1);
     expect(pos.selection.toppingIds.length).toBe(5); expect(pos.toppingCount(1)).toBe(4);
-    expect(pos.toppingReason(1)).toContain('一杯最多加 5 份');
+    expect(pos.toppingReason(1)).toContain('每杯最多可加 5 份');
   });
   it('茶凍切換熱飲會自動退選並顯示原因', () => {
     pos.openProduct(PREVIEW_MENU.products[0]); pos.addTopping(2); pos.choose('tempIce', 'HOT');
@@ -426,7 +426,7 @@ describe('POS 工作台', () => {
     });
     fixture.detectChanges();
     const button = [...fixture.nativeElement.querySelectorAll('.detail-actions button')]
-      .find((element: HTMLButtonElement) => element.textContent?.includes('看配方')) as HTMLButtonElement;
+      .find((element: HTMLButtonElement) => element.textContent?.includes('檢視配方')) as HTMLButtonElement;
     button.click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -465,7 +465,7 @@ describe('POS 工作台', () => {
     api.recipe.and.resolveTo(recipe);
     fixture.detectChanges();
     const buttons = fixture.nativeElement.querySelectorAll('.detail-actions button') as NodeListOf<HTMLButtonElement>;
-    [...buttons].find(button => button.textContent?.includes('看配方'))!.click();
+    [...buttons].find(button => button.textContent?.includes('檢視配方'))!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(api.recipe).toHaveBeenCalledOnceWith(item.product_id);
@@ -562,7 +562,7 @@ describe('POS 工作台', () => {
     dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await fixture.whenStable(); fixture.detectChanges();
     expect(setProductPrices).not.toHaveBeenCalled();
-    expect(dialog.textContent).toContain('至少要有一種容量的售價');
+    expect(dialog.textContent).toContain('至少須設定一種容量的售價');
     // 中杯 30、大杯 40、瓶裝不賣
     const medium = priceInput(0);
     medium.value = '30'; medium.dispatchEvent(new Event('input', { bubbles: true }));
@@ -688,7 +688,7 @@ describe('POS 工作台', () => {
   });
   it('取消視窗引導店員另行登記原料報廢', async () => {
     prepareCancel(); const view = TestBed.createComponent(OrdersComponent); view.detectChanges(); await view.whenStable(); view.detectChanges();
-    expect(view.nativeElement.textContent).toContain('取消後不記飲品損耗');
+    expect(view.nativeElement.textContent).toContain('取消後不記錄飲品損耗');
     expect(view.nativeElement.textContent).toContain('原料報廢回報');
     expect(view.nativeElement.textContent).not.toContain('原料損耗估算');
   });
@@ -702,8 +702,8 @@ describe('POS 工作台', () => {
     prepareCancel(); orders.cancelReasonChoice = '配料不足'; orders.cancelReason = ' 珍珠售完 ';
     await orders.confirmCancel(); expect(api.cancel.calls.mostRecent().args[2].reason).toBe('配料不足：珍珠售完');
     prepareCancel(); expect(orders.cancelReasonChoice).toBe(''); expect(orders.cancelReason).toBe('');
-    orders.cancelReasonChoice = '茶湯不足（茶沒了）'; await orders.confirmCancel();
-    expect(api.cancel.calls.mostRecent().args[2].reason).toBe('茶湯不足（茶沒了）');
+    orders.cancelReasonChoice = '茶湯不足'; await orders.confirmCancel();
+    expect(api.cancel.calls.mostRecent().args[2].reason).toBe('茶湯不足');
   });
   it('不選常用原因也能直接手填', async () => {
     prepareCancel(); orders.cancelReason = ' 冰箱故障 ';

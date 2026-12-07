@@ -1,13 +1,62 @@
-<app-modal title="班次與現金" [subtitle]="'SHIFT & CASH / ' + date" [busy]="saving" (dismissed)="dismissed.emit()">
+<app-modal [title]="view === 'list' ? '關班對帳紀錄' : '班次與現金'" [subtitle]="view === 'list' ? 'CASH HISTORY / ' + month : 'SHIFT & CASH / ' + date"
+  [busy]="saving" [wide]="view === 'list'" class="shift-cash-modal" (dismissed)="dismissed.emit()">
+  @if (view === 'list') {
+  <!-- 對帳紀錄（店長）：選月份，列出每一天；點一天看詳細 -->
+  <div class="modal-body history-body">
+    <div class="history-tools">
+      <label class="field month-field">月份<input type="month" [(ngModel)]="month" (change)="loadHistory()" [disabled]="historyLoading"></label>
+      @if (historyMonth && history.length) {
+      <div class="history-summary" role="status">
+        <span>開班 <strong>{{ historySummary.days }}</strong> 天</span>
+        <span [class.warn]="historySummary.diffDays > 0">有差額 <strong>{{ historySummary.diffDays }}</strong> 天</span>
+        <span [class.warn]="historySummary.pending > 0">待補記 <strong>{{ historySummary.pending }}</strong> 天</span>
+        <span [class.short]="historySummary.diffTotal < 0" [class.over]="historySummary.diffTotal > 0">差額合計 <strong>{{ diffText(historySummary.diffTotal) }}</strong></span>
+      </div>
+      }
+    </div>
+    @if (historyError) { <p class="alert error" role="alert">{{ historyError }}</p> }
+    @if (historyLoading) { <p class="muted" role="status">正在讀取對帳紀錄…</p> }
+    @else if (historyMonth) {
+    <div class="table-wrap">
+      <table class="history-table">
+        <thead><tr><th>營業日</th><th>狀態</th><th class="num">營收</th><th class="num">應有現金</th><th class="num">實點</th><th class="num">差額</th><th>關班</th></tr></thead>
+        <tbody>
+          @for (row of history; track row.businessDate) {
+          <tr tabindex="0" [class.short]="(row.difference ?? 0) < 0" [class.over]="(row.difference ?? 0) > 0" [class.pending]="row.needsCount"
+            (click)="openDay(row)" (keydown.enter)="openDay(row)">
+            <td class="nowrap">{{ row.businessDate }}</td>
+            <td><span class="pill" [class.warn]="row.needsCount || (row.difference ?? 0) !== 0" [class.ok]="row.difference === 0">{{ statusText(row) }}</span></td>
+            <td class="num">{{ row.revenue === null ? '—' : money(row.revenue) }}</td>
+            <td class="num">{{ row.expectedCash === null ? '—' : money(row.expectedCash) }}</td>
+            <td class="num">{{ row.countedCash === null ? '—' : money(row.countedCash) }}</td>
+            <td class="num diff">{{ diffText(row.difference) }}</td>
+            <td class="who">{{ row.status === 'OPEN' ? '—' : row.systemClose ? '系統' + (row.closedByName && !row.needsCount ? '／' + row.closedByName + '補記' : '') : (row.closedByName ?? '—') }}
+              @if (row.closedAt) { <small>{{ row.closedAt }}</small> }</td>
+          </tr>
+          } @empty {
+          <tr><td colspan="7" class="empty">本月無開班紀錄。</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">點選日期可檢視當日底金、各付款方式收款及差額原因；系統關班標示「待補記」者，請點選後補記實際清點金額。</p>
+    }
+  </div>
+  <div class="modal-footer"><button type="button" class="button secondary" [disabled]="historyLoading" (click)="loadHistory()">重新整理</button>
+    <button type="button" class="button primary" (click)="dismissed.emit()">關閉</button></div>
+  } @else {
   <div class="modal-body">
     @if (isManager) {
-    <label class="field">營業日期<input type="date" [(ngModel)]="date" (change)="load()" [disabled]="loading || saving"></label>
+    <div class="day-tools">
+      <button type="button" class="button secondary small" (click)="backToList()" [disabled]="saving">← 對帳紀錄</button>
+      <label class="field">營業日期<input type="date" [(ngModel)]="date" (change)="load()" [disabled]="loading || saving"></label>
+    </div>
     }
     @if (error) { <p class="alert error" role="alert">{{ error }}</p> }
     @if (loading) { <p class="muted" role="status">正在讀取班次與收款…</p> }
     @else if (loaded) {
     <div class="status-row"><span class="badge">{{ automatic ? '系統關班' : shift?.status === 'CLOSED' ? '已日結' : shift ? '開班中' : '未開班' }}</span>
-      @if (shift) { <span class="muted">開班員工 {{ shift.openedBy }} / {{ shift.openedAt }}</span> }</div>
+      @if (shift) { <span class="muted">開班員工 {{ openedByName }} / {{ shift.openedAt.replace('T', ' ').slice(0, 16) }}</span> }</div>
     @if (shift; as s) {
     <dl class="totals"><div><dt>開班底金</dt><dd>{{ money(s.pettyCash) }}</dd></div>
       @for (receipt of receipts; track receipt.label) { <div><dt>{{ receipt.label }}淨收款</dt><dd>{{ money(receipt.value) }}</dd></div> }
@@ -21,7 +70,7 @@
     @if (automatic) {
     <p class="muted">系統關班時間 {{ s.closedAt }}</p>
     @if (needsCount) {
-      <p class="alert warning">這筆由系統關班，請店長核對實際現金。</p>
+      <p class="alert warning">此筆為系統自動關班，請店長核對實際現金。</p>
       @if (isManager) {
       <form (ngSubmit)="reconcile()">
         <label class="field">實際清點現金<span class="numpad-field"><input #cashInput type="number" name="countedCash"
@@ -32,25 +81,26 @@
       </form>
       }
     } @else {
-      <p>清點確認員工 {{ s.closedBy }}</p><p>{{ s.diffReason }}</p>
+      <p>清點確認員工 {{ closedByName }}</p><p>{{ s.diffReason }}</p>
     }
     } @else {
-    <p>差額原因：{{ s.diffReason || '無差額' }}</p><p class="muted">關班員工 {{ s.closedBy }} / {{ s.closedAt }}</p>
+    <p>差額原因：{{ s.diffReason || '無差額' }}</p><p class="muted">關班員工 {{ closedByName }} / {{ s.closedAt?.replace('T', ' ')?.slice(0, 16) }}</p>
     }
-    <p class="alert warning">已日結，這個營業日不能接單、改單或登記報廢。</p>
+    <p class="alert warning">已完成日結，此營業日無法接單、修改訂單或登記報廢。</p>
     } @else if (isManager) {
-    <p>這個營業日仍在營業，請先於門市 POS 完成關班。</p>
+    <p>此營業日仍在營業中，請先於門市 POS 完成關班。</p>
     } @else {
     <p class="hint">以上依本次查詢預估；其他工作台仍可能異動，實際結果以後端關班時的結算為準。</p>
-    <div class="alert warning">尚有 {{ unfinished }} 張未完成訂單、{{ unpaid }} 張未付款訂單。關班後這個營業日不能再收款、取餐、取消或報廢。</div>
-    <p class="hint">核對完成後，請用右上角的「關班」按鈕關班，並選擇關班人員、輸入清點現金。</p>
+    <div class="alert warning">尚有 {{ unfinished }} 張未完成訂單、{{ unpaid }} 張未付款訂單。關班後此營業日將無法再收款、取餐、取消或報廢。</div>
+    <p class="hint">核對完成後，請點選右上角「關班」，並選擇關班人員及輸入清點現金。</p>
     }
     } @else {
-    <p>這個營業日尚未開班。開班後才可建立訂單與登記原料損耗。</p>
-    <p class="hint">請用右上角的「開班」按鈕開班，並選擇開班人員。</p>
+    <p>此營業日尚未開班。開班後方可建立訂單及登記原料損耗。</p>
+    <p class="hint">請點選右上角「開班」，並選擇開班人員。</p>
     }
     }
   </div>
   <div class="modal-footer"><button type="button" class="button secondary" [disabled]="loading || saving" (click)="load()">重新整理</button>
     <button type="button" class="button primary" [disabled]="saving" (click)="dismissed.emit()">關閉</button></div>
+  }
 </app-modal>

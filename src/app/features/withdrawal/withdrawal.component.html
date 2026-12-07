@@ -1,10 +1,11 @@
-<!-- 取料登記（067）：左邊登記，右邊當天紀錄 -->
-<div class="withdrawal-layout">
+<!-- 取料登記（067）：左邊登記（只有 POS 後台），右邊當天紀錄；店長只看紀錄、作廢 -->
+<div class="withdrawal-layout" [class.list-only]="!canRecord">
+  @if (canRecord) {
   <section class="card form-card" aria-labelledby="w-form-title">
     <h2 id="w-form-title">登記取料</h2>
-    <label class="field">拿取的員工{{ isManager ? '（沒選就是自己）' : '' }}
+    <label class="field">領取員工
       <select [(ngModel)]="staffId" [disabled]="busy">
-        <option [ngValue]="null">{{ isManager ? '我自己' : '請選擇員工' }}</option>
+        <option [ngValue]="null">請選擇員工</option>
         @for (s of staff; track s.staffId) { <option [ngValue]="s.staffId">{{ s.name }}</option> }
       </select>
     </label>
@@ -36,16 +37,18 @@
       <button type="button" class="button primary" (click)="submit()" [disabled]="busy || !chosen.length">{{ busy ? '登記中…' : '登記' }}</button>
     </div>
   </section>
+  }
 
   <section class="card list-card" aria-labelledby="w-list-title">
     <div class="list-head">
-      <h2 id="w-list-title">{{ date === today ? '今天的取料' : date + ' 的取料' }}</h2>
+      <h2 id="w-list-title">{{ date === today ? '今日取料' : date + ' 的取料' }}</h2>
       <div class="list-filter">
         <input type="date" [(ngModel)]="date" (change)="load()" [disabled]="loading" aria-label="日期">
-        @if (date !== today) { <button type="button" class="text-button" (click)="date = today; load()">回到今天</button> }
+        @if (date !== today) { <button type="button" class="text-button" (click)="date = today; load()">返回今日</button> }
         @else { <button type="button" class="text-button" (click)="load()" [disabled]="loading">重新整理</button> }
       </div>
     </div>
+    @if (!canRecord) { <p class="muted small">取料須於門市 POS 後台登記；店長可查閱及作廢紀錄。</p> }
     @if (listError) { <p class="alert error" role="alert">{{ listError }}</p> }
     <ul class="rows">
       @for (r of rows; track r.withdrawalId) {
@@ -58,7 +61,7 @@
           </span>
           @if (canVoid(r)) { <button type="button" class="text-button" (click)="openVoid(r)" [disabled]="busy">作廢</button> }
         </li>
-      } @empty { <li class="empty">{{ loading ? '載入中…' : '這天沒有取料紀錄。' }}</li> }
+      } @empty { <li class="empty">{{ loading ? '載入中…' : '本日無取料紀錄。' }}</li> }
     </ul>
   </section>
 </div>
@@ -67,8 +70,8 @@
 <app-modal title="作廢取料紀錄" [subtitle]="r.takenAt + '・' + r.takenByName" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="voiding = null">
   <div class="modal-body">
     <p>{{ r.name }} {{ show(r.qty, r) }}</p>
-    <label class="field">作廢原因<input maxlength="100" [(ngModel)]="voidReason" placeholder="例如：數量打錯、選錯人"></label>
-    <p class="muted small">作廢不會刪除，紀錄會保留並標示作廢。{{ isManager ? '' : 'POS 後台只能作廢今天的紀錄。' }}</p>
+    <label class="field">作廢原因<input maxlength="100" [(ngModel)]="voidReason" placeholder="例如：數量輸入錯誤、人員選擇錯誤"></label>
+    <p class="muted small">作廢不會刪除資料，紀錄將保留並標示為作廢。{{ isManager ? '' : 'POS 後台僅可作廢今日紀錄。' }}</p>
     @if (voidError) { <p class="alert error" role="alert">{{ voidError }}</p> }
   </div>
   <div class="modal-footer">

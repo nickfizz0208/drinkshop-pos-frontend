@@ -95,17 +95,17 @@ export class HqPurchaseComponent implements OnInit {
     const lines: { lineId: number; approvedQty: number }[] = [];
     for (const l of r.lines) {
       const v = this.approved[l.lineId];
-      if (v === null || v === undefined || !Number.isFinite(v) || v < 0) { this.reviewError = `請填「${l.name}」的核准數量（不出填 0）`; return; }
+      if (v === null || v === undefined || !Number.isFinite(v) || v < 0) { this.reviewError = `請填「${l.name}」的核准數量（不出貨請填 0）`; return; }
       lines.push({ lineId: l.lineId, approvedQty: toBaseQty(v, l) });
     }
-    if (!lines.some(l => l.approvedQty > 0)) { this.reviewError = '每一項都是 0 的話，請改用「退回」'; return; }
-    await this.act(() => this.api.approve(r.requestId, { note: this.reviewNote.trim() || null, lines }), `已核准 #${r.requestId}，接著可以出貨。`);
+    if (!lines.some(l => l.approvedQty > 0)) { this.reviewError = '所有品項核准數量皆為 0 時，請改用「退回」'; return; }
+    await this.act(() => this.api.approve(r.requestId, { note: this.reviewNote.trim() || null, lines }), `已核准 #${r.requestId}，可接續出貨。`);
   }
 
   async reject(): Promise<void> {
     const r = this.reviewing;
     if (!r || this.busy) return;
-    if (!this.rejectReason.trim()) { this.reviewError = '請填退回原因'; return; }
+    if (!this.rejectReason.trim()) { this.reviewError = '請填寫退回原因'; return; }
     await this.act(() => this.api.reject(r.requestId, this.rejectReason.trim()), `已退回 #${r.requestId}。`);
   }
 
@@ -127,7 +127,7 @@ export class HqPurchaseComponent implements OnInit {
     this.busy = true; this.error = '';
     try {
       await this.api.ship(r.requestId);
-      this.ui.notice = `已標記 #${r.requestId}（${r.storeName}）出貨，等店長確認收貨。`;
+      this.ui.notice = `已標記 #${r.requestId}（${r.storeName}）出貨，待店長確認收貨。`;
       await this.load();
     } catch (e) { this.error = errorMessage(e); }
     finally { this.busy = false; }

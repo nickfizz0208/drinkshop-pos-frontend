@@ -3,14 +3,14 @@ import { ModalComponent } from '../shared/modal.component';
 import { HereMapService, markerIcon } from '../services/here-map.service';
 import { PosApiService, errorMessage } from '../services/pos-api.service';
 
-/** MEMBER 更新會員位置、NOTE 只用於這張單、STORE 分店位置（總部分店管理）。 */
+/** MEMBER 更新會員位置、NOTE 僅用於本筆訂單、STORE 分店位置（總部分店管理）。 */
 export type PickMode = 'MEMBER' | 'NOTE' | 'STORE';
 export interface PickedLocation { lat: number; lng: number; label: string; mode: PickMode; }
 
 /**
  * 需求 3：可縮放、拖曳的地圖，以目前終點為中心開啟（沒有終點時以門市為中心）。
  * 畫面中央固定大頭針，「移動地圖 = 移動送達位置」，點地圖也會移過去；停下來時由後端反查地址。
- * purpose＝'store'：總部分店管理微調分店位置（只有「使用這個位置」一個按鈕、用總部的反查 API、不畫門市標記）。
+ * purpose＝'store'：總部分店管理微調分店位置（只有「使用此位置」一個按鈕、用總部的反查 API、不畫門市標記）。
  */
 @Component({
   selector: 'app-destination-picker',
@@ -30,14 +30,14 @@ export interface PickedLocation { lat: number; lng: number; label: string; mode:
           @if (error) { <p class="picker-message" role="alert">{{ error }}</p> }
           @else if (!ready) { <p class="picker-message">地圖載入中…</p> }
         </div>
-        <p class="picker-address" aria-live="polite">{{ resolving ? '取得地址中…' : (label || (purpose === 'store' ? '移動地圖，讓大頭針對準分店門口' : '移動地圖，讓大頭針對準送達位置')) }}</p>
+        <p class="picker-address" aria-live="polite">{{ resolving ? '取得地址中…' : (label || (purpose === 'store' ? '請移動地圖，使標記對準分店門口' : '請移動地圖，使標記對準送達位置')) }}</p>
       </div>
       <div class="modal-footer picker-footer">
         <button type="button" class="button secondary" [disabled]="busy" (click)="dismissed.emit()">取消</button>
         @if (purpose === 'store') {
-          <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('STORE')">使用這個位置</button>
+          <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('STORE')">使用此位置</button>
         } @else {
-          <button type="button" class="button secondary" [disabled]="!ready || busy" (click)="confirm('NOTE')">只用於這張單</button>
+          <button type="button" class="button secondary" [disabled]="!ready || busy" (click)="confirm('NOTE')">僅用於本筆訂單</button>
           @if (canUpdateMember) {
             <button type="button" class="button primary" [disabled]="!ready || busy" (click)="confirm('MEMBER')">更新會員位置</button>
           }

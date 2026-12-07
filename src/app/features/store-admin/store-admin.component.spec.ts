@@ -73,7 +73,7 @@ describe('StoreAdminComponent', () => {
     expect(api.geocodeStoreAddress).toHaveBeenCalledWith('鳳山區光復路一段1號', '高雄市');
     expect(c.pickerOpen).toBeTrue();
     expect(c.pickerCenter).toEqual({ lat: 22.627, lng: 120.359 });
-    expect(c.pickerHint).toContain('大概位置');
+    expect(c.pickerHint).toContain('概略位置');
     c.onPicked({ lat: 22.6271234, lng: 120.3591234, label: '鳳山區光復路一段1號', mode: 'STORE' });
     expect(c.locationStatus.text).toContain('已在地圖上確認');
     await c.save();
@@ -106,7 +106,7 @@ describe('StoreAdminComponent', () => {
     c.openManagerForm();
     c.managerForm = { username: 'qz_boss', name: '新店長', password: 'abcdefgh' };
     await c.createManager();
-    expect(c.managerError).toContain('英文和數字');
+    expect(c.managerError).toContain('英文及數字');
     expect(api.createStoreManager).not.toHaveBeenCalled();
     api.createStoreManager.and.resolveTo({ store: store(1, 'QZ', '前鎮店', '高雄市', '南部'), logs: [],
       managers: [{ staffId: 9, username: 'qz_boss', name: '新店長', active: true, createdAt: null }] });

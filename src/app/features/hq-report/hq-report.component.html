@@ -1,10 +1,15 @@
-<section class="hq-report" aria-label="總部營運報表">
+<section class="hq-report" [attr.aria-label]="isStore ? '門市營收' : '總部營運報表'">
   <!-- 頂部篩選控制列 -->
   <div class="card filter-bar">
     <div class="filter-head">
       <div>
+        @if (isStore) {
+        <h2>門市營運與營收分析</h2>
+        <p class="subtitle">本店的日／月營收與熱銷飲品排行。</p>
+        } @else {
         <h2>總部營運與營收分析</h2>
-        <p class="subtitle">即時連線資料庫，切換檢視日／月營收與熱銷飲品排行。</p>
+        <p class="subtitle">即時連線資料庫，可切換檢視日／月營收及熱銷飲品排行。</p>
+        }
       </div>
       <div class="mode-switch" role="group" aria-label="切換日營收、月營收或自訂區間">
         <button type="button" class="mode-btn" [class.active]="mode === 'day'" [disabled]="loading"
@@ -16,8 +21,9 @@
       </div>
     </div>
 
-    <!-- 分店篩選：區域 → 縣市 → 分店 -->
-    @if (storeLookupError) {
+    <!-- 分店篩選：區域 → 縣市 → 分店（門市營收固定自己的店，不顯示） -->
+    @if (isStore) {
+    } @else if (storeLookupError) {
       <p class="subtitle" role="status">{{ storeLookupError }}</p>
     } @else {
     <div class="store-filter" role="group" aria-label="選擇分店範圍">
@@ -94,7 +100,7 @@
   }
 
   @if (loading && !report) {
-    <div class="card state-box" role="status">正在載入總部報表資料…</div>
+    <div class="card state-box" role="status">{{ isStore ? '正在載入門市營收資料…' : '正在載入總部報表資料…' }}</div>
   }
 
   @if (report; as data) {
@@ -120,7 +126,8 @@
     </div>
 
     <!-- 各分店營運比較：全部分店時列出每間店；點一列只看那間店 -->
-    @if (selectedStoreId === null && (data.byStore?.length ?? 0) > 0) {
+    @if (isStore) {
+    } @else if (selectedStoreId === null && (data.byStore?.length ?? 0) > 0) {
       <div class="card table-card store-card">
         <div class="card-head">
           <h3>{{ scopeLabel }}・各分店營運狀況（{{ periodLabel(data) }}）</h3>
@@ -168,7 +175,7 @@
         <span>目前顯示 <strong>{{ scopeLabel }}</strong></span>
         <span class="store-banner-actions">
           <button type="button" class="button secondary small" (click)="selectStore(null)" [disabled]="loading">返回 {{ selectedCity }}</button>
-          <button type="button" class="button secondary small" (click)="clearScope()" [disabled]="loading">看全部分店</button>
+          <button type="button" class="button secondary small" (click)="clearScope()" [disabled]="loading">檢視全部分店</button>
         </span>
       </div>
     }

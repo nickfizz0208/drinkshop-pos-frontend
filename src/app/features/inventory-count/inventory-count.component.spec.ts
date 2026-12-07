@@ -57,7 +57,7 @@ describe('原料盤點（隔離 API，不連共用庫）', () => {
     await state.load();
     state.entry(1).packs = 1.5; expect(state.invalid(cups)).toContain('整數'); expect(state.canSubmit).toBeFalse();
     state.entry(1).packs = 1; state.entry(1).loose = -1; expect(state.invalid(cups)).toContain('小於 0');
-    state.entry(1).loose = 3; state.entry(5).loose = 1.5; expect(state.invalid(milk)).toBe('只能填整數（開封、用到一半的不算）'); expect(state.canSubmit).toBeFalse();
+    state.entry(1).loose = 3; state.entry(5).loose = 1.5; expect(state.invalid(milk)).toBe('僅可填寫整數（已開封或部分使用者不計入）'); expect(state.canSubmit).toBeFalse();
     state.entry(5).loose = 2; expect(state.invalid(milk)).toBe(''); expect(state.canSubmit).toBeTrue();
   });
   it('送出只帶有填的原料，不帶經手人；成功後清空輸入並重新讀紀錄', async () => {
@@ -126,7 +126,7 @@ describe('原料盤點（隔離 API，不連共用庫）', () => {
     api.types.and.callFake(async (all?: boolean) => all ? [full, quick] : [full, quick]);
     await state.openManage(); expect(state.allTypes.length).toBe(2);
     state.editType(); state.typeForm!.name = '冰箱'; await state.saveType();
-    expect(state.typeError).toContain('至少選一項'); expect(api.createType).not.toHaveBeenCalled();
+    expect(state.typeError).toContain('至少選擇一項'); expect(api.createType).not.toHaveBeenCalled();
     state.toggleTypeItem(5); state.toggleTypeItem(1); state.toggleTypeItem(1);
     api.createType.and.resolveTo({ ...quick, typeId: 3, name: '冰箱', itemIds: [5] });
     await state.saveType();
@@ -138,7 +138,7 @@ describe('原料盤點（隔離 API，不連共用庫）', () => {
   it('籃＋顆的原料：零散要少於 1 籃；畫面顯示成幾籃幾顆', async () => {
     api.items.and.resolveTo([milk, cups, mango]); await state.load();
     state.entry(9).packs = 4; state.entry(9).loose = 30;
-    expect(state.invalid(mango)).toBe('零散要少於 1 籃（30 顆）'); expect(state.canSubmit).toBeFalse();
+    expect(state.invalid(mango)).toBe('零散數量須少於 1 籃（30 顆）'); expect(state.canSubmit).toBeFalse();
     state.entry(9).loose = 20; expect(state.invalid(mango)).toBe(''); expect(state.counted(mango)).toBe(140);
     staff.set(null); ui.preview = true;
     const fixture = TestBed.createComponent(AppComponent); fixture.detectChanges();

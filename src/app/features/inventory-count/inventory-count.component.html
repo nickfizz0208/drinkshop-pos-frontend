@@ -11,15 +11,15 @@
 @if (ui.preview) {
 <section class="panel signin">
   <h2>登入後開始盤點</h2>
-  <p>盤點請用自己的個人帳號登入，紀錄會記在你的名下。</p><button class="button primary" (click)="ui.openLogin()">員工登入</button>
+  <p>盤點請使用個人帳號登入，紀錄將登記於您的名下。</p><button class="button primary" (click)="ui.openLogin()">員工登入</button>
 </section>
 } @else {
 @if (state.error) { <p class="alert error" role="alert">{{ state.error }}</p> }
 @if (state.enabled === false) {
-<p class="alert warning" role="status">盤點紀錄尚未啟用：需要資料庫負責人先完成 016 升級。目前可以查看帳面數量，但不能送出盤點。</p>
+<p class="alert warning" role="status">盤點紀錄尚未啟用：須由資料庫負責人先完成 016 升級。目前可查看帳面數量，但無法送出盤點。</p>
 }
 @if (state.pending) {
-<p class="alert warning" role="status">上次送出的結果不確定。內容不要修改，再按一次「送出盤點」確認，不會重複記錄。</p>
+<p class="alert warning" role="status">上次送出的結果不明。請勿修改內容，再次點選「送出盤點」確認即可，系統不會重複記錄。</p>
 }
 @if (state.loading) { <p class="loading" role="status">正在讀取原料與盤點紀錄…</p> }
 
@@ -58,20 +58,20 @@
       <p class="hint">
         @if (state.packOnly) { {{ state.type?.name }}：以較大單位紀錄，不記錄零頭。 }
         @else { 以最基本單位記錄。 }
-        數量只填整數，開封、用到一半的不算。未填的原料不會更新帳面庫存，也不會記錄在盤點紀錄裡。
+        數量僅填寫整數，已開封或部分使用者不計入。未填的原料不會更新帳面庫存，也不會記錄在盤點紀錄裡。
       </p>
     </div>
     <label class="search"><span class="sr-only">搜尋原料</span><input type="search" [(ngModel)]="state.search"
         placeholder="搜尋原料名稱" [disabled]="ui.busy"></label>
   </div>
   } @else {
-  <p class="alert warning" role="status">目前沒有可用的盤點類型。@if (state.isManager) { 請按「管理盤點類型」新增。 } @else { 請店長新增盤點類型。 }</p>
+  <p class="alert warning" role="status">目前無可用的盤點類型。@if (state.isManager) { 請按「管理盤點類型」新增。 } @else { 請店長新增盤點類型。 }</p>
   }
   @if (state.shortItems.length) {
   <p class="alert warning shortage" role="status">
     <strong>帳面不足 {{ state.shortItems.length }} 項：</strong>
     @for (item of state.shortItems; track item.inventoryId) { <span class="short">{{ item.name }} {{ q(item.bookQty, item) }}</span>@if (!$last) {、} }。
-    實際拿的比帳面多，通常是進貨漏按「確認收貨」或上次盤點數錯：漏收貨就補收貨，不是的話盤點一次校正。
+    實際領用量高於帳面數量，通常為進貨時未執行「確認收貨」或上次盤點數量有誤：若為漏收貨請補行收貨，否則請重新盤點校正。
   </p>
   }
   <div class="table-scroll count-scroll">
@@ -157,7 +157,7 @@
         </tr>
         } @empty {
         <tr>
-          <td colspan="8" class="muted">{{ state.typeItems.length ? '找不到符合的原料。' : (state.type ? '這個盤點類型沒有原料。' :
+          <td colspan="8" class="muted">{{ state.typeItems.length ? '找不到符合的原料。' : (state.type ? '此盤點類型未包含原料。' :
             '請先選擇盤點類型。') }}</td>
         </tr>
         }
@@ -181,7 +181,7 @@
       <button class="button secondary" (click)="state.loadHistory()" [disabled]="state.historyLoading">查詢</button>
     </div>
   </div>
-  <p class="hint">一次最多查 31 天。</p>
+  <p class="hint">單次查詢最多 31 天。</p>
   @if (state.historyError) { <p class="alert error" role="alert">{{ state.historyError }}</p> }
   @for (g of state.groups; track g.requestId) {
   @let approval = state.approvalStatus(g.note);
@@ -239,18 +239,18 @@
     }
   </article>
   } @empty {
-  @if (!state.historyLoading) { <p class="muted">這段期間沒有盤點紀錄。</p> }
+  @if (!state.historyLoading) { <p class="muted">此期間無盤點紀錄。</p> }
   }
 </section>
 }
 }
 
 @if (state.confirmOpen) {
-<app-modal title="確認盤點內容" subtitle="送出後會記錄在你的名下" [busy]="ui.busy" (dismissed)="state.closeConfirm()">
+<app-modal title="確認盤點內容" subtitle="送出後將登記於您的名下" [busy]="ui.busy" (dismissed)="state.closeConfirm()">
   <div class="modal-body">
     @if (state.confirmError) { <p class="alert error" role="alert">{{ state.confirmError }}</p> }
     <p>「{{ state.type?.name }}」共 {{ state.countedCount }} 項原料。@if (state.typeItems.length > state.countedCount) { 其餘 {{
-      state.typeItems.length - state.countedCount }} 項沒填，不會記錄。 }</p>
+      state.typeItems.length - state.countedCount }} 項未填寫，將不予記錄。 }</p>
     <ul class="confirm-list">
       @for (line of state.lines; track line.item.inventoryId) {
       <li><span>{{ line.item.name }}</span><span>{{ q(line.counted, line.item) }}</span>
@@ -260,11 +260,11 @@
       }
     </ul>
     @if (state.note.trim()) { <p class="muted">備註：{{ state.note.trim() }}</p> }
-    @if (state.packOnly) { <p class="hint">只填箱數：零頭不計，帳面會改成「箱數 × 每箱數量」。</p> }
+    @if (state.packOnly) { <p class="hint">僅填箱數：零頭不計，帳面將更新為「箱數 × 每箱數量」。</p> }
     @if (state.isManager) {
       <p class="hint">以店長身分確認送出：帳面庫存將即時更新為實點數量。</p>
     } @else {
-      <p class="hint">員工盤點回報：送出後標記為「待店長審核」，不會直接改動帳面庫存。店長審核時會補上「實點－盤點當時帳面」的差額，盤點之後的取料、收貨照樣算。</p>
+      <p class="hint">員工盤點回報：送出後標記為「待店長審核」，不會直接變更帳面庫存。店長審核時將補上「實點－盤點當時帳面」之差額，盤點後的取料及收貨仍照常計算。</p>
     }
   </div>
   <div class="modal-footer"><button class="button secondary" (click)="state.closeConfirm()"
@@ -277,7 +277,7 @@
 
 <!-- 盤點類型管理：只有店長、總部看得到（後端也只允許店長、總部新增／修改） -->
 @if (state.manageOpen) {
-<app-modal title="盤點類型" subtitle="設定要盤哪些原料與輸入方式" [busy]="ui.busy" (dismissed)="state.closeManage()">
+<app-modal title="盤點類型" subtitle="設定盤點原料範圍與輸入方式" [busy]="ui.busy" (dismissed)="state.closeManage()">
   <div class="modal-body">
     @if (state.typeError) { <p class="alert error" role="alert">{{ state.typeError }}</p> }
     @if (state.typeForm; as f) {
@@ -293,9 +293,9 @@
             [(ngModel)]="f.inputMode"><span><strong>箱數＋零散</strong><small>逐一清點，可填零頭</small></span></label>
       </fieldset>
       <fieldset class="choices" [disabled]="ui.busy">
-        <legend>要盤的原料</legend>
+        <legend>盤點原料</legend>
         <label><input type="checkbox" name="allItems"
-            [(ngModel)]="f.allItems"><span><strong>所有原料</strong><small>之後新增的原料也會自動包含</small></span></label>
+            [(ngModel)]="f.allItems"><span><strong>所有原料</strong><small>日後新增的原料將自動納入</small></span></label>
         @if (!f.allItems) {
         <div class="item-checks">
           @for (item of state.items; track item.inventoryId) {
@@ -309,7 +309,7 @@
       </fieldset>
       @if (f.typeId !== null) {
       <label class="confirmation"><input type="checkbox" name="active" [(ngModel)]="f.active"
-          [disabled]="ui.busy"><span>啟用（取消勾選即停用；停用後不能再用來盤點，舊紀錄不受影響）</span></label>
+          [disabled]="ui.busy"><span>啟用（取消勾選即停用；停用後將無法用於盤點，既有紀錄不受影響）</span></label>
       }
       <div class="form-actions"><button type="button" class="button secondary" (click)="state.typeForm = null"
           [disabled]="ui.busy">返回清單</button>
@@ -324,7 +324,7 @@
           <small>{{ modeLabel(t.inputMode) }} · {{ t.allItems ? '所有原料' : t.itemIds.length + ' 項原料' }}</small></span>
         <button type="button" class="text-button" (click)="state.editType(t)" [disabled]="ui.busy">編輯</button>
       </li>
-      } @empty { <li class="muted">還沒有盤點類型。</li> }
+      } @empty { <li class="muted">尚無盤點類型。</li> }
     </ul>
     }
   </div>
@@ -339,11 +339,11 @@
 
 <!-- 帳面異動紀錄（店長）：取料、取料作廢、進貨收貨、盤點校正，新的在前 -->
 @if (state.movementItem; as item) {
-<app-modal [title]="item.name + ' 帳面異動'" subtitle="最近 31 天，新的在前" [wide]="true" (dismissed)="state.closeMovements()">
+<app-modal [title]="item.name + ' 帳面異動'" subtitle="最近 31 天，依時間由新至舊排列" [wide]="true" (dismissed)="state.closeMovements()">
   <div class="modal-body movement-body">
     @if (state.movementsLoading) { <p class="muted">讀取中…</p> }
     @else if (state.movementError) { <p class="alert error" role="alert">{{ state.movementError }}</p> }
-    @else if (!state.movements.length) { <p class="muted">最近 31 天沒有帳面異動。</p> }
+    @else if (!state.movements.length) { <p class="muted">最近 31 天無帳面異動。</p> }
     @else {
     <div class="table-scroll">
       <table class="movement-table">

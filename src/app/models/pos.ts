@@ -61,7 +61,15 @@ export function groupToppings(ids: readonly number[]): { id: number; qty: number
   return groups;
 }
 /** 客製選項（041）：不用錢、沒有衝突規則的選項，例如加酸、少料、加梅子。max_qty＝一杯最多幾份（預設 1）。 */
-export interface CustomOption { option_id: number; name: string; max_qty?: number; }
+/**
+ * 客製選項（041）。price_delta（075）：每份加減幾元（負數＝折扣，例如環保杯 −5）；
+ * sizes：只有這些容量能選（逗號分隔，例如 'M,L'），空的＝都能選；option_group：同一組一杯只能選一個。
+ */
+export interface CustomOption { option_id: number; name: string; max_qty?: number; price_delta?: number; sizes?: string | null; option_group?: string | null; }
+/** 這個客製選項能不能用在這個容量。 */
+export function optionFitsSize(option: CustomOption, size: Size): boolean {
+  return !option.sizes || option.sizes.split(',').includes(size);
+}
 /** options 是 041 起才有，舊後端沒有就當空的。 */
 export interface Menu { products: Product[]; unavailableProducts?: Product[]; toppings: Topping[]; options?: CustomOption[]; }
 export interface Rule {
@@ -98,13 +106,6 @@ export interface OrderSummary { order_id: number; order_no: string; business_dat
   pickup_no?: number | null; }
 /** 取餐號顯示成三位數（7 → 007）；沒有號碼回傳空字串。 */
 export function pickupLabel(no: number | null | undefined): string { return no == null ? '' : String(no).padStart(3, '0'); }
-/** 製作區畫面（071）的一張單：只有做飲料需要的資料，沒有金額。 */
-export interface BoardOrder {
-  order_id: number; pickup_no: number | null; source: Source; status: string; payment_status: 'UNPAID' | 'PAID';
-  note: string | null; created_at: string; updated_at: string;
-  items: { item_id: number; order_id: number; product_name: string; size: Size; temp_ice: TempIce; sugar: Sugar; qty: number; status: ItemStatus; note: string | null;
-    toppings: { topping_name: string; qty: number | null }[]; options: { option_name: string; qty: number }[] }[];
-}
 // 一筆明細可有 qty 杯；unit_price 是含加料單杯售價。material_cost 只有舊訂單有值（021 起飲品不計原料成本）。
 export interface OrderItem {
   product_id?: number | null;
@@ -115,7 +116,7 @@ export interface OrderItem {
   /** qty：同一種加料的份數（039，舊資料沒有這欄就是 1）；price_at_order 是一份的價格；free_qty：其中免費的份數（046）。 */
   toppings: { order_topping_id: number; topping_id: number; topping_name: string; qty?: number; free_qty?: number; price_at_order: number }[];
   /** 客製選項（041，舊訂單沒有）。 */
-  options?: { order_option_id: number; option_id: number; option_name: string; qty: number }[];
+  options?: { order_option_id: number; option_id: number; option_name: string; qty: number; price_at_order?: number }[];
 }
 export interface Order extends OrderSummary { received_cash: number | null; change_cash: number | null; note: string | null; items: OrderItem[];
   /** 模擬電子發票（072），新的在前；舊後端沒有這欄。 */

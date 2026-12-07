@@ -16,8 +16,12 @@ describe('發票輸入：手機條碼鍵盤（072）', () => {
     c.chooseCarrier(); fixture.detectChanges();
     await new Promise(r => setTimeout(r));
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('建議用掃描槍');
+    expect(el.textContent).toContain('建議使用掃描槍');
     expect(document.activeElement).toBe(el.querySelector('input.carrier-value'));
+    // 專用鍵盤按「鍵盤」才出現
+    expect(el.querySelector('.carrier-keys')).toBeNull();
+    (el.querySelector('.keys-toggle') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(el.querySelector('.carrier-keys')).not.toBeNull();
     for (const k of 'ABC12345') c.press(k);
     expect(c.draft.carrier).toBe('/ABC1234');
     c.backspace(); expect(c.draft.carrier).toBe('/ABC123');
@@ -35,7 +39,7 @@ describe('發票輸入：手機條碼鍵盤（072）', () => {
   it('格式檢查與送出格式', () => {
     expect(invoiceError({ ...emptyInvoice(), mode: 'carrier', carrier: '/ABC123' })).toContain('手機條碼');
     expect(invoiceError({ ...emptyInvoice(), mode: 'carrier', carrier: '/ABC1234' })).toBeNull();
-    expect(invoiceError({ ...emptyInvoice(), mode: 'donate', donateCode: '919', buyerBan: '12345678' })).toContain('不能捐贈');
+    expect(invoiceError({ ...emptyInvoice(), mode: 'donate', donateCode: '919', buyerBan: '12345678' })).toContain('不可捐贈');
     expect(toInvoiceInfo(emptyInvoice())).toBeUndefined();
     expect(toInvoiceInfo({ ...emptyInvoice(), mode: 'carrier', carrier: '/ABC1234', buyerBan: '12345678' })).toEqual({ buyerBan: '12345678', carrier: '/ABC1234' });
   });

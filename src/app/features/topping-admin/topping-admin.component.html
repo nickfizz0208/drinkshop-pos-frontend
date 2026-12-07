@@ -45,7 +45,83 @@
       }
     </ul>
   }
+
+  <!-- 客製選項（041、075）：加酸、少料這類不加價的，和環保杯 −5、回購瓶 −10 這類有價格差的 -->
+  <div class="card toolbar option-toolbar">
+    <div class="toolbar-head">
+      <p class="count">客製選項 {{ options.length }} 項 <small class="muted">環保杯、回購瓶等折扣亦於此設定</small></p>
+      <button type="button" class="button primary small" (click)="openOption(null)">＋ 新增客製</button>
+    </div>
+  </div>
+  @if (optionError) { <div class="card error-box" role="alert"><p>{{ optionError }}</p>
+    <button type="button" class="button secondary small" (click)="loadOptions()">重試</button></div> }
+  <ul class="item-cards" aria-label="客製選項">
+    @for (o of options; track o.optionId) {
+      <li class="item-card" [class.off]="!o.active">
+        <button type="button" class="item-main" (click)="openOption(o)">
+          <span class="item-title">
+            <strong>{{ o.name }}</strong>
+            <span class="price">{{ optionPrice(o) }}</span>
+            <span class="pill" [attr.data-state]="o.active ? 'active' : 'archived'">{{ o.active ? '使用中' : '停用' }}</span>
+          </span>
+          <span class="item-body">適用：{{ optionSizesText(o) }}@if (o.group) { ・「{{ o.group }}」組僅可擇一 }</span>
+          <span class="item-meta">每杯最多 {{ o.maxQty }} 份</span>
+        </button>
+        <div class="item-actions">
+          <button type="button" class="button secondary small" [attr.aria-label]="'編輯 ' + o.name" (click)="openOption(o)">編輯</button>
+        </div>
+      </li>
+    }
+  </ul>
 </section>
+
+@if (optionFormOpen) {
+  <app-modal [closeOnBackdrop]="false" [title]="optionEditing ? '編輯 ' + optionEditing.name : '新增客製'" subtitle="客製選項" [busy]="optionSaving" (dismissed)="closeOption()">
+    <form class="modal-body" (ngSubmit)="saveOption()">
+      @if (optionFormError) { <div class="alert error" role="alert">{{ optionFormError }}</div> }
+      <fieldset [disabled]="optionSaving">
+        <div class="form-row">
+          <label class="field">名稱
+            <input name="optionName" [(ngModel)]="optionForm.name" maxlength="30" required placeholder="例如 環保杯">
+          </label>
+          <label class="field"><span class="label-line">價格差（元，每份） <small class="muted">折扣填負數，例如 -5；不加減填 0</small></span>
+            <input name="priceDelta" type="number" step="1" [(ngModel)]="optionForm.priceDelta" required>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">每杯份數上限
+            <select name="optionMax" [(ngModel)]="optionForm.maxQty">@for (n of maxQtyChoices; track n) { <option [ngValue]="n">{{ n }} 份</option> }</select>
+          </label>
+          <label class="field"><span class="label-line">群組 <small class="muted">同組選項每杯僅可擇一，例如「自備容器」</small></span>
+            <input name="optionGroup" [(ngModel)]="optionForm.group" maxlength="20" placeholder="不分組請留空">
+          </label>
+        </div>
+        <fieldset class="group-field">
+          <legend>適用容量 <small class="muted">皆不勾選＝適用所有容量</small></legend>
+          <div class="choice-options">
+            @for (c of sizeChoices; track c.key) {
+              <label [class.selected]="optionForm.sizes.includes(c.key)">
+                <input type="checkbox" [name]="'size-' + c.key" [checked]="optionForm.sizes.includes(c.key)" (change)="toggleOptionSize(c.key)"> {{ c.label }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="group-field">
+          <legend>狀態</legend>
+          <div class="choice-options" role="radiogroup" aria-label="狀態">
+            <label [class.selected]="optionForm.active"><input type="radio" name="optionActive" [checked]="optionForm.active" (change)="optionForm.active = true"> 使用中</label>
+            <label [class.selected]="!optionForm.active" class="archived"><input type="radio" name="optionActive" [checked]="!optionForm.active" (change)="optionForm.active = false"> 停用</label>
+          </div>
+        </fieldset>
+        <p class="muted small-copy">每杯售價＝飲品＋加料＋客製，最低以 0 元計。價格差調整僅影響日後新訂單。</p>
+      </fieldset>
+    </form>
+    <div class="modal-footer">
+      <button type="button" class="button secondary" (click)="closeOption()" [disabled]="optionSaving">取消</button>
+      <button type="button" class="button primary" (click)="saveOption()" [disabled]="optionSaving">{{ optionSaving ? '儲存中…' : (optionEditing ? '儲存' : '新增客製') }}</button>
+    </div>
+  </app-modal>
+}
 
 @if (formOpen) {
   <app-modal [closeOnBackdrop]="false" [title]="editing ? '編輯 ' + editing.name : '新增加料'" subtitle="加料主檔" [busy]="saving" (dismissed)="close()">
@@ -61,7 +137,7 @@
           </label>
         </div>
         <div class="form-row">
-          <label class="field"><span class="label-line">用料 <small class="muted">加一份扣哪個原料或半成品</small></span>
+          <label class="field"><span class="label-line">用料 <small class="muted">每份扣除之原料或半成品</small></span>
             <select name="material" [(ngModel)]="materialKey" required>
               <option value="" disabled>選擇原料或半成品</option>
               <optgroup label="半成品">
@@ -76,7 +152,7 @@
               </optgroup>
             </select>
           </label>
-          <label class="field"><span class="label-line">每份用量 <small class="muted">加一份扣多少用料</small></span>
+          <label class="field"><span class="label-line">每份用量 <small class="muted">每份扣除之用料數量</small></span>
             <span class="qty-line">
               <input name="materialQty" type="number" min="0.001" step="0.001" [(ngModel)]="form.materialQty" required placeholder="例如 0.3">
               <span class="unit" [title]="selectedUnitNote">{{ selectedUnit || '單位' }}@if (selectedUnitNote) {<small>（{{ selectedUnitNote }}）</small>}</span>
@@ -84,20 +160,20 @@
           </label>
         </div>
         <div class="form-row">
-          <label class="field"><span class="label-line">每杯最多幾份 <small class="muted">整杯加料加起來最多 5 份</small></span>
+          <label class="field"><span class="label-line">每杯份數上限 <small class="muted">每杯加料合計最多 5 份</small></span>
             <select name="maxQty" [(ngModel)]="form.maxQty">
               @for (n of maxQtyChoices; track n) { <option [ngValue]="n">{{ n }} 份</option> }
             </select>
           </label>
           @if (liquidByIce) {
-          <label class="field"><span class="label-line">每份扣液體（毫升） <small class="muted">從飲品的茶湯、鮮奶（冰量表）扣，0＝不扣</small></span>
+          <label class="field"><span class="label-line">每份扣液體（毫升） <small class="muted">自飲品的茶湯、鮮奶（冰量表）扣除，0＝不扣除</small></span>
             <input name="liquidDeduct" type="number" min="0" step="0.001" [(ngModel)]="form.liquidDeduct" placeholder="例如 100">
           </label>
           }
         </div>
         <label class="check-field">
           <input type="checkbox" name="free" [(ngModel)]="form.free"> 可組合飲品・首份免費
-          <small class="muted">點餐頁會排出「{{ form.name || '加料' }}＋飲品」的組合；奶茶、鮮奶分類的第一份不用錢。</small>
+          <small class="muted">點餐頁會排出「{{ form.name || '加料' }}＋飲品」之組合；奶茶、鮮奶分類首份免費。</small>
         </label>
         <fieldset class="group-field">
           <legend>狀態</legend>
@@ -110,11 +186,11 @@
             }
           </div>
           <small class="muted">
-            @if (stateOf(form) === 'active') { 每間店都可以用；要不要售完由各店在售完管理頁決定。 }
-            @else { 不用了：每間店都不能加，也不出現在售完管理頁。 }
+            @if (stateOf(form) === 'active') { 各分店皆可使用；是否售完由各分店於售完管理頁設定。 }
+            @else { 已停用：各分店皆無法加入，亦不顯示於售完管理頁。 }
           </small>
         </fieldset>
-        <p class="muted small-copy">哪些情況不能加這個加料（例如熱飲、和別的加料擇一），請到「衝突設定」頁設定。</p>
+        <p class="muted small-copy">不可加入此加料之情形（例如熱飲、與其他加料擇一），請至「衝突設定」頁設定。</p>
       </fieldset>
     </form>
     <div class="modal-footer">
