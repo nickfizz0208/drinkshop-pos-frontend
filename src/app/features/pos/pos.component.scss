@@ -1151,16 +1151,28 @@
 .checkout-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: start;
   gap: 24px;
   padding-block: 18px;
-  overflow-y: auto;
+  /* 固定大小＝現金結帳的大小：換成信用卡、LINE Pay（左邊沒有現金鍵盤）也不會縮小；畫面太矮時跟著畫面縮 */
+  height: min(500px, calc(100dvh - 210px));
+  /* 左右兩半各自捲動：右邊打開手機條碼、統編鍵盤變長時，左邊的現金鍵盤照樣整個看得到 */
+  overflow: hidden;
+  min-height: 0;
 
+  /* 有「送單內容已保留」提示時多一列在最上面 */
+  &:has(.checkout-wide) { grid-template-rows: auto minmax(0, 1fr); }
   .checkout-wide { grid-column: 1 / -1; margin: 0; }
+  .checkout-left, .checkout-right { max-height: 100%; overflow-y: auto; }
 
   @media (max-width: 760px) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     gap: 14px;
+    overflow-y: auto;
+    &:has(.checkout-wide) { grid-template-rows: none; }
+    .checkout-left, .checkout-right { max-height: none; overflow: visible; }
   }
 }
 
@@ -1174,7 +1186,7 @@
 }
 
 .checkout-left {
-  padding: 16px;
+  padding: 14px 16px;
   border: 1px solid var(--border-color);
   border-radius: 14px;
   background: var(--bg-card-sub);
@@ -1202,31 +1214,47 @@
 .checkout-footer { flex-wrap: wrap; }
 
 .checkout-summary {
-  display: grid;
-  gap: 2px;
-  padding-block: 4px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border-color);
   font-variant-numeric: tabular-nums;
 
-  strong { font-size: 34px; line-height: 1.15; }
+  strong { font-size: 30px; line-height: 1.15; }
 }
 
 .checkout-cash {
   display: grid;
   gap: 10px;
 
-  .field { margin: 0; }
-
   .cash-input-row {
     display: flex;
+    align-items: center;
     gap: 8px;
     min-width: 0;
+
+    label { flex: 0 0 auto; font-size: 14px; font-weight: 650; color: var(--text-muted); }
+  }
+
+  .cash-clear {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding-inline: 14px;
+    border: 1px solid var(--field-border);
+    border-radius: 10px;
+    background: var(--bg-input);
+    font-size: 14px;
+    font-weight: 600;
+    &:disabled { opacity: .45; }
   }
 
   .cash-input {
     flex: 1;
+    width: 100%;
     min-width: 0;
-    min-height: 52px;
+    min-height: 48px;
     font-size: 26px;
     font-weight: 700;
     text-align: right;
@@ -1236,22 +1264,6 @@
     -moz-appearance: textfield;
     &::-webkit-inner-spin-button,
     &::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  }
-
-  .pad-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: 0 0 auto;
-    min-height: 52px;
-    padding-inline: 14px;
-    border: 1px solid var(--field-border);
-    border-radius: 10px;
-    background: var(--bg-input);
-    color: var(--primary-accent);
-    font-weight: 650;
-
-    &.active { background: var(--primary-accent); border-color: var(--primary-accent); color: white; }
   }
 
   .change-line {
@@ -1267,5 +1279,18 @@
       font-size: 24px;
       font-variant-numeric: tabular-nums;
     }
+  }
+}
+
+/* 畫面比較矮（例如 1024×600）：結帳左半邊縮小間距與字級，整個不用捲動 */
+@media (max-height: 700px) {
+  .checkout-body { padding-block: 10px; gap: 16px; }
+  .checkout-left { padding: 10px 12px; gap: 8px; }
+  .checkout-summary { padding-bottom: 4px; strong { font-size: 24px; } }
+  .checkout-cash {
+    gap: 8px;
+    .cash-input { min-height: 42px; font-size: 22px; }
+    .cash-clear { min-height: 42px; }
+    .change-line { padding-top: 4px; strong { font-size: 20px; } }
   }
 }

@@ -300,8 +300,8 @@
 </app-modal>
 }
 }
-<!-- 結帳：現在付款或先接未付款單；前端金額只是預估，後端重新計價與檢查庫存。
-     左半邊：總額、實收現金（按「鍵盤」才出現現金鍵盤）、找零；右半邊：收款時間、付款方式、發票等細節。 -->
+<!-- 結帳：當場收款（預約單才是先接單、之後收款）；前端金額只是預估，後端重新計價與檢查庫存。
+     左半邊：總額、實收現金與現金鍵盤（直接顯示）、找零；右半邊：付款方式、發票等細節。 -->
 @if (state.checkoutOpen) {
 <app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" [wide]="true" class="checkout-modal" (dismissed)="state.checkoutOpen = false">
   <div class="modal-body checkout-body">
@@ -320,18 +320,15 @@
       <p class="alert warning">本次僅接單，尚未收款。後續請至訂單管理收款；取消時無須退款。</p>
       } @else if (state.payment === 'CASH') {
       <div class="checkout-cash">
-        <label class="field" for="checkout-received">實收現金</label>
         <div class="cash-input-row">
-          <!-- 不用上下微調：隱藏數字欄位的箭頭；平板不跳系統鍵盤（用旁邊的鍵盤按鈕），實體鍵盤照常能打 -->
+          <label for="checkout-received">實收</label>
+          <!-- 不用上下微調：隱藏數字欄位的箭頭；平板不跳系統鍵盤（用下面的現金鍵盤），實體鍵盤照常能打 -->
           <input id="checkout-received" class="cash-input" type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
-            inputmode="none" placeholder="實收金額" (wheel)="$any($event.target).blur()" [disabled]="ui.busy || !!state.pending">
-          <button type="button" class="pad-toggle" [class.active]="state.cashPadOpen" [attr.aria-pressed]="state.cashPadOpen"
-            [attr.aria-label]="state.cashPadOpen ? '收起現金鍵盤' : '打開現金鍵盤'" [disabled]="ui.busy || !!state.pending"
-            (click)="state.cashPadOpen = !state.cashPadOpen"><app-icon name="calculator" />{{ state.cashPadOpen ? '收起' : '鍵盤' }}</button>
+            inputmode="none" placeholder="0" (wheel)="$any($event.target).blur()" [disabled]="ui.busy || !!state.pending">
+          <button type="button" class="cash-clear" [disabled]="ui.busy || !!state.pending || state.received === null"
+            (click)="state.received = null">清除</button>
         </div>
-        @if (state.cashPadOpen) {
         <app-cash-pad [(value)]="state.received" [exact]="state.totalCents / 100" [disabled]="ui.busy || !!state.pending" />
-        }
         <div class="change-line">
           <span>預計找零</span><strong>{{ state.money(state.changeCents / 100) }}</strong>
         </div>
@@ -357,15 +354,8 @@
         @if (ui.modalError) { <p id="checkout-schedule-error" class="alert error" role="alert">{{ ui.modalError }}</p> }
       </fieldset>
       } @else {
-      <fieldset>
-        <legend>收款時間</legend>
-        <div class="choice-row">
-          <button [class.selected]="!state.unpaid" [attr.aria-pressed]="!state.unpaid"
-            [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = false">現在收款</button>
-          <button [class.selected]="state.unpaid" [attr.aria-pressed]="state.unpaid"
-            [disabled]="ui.busy || !!state.pending" (click)="state.unpaid = true; state.received = null">先接單，稍後收款</button>
-        </div>
-      </fieldset>
+      <!-- 結帳就是當場收款，不再問要不要稍後收款（要先接單、之後收款的請用「預約」）；
+           只有重試先前保留的未付款送單時 state.unpaid 才會是 true -->
       @if (!state.unpaid) {
       <fieldset>
         <legend>付款方式</legend>

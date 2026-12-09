@@ -68,6 +68,27 @@ describe('POS 工作台', () => {
     expect(pos.entries.map(e => e.name)).toEqual(['茉香綠茶', '經典紅茶']);   // 茶類沒有組合
   });
 
+  it('芝芝頁自動組出「芝芝＋飲品」：茶類、奶茶、鮮奶的 main 飲品各一張，照加料價收費；組合跟著主打設定浮動', () => {
+    const cheese = { topping_id: 11, name: '芝芝', price: 20, max_qty: 1, free: false };
+    const base = PREVIEW_MENU.products.filter(p => p.category !== '芝芝');
+    pos.menu = { ...PREVIEW_MENU,
+      products: base.map(p => [1, 3].includes(p.product_id) ? { ...p, main: true } : p),
+      toppings: [...PREVIEW_MENU.toppings, cheese] };
+    // 芝芝分類沒有自己的飲品，組得出組合就照樣顯示
+    expect(pos.categories).toContain('芝芝');
+    pos.category = '芝芝';
+    expect(pos.entries.map(e => e.name)).toEqual(['芝芝經典紅茶', '芝芝經典奶茶']);
+    pos.openEntry(pos.entries[1]);
+    expect(pos.product?.product_id).toBe(3);
+    expect(pos.selection.toppingIds).toEqual([11]);
+    expect(pos.selectedToppingsPrice).toBe(20);                 // 芝芝不是首份免費
+    // 主打拿掉：組合跟著少一張；芝芝停售：沒有組合，芝芝頁也不顯示
+    pos.menu = { ...pos.menu, products: pos.menu.products.map(p => p.product_id === 1 ? { ...p, main: false } : p) };
+    expect(pos.entries.map(e => e.name)).toEqual(['芝芝經典奶茶']);
+    pos.menu = { ...pos.menu, toppings: PREVIEW_MENU.toppings };
+    expect(pos.categories).not.toContain('芝芝');
+  });
+
   it('操作成功的提示幾秒後自動消失', () => {
     jasmine.clock().install();
     try {

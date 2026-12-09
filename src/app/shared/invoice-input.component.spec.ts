@@ -29,6 +29,22 @@ describe('發票輸入：手機條碼鍵盤（072）', () => {
     expect(c.draft.carrier).toBe('');
   });
 
+  it('沒有捐贈選項；統編也有按了才出現的數字鍵盤，只收數字、最多 8 碼；兩個鍵盤一次只開一個', async () => {
+    const fixture = await create();
+    const c = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('button')].some(b => b.textContent?.trim() === '捐贈')).toBeFalse();
+    expect(el.querySelector('.ban-keys')).toBeNull();
+    (el.querySelector('.ban-field .keys-toggle') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(el.querySelector('.ban-keys')).not.toBeNull();
+    for (const k of '123456789') c.pressBan(k);
+    expect(c.draft.buyerBan).toBe('12345678');
+    c.typedBan('12a-34 56'); expect(c.draft.buyerBan).toBe('123456');
+    c.chooseCarrier(); fixture.detectChanges();
+    c.toggleCarrierKeys(); expect(c.keysOpen).toBeTrue(); expect(c.banKeysOpen).toBeFalse();
+    c.toggleBanKeys(); expect(c.banKeysOpen).toBeTrue(); expect(c.keysOpen).toBeFalse();
+  });
+
   it('掃描或打字：轉大寫、補 /、拿掉空白與多餘的 /', async () => {
     const c = (await create()).componentInstance;
     c.typed('abc1234'); expect(c.draft.carrier).toBe('/ABC1234');

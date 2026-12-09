@@ -2,7 +2,7 @@ import { Component, ElementRef, Input, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { InvoiceInfo } from '../models/pos';
 
-/** 結帳畫面的發票選擇（072，模擬）：紙本、手機條碼、捐贈，另外可以打統編。 */
+/** 結帳畫面的發票選擇（072，模擬）：紙本、手機條碼，另外可以打統編（捐贈已拿掉；資料格式仍保留 donate 以相容舊資料）。 */
 export interface InvoiceDraft { mode: 'paper' | 'carrier' | 'donate'; buyerBan: string; carrier: string; donateCode: string; }
 export function emptyInvoice(): InvoiceDraft { return { mode: 'paper', buyerBan: '', carrier: '', donateCode: '' }; }
 
@@ -39,7 +39,6 @@ const CARRIER_LENGTH = 8;
   <div class="choice-row">
     <button type="button" [class.selected]="draft.mode === 'paper'" (click)="draft.mode = 'paper'">紙本</button>
     <button type="button" [class.selected]="draft.mode === 'carrier'" (click)="chooseCarrier()">手機條碼</button>
-    <button type="button" [class.selected]="draft.mode === 'donate'" (click)="draft.mode = 'donate'; draft.buyerBan = ''">捐贈</button>
   </div>
   @if (draft.mode === 'carrier') {
   <label class="field carrier-field">
@@ -50,7 +49,7 @@ const CARRIER_LENGTH = 8;
         [attr.maxlength]="carrierLength" inputmode="none" placeholder="/ABC1234" autocomplete="off" spellcheck="false">
       <button type="button" class="keys-toggle" [class.active]="keysOpen" [attr.aria-pressed]="keysOpen"
         [attr.aria-label]="keysOpen ? '收起手機條碼鍵盤' : '打開手機條碼鍵盤'" (mousedown)="$event.preventDefault()"
-        (click)="keysOpen = !keysOpen">{{ keysOpen ? '收起' : '鍵盤' }}</button>
+        (click)="toggleCarrierKeys()">{{ keysOpen ? '收起' : '鍵盤' }}</button>
     </span>
   </label>
   @if (keysOpen) {
@@ -69,10 +68,29 @@ const CARRIER_LENGTH = 8;
   </div>
   }
   }
-  @if (draft.mode === 'donate') {
-  <label class="field">捐贈碼<input name="invoiceDonate" [(ngModel)]="draft.donateCode" maxlength="7" inputmode="numeric" placeholder="例如 919" autocomplete="off"></label>
-  } @else {
-  <label class="field">買方統編 <small class="muted">（選填）</small><input name="invoiceBan" [(ngModel)]="draft.buyerBan" maxlength="8" inputmode="numeric" placeholder="8 位數字" autocomplete="off"></label>
+  <label class="field ban-field">
+    <span class="label-line">買方統編 <small class="muted">（選填）</small></span>
+    <span class="carrier-input-row">
+      <!-- 和手機條碼一樣：平板不跳系統鍵盤，按「鍵盤」才出現數字鍵；實體鍵盤照常能打 -->
+      <input name="invoiceBan" class="ban-value" [ngModel]="draft.buyerBan" (ngModelChange)="typedBan($event)" maxlength="8"
+        inputmode="none" placeholder="8 位數字" autocomplete="off">
+      <button type="button" class="keys-toggle" [class.active]="banKeysOpen" [attr.aria-pressed]="banKeysOpen"
+        [attr.aria-label]="banKeysOpen ? '收起統編鍵盤' : '打開統編鍵盤'" (mousedown)="$event.preventDefault()"
+        (click)="toggleBanKeys()">{{ banKeysOpen ? '收起' : '鍵盤' }}</button>
+    </span>
+  </label>
+  @if (banKeysOpen) {
+  <div class="carrier-keys ban-keys" role="group" aria-label="統編鍵盤">
+    <div class="carrier-row">
+      @for (key of digits; track key) {
+      <button type="button" (mousedown)="$event.preventDefault()" (click)="pressBan(key)" [disabled]="draft.buyerBan.length >= banLength">{{ key }}</button>
+      }
+    </div>
+    <div class="carrier-row">
+      <button type="button" class="wide" (mousedown)="$event.preventDefault()" (click)="draft.buyerBan = draft.buyerBan.slice(0, -1)" [disabled]="!draft.buyerBan">退格</button>
+      <button type="button" class="wide" (mousedown)="$event.preventDefault()" (click)="draft.buyerBan = ''" [disabled]="!draft.buyerBan">清除</button>
+    </div>
+  </div>
   }
 </fieldset>`,
   styles: [`
@@ -81,13 +99,14 @@ const CARRIER_LENGTH = 8;
 .carrier-field { margin-bottom: 8px; }
 .carrier-hint { color: var(--warning-color); font-weight: 600; }
 .carrier-input-row { display: flex; gap: 8px; min-width: 0; }
+.ban-value { flex: 1; min-width: 0; font-size: 18px; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
 .carrier-value { flex: 1; min-width: 0; font-size: 20px; letter-spacing: 2px; font-family: ui-monospace, 'Consolas', monospace; }
 .keys-toggle { flex: 0 0 auto; min-height: 44px; padding-inline: 14px; border: 1px solid var(--field-border); border-radius: 10px;
   background: var(--bg-input); color: var(--primary-accent); font-weight: 650; }
 .keys-toggle.active { background: var(--primary-accent); border-color: var(--primary-accent); color: white; }
-.carrier-keys { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.carrier-row { display: flex; gap: 6px; justify-content: center; }
-.carrier-row button { flex: 1 1 0; max-width: 52px; min-height: 42px; border: 1px solid #d5dfd0; border-radius: 8px; background: white;
+.carrier-keys { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.carrier-row { display: flex; gap: 4px; justify-content: center; }
+.carrier-row button { flex: 1 1 0; max-width: 52px; min-height: 38px; border: 1px solid #d5dfd0; border-radius: 8px; background: white;
   font-size: 16px; font-weight: 650; font-family: ui-monospace, 'Consolas', monospace; }
 .carrier-row button.wide { max-width: 120px; font-family: inherit; font-size: 14px; }
 .carrier-row button:active:not(:disabled) { background: #edf5e9; border-color: #548568; }
@@ -101,6 +120,10 @@ export class InvoiceInputComponent {
   readonly keys = CARRIER_KEYS;
   /** 手機條碼鍵盤：按「鍵盤」才出現（大多用掃描槍，不用一直佔畫面）。 */
   keysOpen = false;
+  /** 統編鍵盤：一樣按「鍵盤」才出現；兩個鍵盤一次只開一個。 */
+  banKeysOpen = false;
+  readonly digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  readonly banLength = 8;
   readonly carrierLength = CARRIER_LENGTH;
 
   /** 選手機條碼：游標直接跳到輸入框，接上掃描槍就能掃。 */
@@ -116,6 +139,14 @@ export class InvoiceInputComponent {
     // 輸入框顯示的值和整理後的不同時（例如被拿掉的字元），同步回去
     const input = this.carrierInput?.nativeElement;
     if (input && input.value !== this.draft.carrier) input.value = this.draft.carrier;
+  }
+  toggleCarrierKeys(): void { this.keysOpen = !this.keysOpen; if (this.keysOpen) this.banKeysOpen = false; }
+  toggleBanKeys(): void { this.banKeysOpen = !this.banKeysOpen; if (this.banKeysOpen) this.keysOpen = false; }
+  /** 統編：只留數字，最多 8 碼。 */
+  typedBan(value: string): void { this.draft.buyerBan = (value ?? '').replace(/\D/g, '').slice(0, this.banLength); }
+  pressBan(key: string): void {
+    if (this.draft.buyerBan.length >= this.banLength) return;
+    this.draft.buyerBan += key;
   }
   press(key: string): void {
     const current = this.draft.carrier || '/';

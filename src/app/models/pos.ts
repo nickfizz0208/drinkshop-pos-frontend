@@ -48,7 +48,14 @@ export function freeToppingId(product: Product, toppingIds: readonly number[], t
   if (!FREE_TOPPING_CATEGORIES.includes(product.category)) return null;
   return toppingIds.find(id => toppings.find(t => t.topping_id === id)?.free) ?? null;
 }
-/** 點餐頁飲品列表的一張卡：一杯飲品，或組合（main 飲品＋先加好一份 free 加料，046）。 */
+/**
+ * 芝芝組合：點餐頁的「芝芝」分類，自動從這幾個分類的 main（主打）飲品各組一張「芝芝＋飲品」，
+ * 點了就是那杯飲品先加好一份「芝芝」加料（照加料價收費，不是首份免費）。
+ * 組合是即時算的：總部改主打、飲品售完或封存、芝芝加料停售，芝芝頁就跟著變。
+ * 芝芝加料能賣時，就算芝芝分類沒有自己的飲品（例如手動建的都封存了），芝芝頁照樣顯示。
+ */
+export const CHEESE_COMBO = { category: '芝芝', toppingName: '芝芝', baseCategories: ['茶類', '奶茶', '鮮奶'] } as const;
+/** 點餐頁飲品列表的一張卡：一杯飲品，或組合（main 飲品＋先加好一份 free 加料，046；或芝芝組合）。 */
 export interface MenuEntry { key: string; product: Product; topping: Topping | null; name: string; }
 /** 這種加料一杯最多幾份。 */
 export function toppingMax(topping: Topping | undefined): number { return topping?.max_qty ?? 2; }

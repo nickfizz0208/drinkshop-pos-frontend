@@ -5,7 +5,7 @@ import { PosApiService, errorMessage } from '../../services/pos-api.service';
 import { CashierStateService } from './cashier-state.service';
 import { PREVIEW_MENU, PREVIEW_RULES } from '../../services/preview-menu';
 import { applyRules, initialSelection, tempIceLocks, toppingLimitRule, unitCents } from '../../services/menu-rules';
-import { CartLine, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel, isGoods, optionFitsSize } from '../../models/pos';
+import { CartLine, CHEESE_COMBO, CreateOrder, CustomOption, FREE_TOPPING_CATEGORIES, MAX_TOPPINGS_PER_CUP, MenuEntry, freeToppingId, groupToppings, toppingMax, Size, sizesOf, Menu, Order, PAYMENT_LABELS, Payment, Product, Rule, SIZE_LABELS, SOURCE_LABELS, SUGAR_LABELS, Sugar, TEMP_ICE_LABELS, TempIce, isHotOrWarm, cents, money, Delivery, DeliverySelection, Member, Source, distanceText, pickupLabel, isGoods, optionFitsSize } from '../../models/pos';
 import { HereMapService } from '../../services/here-map.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import { OrdersStateService } from '../orders/orders-state.service';
@@ -84,8 +84,6 @@ export class PosStateService {
   payment: Payment = 'CASH';
   unpaid = false;
   received: number | null = null;
-  /** 結帳視窗左半邊的現金鍵盤：按「鍵盤」按鈕才出現，每次開結帳都先收起來。 */
-  cashPadOpen = false;
   /** 結帳的發票選擇（072，模擬）。 */
   invoice: InvoiceDraft = emptyInvoice();
   /**
@@ -105,7 +103,20 @@ export class PosStateService {
 
   /** 菜單上的分類，照飲品第一次出現的順序；沒有「全部飲品」。 */
   private get menuProducts(): Product[] { return [...this.menu.products, ...(this.menu.unavailableProducts ?? [])]; }
-  get categories(): string[] { return [...new Set(this.menuProducts.map(p => p.category))]; }
+  get categories(): string[] {
+    const list = [...new Set(this.menuProducts.map(p => p.category))];
+    // 芝芝分類沒有自己的飲品、但組得出芝芝組合時，照樣顯示（放最後）
+    if (!list.includes(CHEESE_COMBO.category) && this.cheeseCombos.length) list.push(CHEESE_COMBO.category);
+    return list;
+  }
+  /** 芝芝組合：茶類、奶茶、鮮奶裡現在能賣的 main 飲品各一張（照分類順序、分類內照色系），芝芝加料停售就沒有。 */
+  get cheeseCombos(): MenuEntry[] {
+    const cheese = this.menu.toppings.find(t => t.name === CHEESE_COMBO.toppingName);
+    if (!cheese) return [];
+    const order = [...new Set(this.menuProducts.map(p => p.category))].filter(c => (CHEESE_COMBO.baseCategories as readonly string[]).includes(c));
+    return order.flatMap(category => sortByTone(this.menuProducts.filter(p => p.category === category && p.main && !p.availability && !isGoods(p))))
+      .map(p => ({ key: `${p.product_id}-${cheese.topping_id}`, product: p, topping: cheese, name: cheese.name + p.name }));
+  }
   /** 目前顯示的分類：選中的分類還在菜單上就用它，否則用第一個分類。 */
   get currentCategory(): string { return this.categories.includes(this.category) ? this.category : this.categories[0] ?? ''; }
   /** 目前分類的飲品，依色系排序（黃綠紅橙奶紫白，見 drink-cup 的 TONE_ORDER）。 */
@@ -116,13 +127,16 @@ export class PosStateService {
   /**
    * 飲品列表的卡片：這個分類的飲品；奶茶、鮮奶頁在每杯 main 飲品後面接著排出「{加料}{飲料}」的組合（046），
    * 每種 free 加料一張，顏色跟著 main 飲品。組合只是先幫你加好一份那個加料，規則照常鎖住不能選的。
+   * 芝芝頁另外接著排出芝芝組合（CHEESE_COMBO：茶類、奶茶、鮮奶的 main 飲品＋一份芝芝）。
    */
   get entries(): MenuEntry[] {
     const combos = FREE_TOPPING_CATEGORIES.includes(this.currentCategory) ? this.menu.toppings.filter(t => t.free) : [];
-    return this.products.flatMap(p => [
+    const entries = this.products.flatMap(p => [
       { key: `${p.product_id}`, product: p, topping: null, name: p.name },
       ...(p.main && !p.availability ? combos.map(t => ({ key: `${p.product_id}-${t.topping_id}`, product: p, topping: t, name: t.name + p.name })) : [])
     ]);
+    // 芝芝頁：芝芝分類自己的飲品後面，接著排出芝芝組合
+    return this.currentCategory === CHEESE_COMBO.category ? [...entries, ...this.cheeseCombos] : entries;
   }
   /** 杯數只算飲料；購物袋等商品（073）不算杯。 */
   get cups(): number { return this.cart.filter(line => !isGoods(line.product)).reduce((sum, line) => sum + line.qty, 0); }
@@ -322,7 +336,7 @@ export class PosStateService {
   openCheckout(): void {
     if (!this.cart.length || this.ui.busy) return;
     if (this.ui.preview) { this.ui.openLogin(); return; }
-    this.ui.modalError = ''; this.checkoutOpen = true; this.cashPadOpen = false;
+    this.ui.modalError = ''; this.checkoutOpen = true;
     this.scheduling = this.pendingReservationStamp !== null;
     this.scheduledDate = this.pendingReservationStamp?.slice(0, 10) ?? '';
     this.scheduledTime = this.pendingReservationStamp?.slice(11) ?? '';
