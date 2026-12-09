@@ -62,10 +62,6 @@
               class="topping-pill option-pill">{{ option.option_name }}@if (option.qty > 1) { ×{{ option.qty }} }</span> }@if (item.note) { <p>備註：{{ item.note }}</p> }<div
               class="detail-actions"><span class="status-tag" [attr.data-status]="item.status">{{ state.statuses[item.status]
                 }}</span>
-              @if (item.product_id && item.status !== 'CANCELLED' && item.status !== 'WASTED') {
-                <button type="button" class="button small secondary" [disabled]="ui.busy"
-                  (click)="openRecipe(item)">檢視配方</button>
-              }
               @if (state.canCancel(item)) { <button
                 class="text-button danger-text" [disabled]="ui.busy" (click)="state.openCancel(item)">取消</button> }@if
               (item.status === 'WASTED') { <button class="button small secondary" [disabled]="ui.busy"
@@ -92,59 +88,7 @@
         }
       </div> }
 
-@if (recipeItem; as item) {
-  <app-modal [title]="item.product_name" subtitle="標準配方" (dismissed)="closeRecipe()">
-    <div class="modal-body">
-      <p class="form-intro">
-        訂單：{{ state.sizes[item.size] }} / {{ state.sugars[item.sugar] }} /
-        {{ state.tempIces[item.temp_ice] }} / {{ item.qty }} 杯
-        @for (topping of item.toppings; track topping.order_topping_id) {
-          <span class="topping-pill">＋{{ topping.topping_name }}@if ((topping.qty ?? 1) > 1) { ×{{ topping.qty }} }@if (topping.free_qty) { <small>（首份免費）</small> }</span>
-        }
-        @for (option of item.options ?? []; track option.order_option_id) {
-          <span class="topping-pill option-pill">{{ option.option_name }}@if (option.qty > 1) { ×{{ option.qty }} }</span>
-        }
-        @if (item.note) { <br>備註：{{ item.note }} }
-      </p>
-      @if (recipe; as detail) {
-        <app-recipe-content [recipe]="detail" />
-      } @else if (recipeError) {
-        <p class="alert error" role="alert">{{ recipeError }}</p>
-        <button type="button" class="button secondary" (click)="openRecipe(item)">重試</button>
-      } @else {
-        <p role="status">正在載入配方…</p>
-      }
-    </div>
-  </app-modal>
-}
-
 <!-- 取消／棄單：記錄原因與實際退款；點餐不扣帳面庫存，取消也不回補；飲品不計原料成本。 -->
-@if (recipeItem; as item) {
-  <app-modal [title]="item.product_name" subtitle="標準配方" (dismissed)="closeRecipe()">
-    <div class="modal-body">
-      <p class="form-intro">
-        訂單：{{ state.sizes[item.size] }} / {{ state.sugars[item.sugar] }} /
-        {{ state.tempIces[item.temp_ice] }} / {{ item.qty }} 杯
-        @for (topping of item.toppings; track topping.order_topping_id) {
-          <span class="topping-pill">＋{{ topping.topping_name }}@if ((topping.qty ?? 1) > 1) { ×{{ topping.qty }} }@if (topping.free_qty) { <small>（首份免費）</small> }</span>
-        }
-        @for (option of item.options ?? []; track option.order_option_id) {
-          <span class="topping-pill option-pill">{{ option.option_name }}@if (option.qty > 1) { ×{{ option.qty }} }</span>
-        }
-        @if (item.note) { <br>備註：{{ item.note }} }
-      </p>
-      @if (recipe; as detail) {
-        <app-recipe-content [recipe]="detail" />
-      } @else if (recipeError) {
-        <p class="alert error" role="alert">{{ recipeError }}</p>
-        <button type="button" class="button secondary" (click)="openRecipe(item)">重試</button>
-      } @else {
-        <p role="status">正在載入配方…</p>
-      }
-    </div>
-  </app-modal>
-}
-
 @if (state.cancelTarget; as target) {
 <app-modal title="取消確認" subtitle="ORDER CANCELLATION" [busy]="ui.busy" (dismissed)="state.cancelTarget = null">
   <div class="modal-body">@if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }<p
@@ -199,25 +143,55 @@
 </app-modal>
 }
 
-<!-- 舊訂單補收款：記錄店員已收款的結果，不直接串金流。 -->
+<!-- 未收款訂單收款：和 POS 結帳同一個版面（左半邊金額與現金鍵盤、右半邊付款方式與發票）；
+     記錄店員已收款的結果，不直接串金流。 -->
 @if (state.collecting; as order) {
-<app-modal title="訂單收款" subtitle="PAYMENT" [busy]="ui.busy" (dismissed)="state.collecting = null">
-  <div class="modal-body">@if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }<div
-      class="checkout-summary"><span>訂單 #{{ order.order_id }} / 尚未收款</span><strong>{{ state.money(order.total) }}</strong>
-    </div>
-    <fieldset>
-      <legend>付款方式</legend>
-      <div class="choice-row">@for (method of state.paymentOptions; track method) { <button
-          [class.selected]="state.payment === method" [disabled]="ui.busy" (click)="state.payment = method; state.received = null">{{
-          state.payments[method] }}</button> }</div>
-    </fieldset>@if (state.payment === 'CASH') { <label class="field">實收現金<span class="numpad-field"><input #collectCash type="number" [(ngModel)]="state.received" min="0"
-        step="0.01" [disabled]="ui.busy"><app-numpad-button [for]="collectCash" label="實收現金" quickCash [exact]="order.total" /></span></label>
-    <p>預計找零 {{ state.money(state.collectionChange(state.received, order.total)) }}</p> }
-    @if (order.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy" /> }<p>請確認已收到款項；信用卡與 LINE Pay 由店員確認，系統僅記錄收款。</p>
+<app-modal title="結帳" subtitle="" [busy]="ui.busy" [subtitleHidden]="true" [wide]="true" class="checkout-modal" (dismissed)="state.collecting = null">
+  <div class="modal-body checkout-body">
+    <!-- 左半邊：金額 -->
+    <section class="checkout-left" aria-label="金額">
+      <div class="checkout-summary">
+        <span>訂單 #{{ order.order_id }}@if (order.pickup_no != null) { ・取餐 {{ pickupLabel(order.pickup_no) }} } / {{ state.sources[order.source] }}</span>
+        <strong>{{ state.money(order.total) }}</strong>
+      </div>
+      @if (state.payment === 'CASH') {
+      <div class="checkout-cash">
+        <div class="cash-input-row">
+          <label for="collect-received">實收</label>
+          <input id="collect-received" class="cash-input" type="number" [(ngModel)]="state.received" min="0" max="99999999.99" step="0.01"
+            inputmode="none" placeholder="0" (wheel)="$any($event.target).blur()" [disabled]="ui.busy">
+          <button type="button" class="cash-clear" [disabled]="ui.busy || state.received === null" (click)="state.received = null">清除</button>
+        </div>
+        <app-cash-pad [(value)]="state.received" [exact]="order.total" [disabled]="ui.busy" />
+        <div class="change-line">
+          <span>預計找零</span><strong>{{ state.money(state.collectionChange(state.received, order.total)) }}</strong>
+        </div>
+      </div>
+      } @else {
+      <p class="muted small-copy">{{ state.payments[state.payment] }}：由店員確認收款結果後再送出。</p>
+      }
+    </section>
+
+    <!-- 右半邊：付款方式、發票 -->
+    <section class="checkout-right" aria-label="結帳細節">
+      <fieldset>
+        <legend>付款方式</legend>
+        <div class="choice-row payments">
+          @for (method of state.paymentOptions; track method) {
+          <button [class.selected]="state.payment === method" [attr.aria-pressed]="state.payment === method"
+            [disabled]="ui.busy" (click)="state.payment = method; state.received = null">{{ state.payments[method] }}</button>
+          }
+        </div>
+      </fieldset>
+      @if (order.source !== 'UBER_EATS') { <app-invoice-input [draft]="state.invoice" [disabled]="ui.busy" /> }
+      <p class="muted small-copy">請先確認已收到款項，再完成結帳。</p>
+      @if (ui.modalError) { <p class="alert error" role="alert">{{ ui.modalError }}</p> }
+    </section>
   </div>
-  <div class="modal-footer"><button class="button secondary" [disabled]="ui.busy"
-      (click)="state.collecting = null">返回訂單</button><button class="button primary" [disabled]="ui.busy"
-      (click)="state.confirmCollect()">{{ ui.busy ? '確認中…' : '確認已收款' }}</button></div>
+  <div class="modal-footer checkout-footer">
+    <button class="button secondary" [disabled]="ui.busy" (click)="state.collecting = null">返回訂單</button>
+    <button class="button primary" [disabled]="ui.busy" (click)="state.confirmCollect()">{{ ui.busy ? '正在確認收款…' : '確認收款' }}</button>
+  </div>
 </app-modal>
 }
 

@@ -1,5 +1,5 @@
 // 店面管理
-:host { display: grid; gap: 16px; min-width: 0; max-width: 1100px; }
+:host { display: grid; gap: 16px; min-width: 0; }
 .card { background: var(--bg-card, #fff); border: 1px solid var(--border-color); border-radius: 16px; padding: 18px 20px; min-width: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
   h2 { margin: 0 0 4px; font-size: 1.05rem; } p { margin: 0; } }

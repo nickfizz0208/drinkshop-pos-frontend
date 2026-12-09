@@ -339,7 +339,7 @@
       <label class="field">實際清點現金
         <span class="numpad-field"><input #countedInput name="countedCash" type="number" min="0" step="1" inputmode="numeric" [(ngModel)]="countedCash" required
           [disabled]="ui.busy"><app-numpad-button [for]="countedInput" label="實際清點現金" /></span></label>
-      <label class="field">差異原因 <small>現金有差額時必填</small>
+      <label class="field">差異原因 <small>選填</small>
         <input name="diffReason" maxlength="255" [(ngModel)]="diffReason" placeholder="例如：找零錯誤"
           [disabled]="ui.busy"></label>
     </div>

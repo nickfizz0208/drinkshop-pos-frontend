@@ -430,36 +430,18 @@ describe('POS 工作台', () => {
     orders.openCancel(orders.selectedOrder.items[0]); orders.refundConfirmed = true;
     api.cancel.and.resolveTo({ ...ORDER, status: 'CANCELLED' });
   }
-  it('POS 從訂單品項讀取配方，保留客製條件與原訂單', async () => {
+  it('訂單明細不再顯示「檢視配方」按鈕', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     app = fixture.componentInstance;
     await signIn();
     await app.switchView('orders');
     prepareCancel();
     orders.cancelTarget = null;
-    const order = orders.selectedOrder!;
-    order.items[0].product_id = 1;
-    order.items[0].note = '加冰請確認';
-    api.recipe.and.resolveTo({
-      productId: 1, name: '紅茶', category: '茶類', recipeStatus: 'OK',
-      materials: [{ kind: 'INVENTORY', id: 1, name: '紅茶包', madeFrom: [], portions: 1 }],
-      steps: '先泡茶。', watermark: '', version: 'test'
-    });
+    orders.selectedOrder!.items[0].product_id = 1;
     fixture.detectChanges();
-    const button = [...fixture.nativeElement.querySelectorAll('.detail-actions button')]
-      .find((element: HTMLButtonElement) => element.textContent?.includes('檢視配方')) as HTMLButtonElement;
-    button.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(api.recipe).toHaveBeenCalledOnceWith(1);
-    const dialog = fixture.nativeElement.querySelector('dialog');
-    expect(dialog.textContent).toContain('5分糖');
-    expect(dialog.textContent).toContain('加冰請確認');
-    expect(dialog.textContent).toContain('1 份');
-    dialog.querySelector('button[aria-label="關閉視窗"]').click();
-    fixture.detectChanges();
-    expect(orders.selectedOrder).toBe(order);
-    expect(order.items[0].status).toBe('PENDING');
+    const buttons = [...fixture.nativeElement.querySelectorAll('.detail-actions button')] as HTMLButtonElement[];
+    expect(buttons.some(button => button.textContent?.includes('配方'))).toBeFalse();
+    expect(api.recipe).not.toHaveBeenCalled();
   });
   it('已製作品項不需店長帳號或 PIN，保留原因與退款確認', async () => {
     prepareCancel(); orders.selectedOrder!.items[0].status = 'MAKING';
@@ -472,29 +454,6 @@ describe('POS 工作台', () => {
     steps: '先泡茶。', watermark: '',
     materials: [{ kind: 'INVENTORY', id: 1, name: '紅茶包', madeFrom: [], portions: 1 }]
   };
-
-  it('POS 從待製作品項查看配方和訂單備註', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    app = fixture.componentInstance;
-    await signIn();
-    await app.switchView('orders');
-    prepareCancel();
-    orders.cancelTarget = null;
-    const item = orders.selectedOrder!.items[0];
-    item.product_id = 1;
-    item.note = '加冰請確認';
-    api.recipe.and.resolveTo(recipe);
-    fixture.detectChanges();
-    const buttons = fixture.nativeElement.querySelectorAll('.detail-actions button') as NodeListOf<HTMLButtonElement>;
-    [...buttons].find(button => button.textContent?.includes('檢視配方'))!.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(api.recipe).toHaveBeenCalledOnceWith(item.product_id);
-    const dialog = fixture.nativeElement.querySelector('dialog');
-    expect(dialog.textContent).toContain('加冰請確認');
-    expect(dialog.textContent).toContain('1 份');
-    expect(dialog.textContent).not.toContain('編輯配方');
-  });
 
   it('配方頁只限總部：店員、店長切不過去；總部以配方版本儲存材料份數', async () => {
     const fixture = TestBed.createComponent(AppComponent);

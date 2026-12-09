@@ -76,7 +76,7 @@
         <label class="field">實際清點現金<span class="numpad-field"><input #cashInput type="number" name="countedCash"
           [(ngModel)]="countedCash" required min="0" max="99999999.99" step="0.01" [disabled]="saving">
           <app-numpad-button [for]="cashInput" label="實際清點現金" /></span></label>
-        <label class="field">差異原因（有差額時必填）<input name="diffReason" [(ngModel)]="diffReason" maxlength="160" [disabled]="saving"></label>
+        <label class="field">差異原因（選填）<input name="diffReason" [(ngModel)]="diffReason" maxlength="160" [disabled]="saving"></label>
         <button class="button primary" type="submit" [disabled]="saving || countedCash === null">{{ saving ? '確認中…' : '確認清點' }}</button>
       </form>
       }
@@ -84,7 +84,7 @@
       <p>清點確認員工 {{ closedByName }}</p><p>{{ s.diffReason }}</p>
     }
     } @else {
-    <p>差額原因：{{ s.diffReason || '無差額' }}</p><p class="muted">關班員工 {{ closedByName }} / {{ s.closedAt?.replace('T', ' ')?.slice(0, 16) }}</p>
+    <p>差額原因：{{ s.diffReason || (differenceText === '金額相符' ? '無差額' : '未填寫') }}</p><p class="muted">關班員工 {{ closedByName }} / {{ s.closedAt?.replace('T', ' ')?.slice(0, 16) }}</p>
     }
     <p class="alert warning">已完成日結，此營業日無法接單、修改訂單或登記報廢。</p>
     } @else if (isManager) {
