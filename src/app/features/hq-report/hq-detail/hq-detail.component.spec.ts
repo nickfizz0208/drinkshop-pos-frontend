@@ -84,7 +84,7 @@ describe('總部報表細項：飲品、冷熱甜度（隔離 API）', () => {
     const fixture = await create('toppings');
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('50%');                  // 加料率 5 / 10 杯
-    expect(text).toContain('少收 $20');
+    expect(text).toContain('折讓 $20');
     const rows = fixture.nativeElement.querySelectorAll('.product-table tbody tr');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('紅茶拿鐵');

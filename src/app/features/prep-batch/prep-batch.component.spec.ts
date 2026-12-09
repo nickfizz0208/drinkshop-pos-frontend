@@ -51,7 +51,7 @@ describe('備料頁（隔離 API）', () => {
     expect(api.create).toHaveBeenCalledWith({ prepId: 1, qty: 3, madeBy: 31, note: '新茶葉' });
     expect(api.day).toHaveBeenCalledTimes(2);
     expect(c.qty).toBeNull(); expect(c.note).toBe('');
-    expect(ui.notice).toContain('小華 做了 紅茶 3 份');
+    expect(ui.notice).toContain('小華 製作 紅茶 3 份');
   });
 
   it('報廢：原因必填；POS 選處理的人', async () => {

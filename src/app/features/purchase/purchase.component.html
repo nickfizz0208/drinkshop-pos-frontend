@@ -1,5 +1,12 @@
-<!-- 店長的進貨頁（065）：申請、紀錄、取消、確認收貨 -->
+<!-- 店長的進貨頁（065、076）：申請、紀錄、取消、逐批確認收貨、品項進貨紀錄 -->
 <section class="hq-page">
+  <div class="status-chips view-tabs" role="tablist" aria-label="進貨頁面">
+    <button type="button" role="tab" class="chip" [class.selected]="view === 'requests'" [attr.aria-selected]="view === 'requests'" (click)="view = 'requests'">申請紀錄</button>
+    <button type="button" role="tab" class="chip" [class.selected]="view === 'history'" [attr.aria-selected]="view === 'history'" (click)="view = 'history'">品項進貨紀錄</button>
+  </div>
+
+  @if (view === 'history') { <app-purchase-history mode="store" /> }
+  @else {
   <div class="card">
     <div class="toolbar-head">
       <p class="count">進貨申請・共 {{ requests.length }} 張</p>
@@ -18,6 +25,7 @@
       }
     </div>
     @if (openStatus) { <p class="hint">尚未結案之申請不限日期，全數列出。</p> }
+    <p class="hint">總部可能分批出貨，每批到貨後請分別確認收貨。</p>
   </div>
 
   @if (error) { <div class="card error-box" role="alert"><p>{{ error }}</p><button class="button secondary small" (click)="load()">重試</button></div> }
@@ -25,18 +33,16 @@
   @else {
     <div class="request-list">
       @for (r of requests; track r.requestId) {
-        <app-purchase-card [r]="r">
+        <app-purchase-card [r]="r" [canReceive]="true" [busy]="busy" (receive)="openReceive(r, $event)">
           @if (r.status === 'PENDING') {
             <button type="button" class="button secondary small" (click)="cancel(r)" [disabled]="busy">取消申請</button>
           }
-          @if (r.status === 'SHIPPED') {
-            <button type="button" class="button primary small" (click)="openReceive(r)" [disabled]="busy">確認收貨</button>
-          }
         </app-purchase-card>
       } @empty {
-        <div class="card state-box">{{ status ? '沒有「' + labels[status] + '」的申請。' : '這段期間沒有進貨申請。' }}</div>
+        <div class="card state-box">{{ status ? '無「' + statusLabel + '」的申請。' : '此期間無進貨申請。' }}</div>
       }
     </div>
+  }
   }
 </section>
 
@@ -87,19 +93,20 @@
 </app-modal>
 }
 
-<!-- 確認收貨：每項實收數量（預設照核准數），實收數會加進帳面 -->
-@if (receiving; as r) {
-<app-modal title="確認收貨" [subtitle]="'進貨申請 #' + r.requestId" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="receiving = null">
+<!-- 確認一批收貨：每項實收數量（預設照這批出貨數），實收數會加進帳面 -->
+@if (receiving; as t) {
+<app-modal title="確認收貨" [subtitle]="'進貨申請 #' + t.request.requestId + '・第 ' + t.shipment.seq + ' 批'" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="receiving = null">
   <div class="modal-body">
-    <p class="hint">實收與核准數量不同時，請改為實際收到之數量，並於說明欄填寫原因。確認後實收數量將直接計入帳面庫存。</p>
+    <p class="hint">{{ t.shipment.shippedAt }}・{{ t.shipment.shippedByName }} 出貨@if (t.shipment.note) { ：{{ t.shipment.note }} }</p>
+    <p class="hint">實收與出貨數量不同時，請改為實際收到之數量，並於說明欄填寫原因。確認後實收數量將直接計入帳面庫存。</p>
     <table class="receive-table">
-      <thead><tr><th>原料</th><th class="num">核准</th><th>實收</th></tr></thead>
+      <thead><tr><th>原料</th><th class="num">本批出貨</th><th>實收</th></tr></thead>
       <tbody>
-        @for (l of r.lines; track l.lineId) {
+        @for (l of t.shipment.lines; track l.shipmentLineId) {
           <tr>
             <td>{{ l.name }}</td>
-            <td class="num">{{ show(l.approvedQty, l) }}</td>
-            <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="received[l.lineId]" [attr.aria-label]="l.name + ' 實收數量'"><span class="unit">{{ lineUnit(l) }}</span></span></td>
+            <td class="num">{{ show(l.shippedQty, l) }}</td>
+            <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="received[l.shipmentLineId]" [attr.aria-label]="l.name + ' 實收數量'"><span class="unit">{{ lineUnit(l) }}</span></span></td>
           </tr>
         }
       </tbody>

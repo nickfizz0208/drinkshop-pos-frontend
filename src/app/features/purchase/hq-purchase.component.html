@@ -1,19 +1,32 @@
-<!-- 總部進貨審核（065）：待處理、待出貨、已出貨、歷史紀錄 -->
+<!-- 總部進貨審核（065、076）：待處理、待出貨、待收貨（可依申請單／品項／分店看）、歷史紀錄、品項進貨紀錄 -->
 <section class="hq-page">
   <div class="card">
     <div class="status-chips" role="tablist" aria-label="進貨申請">
       <button type="button" role="tab" class="chip" [class.selected]="tab === 'PENDING'" [attr.aria-selected]="tab === 'PENDING'" (click)="selectTab('PENDING')" [disabled]="loading">
         待處理@if (counts.pending) { <span class="badge">{{ counts.pending }}</span> }</button>
-      <button type="button" role="tab" class="chip" [class.selected]="tab === 'APPROVED'" [attr.aria-selected]="tab === 'APPROVED'" (click)="selectTab('APPROVED')" [disabled]="loading">
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'TO_SHIP'" [attr.aria-selected]="tab === 'TO_SHIP'" (click)="selectTab('TO_SHIP')" [disabled]="loading">
         待出貨@if (counts.approved) { <span class="badge">{{ counts.approved }}</span> }</button>
-      <button type="button" role="tab" class="chip" [class.selected]="tab === 'SHIPPED'" [attr.aria-selected]="tab === 'SHIPPED'" (click)="selectTab('SHIPPED')" [disabled]="loading">
-        已出貨（待收貨）@if (counts.shipped) { <span class="count-text">{{ counts.shipped }}</span> }</button>
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'TO_RECEIVE'" [attr.aria-selected]="tab === 'TO_RECEIVE'" (click)="selectTab('TO_RECEIVE')" [disabled]="loading">
+        待收貨@if (counts.shipped) { <span class="count-text">{{ counts.shipped }}</span> }</button>
       <button type="button" role="tab" class="chip" [class.selected]="tab === 'HISTORY'" [attr.aria-selected]="tab === 'HISTORY'" (click)="selectTab('HISTORY')" [disabled]="loading">歷史紀錄</button>
+      <button type="button" role="tab" class="chip" [class.selected]="tab === 'ITEMS'" [attr.aria-selected]="tab === 'ITEMS'" (click)="selectTab('ITEMS')" [disabled]="loading">品項進貨紀錄</button>
     </div>
+    @if (tab !== 'ITEMS') {
     <div class="filters">
-      <select aria-label="分店" [(ngModel)]="storeId" (change)="load()" [disabled]="loading">
-        <option [ngValue]="null">全部分店</option>
-        @for (s of stores; track s.storeId) { <option [ngValue]="s.storeId">{{ s.name }}（{{ s.code }}）</option> }
+      @if (openTab) {
+        <div class="status-chips grouping" role="group" aria-label="檢視方式">
+          <button type="button" class="chip" [class.selected]="grouping === 'request'" [attr.aria-pressed]="grouping === 'request'" (click)="grouping = 'request'">依申請單</button>
+          <button type="button" class="chip" [class.selected]="grouping === 'item'" [attr.aria-pressed]="grouping === 'item'" (click)="grouping = 'item'">依品項</button>
+          <button type="button" class="chip" [class.selected]="grouping === 'store'" [attr.aria-pressed]="grouping === 'store'" (click)="grouping = 'store'">依分店</button>
+        </div>
+      }
+      <select aria-label="區域" [(ngModel)]="region" (ngModelChange)="selectRegion()" [disabled]="loading">
+        <option [ngValue]="null">全部區域</option>
+        @for (r of regions; track r) { <option [ngValue]="r">{{ r }}</option> }
+      </select>
+      <select aria-label="分店" [(ngModel)]="storeId" (ngModelChange)="tab === 'HISTORY' ? load() : null" [disabled]="loading">
+        <option [ngValue]="null">{{ region ? region + '全部分店' : '全部分店' }}</option>
+        @for (s of storeOptions; track s.storeId) { <option [ngValue]="s.storeId">{{ s.name }}（{{ s.code }}）</option> }
       </select>
       @if (tab === 'HISTORY') {
         <select aria-label="狀態" [(ngModel)]="historyStatus" (change)="load()" [disabled]="loading">
@@ -25,26 +38,108 @@
       }
       <button type="button" class="text-button" (click)="load()" [disabled]="loading">重新整理</button>
     </div>
+    }
     @if (tab === 'PENDING') { <p class="hint">依申請時間先後排列。核准時可調整數量（不出貨請填 0）；整張不予核准請點選「退回」並填寫原因。</p> }
+    @if (tab === 'TO_SHIP') { <p class="hint">可分批出貨，每次出貨會建立一張出貨單；剩餘數量不再出貨時，可於出貨視窗中結案。@if (grouping === 'item') { 依品項檢視時，可勾選多間分店一併出貨。 }</p> }
+    @if (tab === 'TO_RECEIVE') { <p class="hint">已出貨、尚待店長確認收貨的批次。</p> }
   </div>
 
+  @if (tab === 'ITEMS') { <app-purchase-history mode="hq" [stores]="stores" /> }
+  @else {
   @if (error) { <div class="card error-box" role="alert"><p>{{ error }}</p><button class="button secondary small" (click)="load()">重試</button></div> }
   @if (loading) { <div class="card state-box">載入中…</div> }
+  @else if (openTab && grouping === 'item') {
+    <!-- 依品項：同一項原料各分店的申請／待出貨／待收貨數量 -->
+    <div class="group-list">
+      @for (g of itemGroups; track g.inventoryId) {
+        <article class="card group-card">
+          <header class="group-head">
+            <div><strong>{{ g.name }}</strong><small>{{ g.category }}</small></div>
+            <span class="group-total">{{ tab === 'PENDING' ? '申請合計' : tab === 'TO_SHIP' ? '待出貨合計' : '待收貨合計' }} <b>{{ show(g.total, g) }}</b>・{{ g.rows.length }} 張申請單</span>
+            @if (tab === 'TO_SHIP') { <button type="button" class="text-button" (click)="toggleGroup(g)" [disabled]="busy">{{ allPicked(g) ? '取消全選' : '全選此品項' }}</button> }
+          </header>
+          <table class="group-table">
+            <thead><tr>
+              @if (tab === 'TO_SHIP') { <th class="pick"><span class="sr-only">勾選</span></th> }
+              <th>分店</th><th>申請單</th><th class="num">{{ tab === 'PENDING' ? '申請' : tab === 'TO_SHIP' ? '剩餘未出貨' : '已出貨待收' }}</th>
+              @if (tab === 'TO_SHIP') { <th>本次出貨</th> }
+              @if (tab === 'TO_RECEIVE') { <th>批次</th> }
+              @if (tab === 'PENDING') { <th><span class="sr-only">操作</span></th> }
+            </tr></thead>
+            <tbody>
+              @for (row of g.rows; track row.key) {
+                <tr [class.picked]="picked.has(row.key)">
+                  @if (tab === 'TO_SHIP') {
+                    <td class="pick"><input type="checkbox" [checked]="picked.has(row.key)" (change)="togglePick(row)" [disabled]="busy" [attr.aria-label]="'勾選 ' + row.request.storeName + ' ' + g.name"></td>
+                  }
+                  <td>{{ row.request.storeName }}<small>{{ row.request.storeCode }}・{{ row.request.storeRegion }}</small></td>
+                  <td>#{{ row.request.requestId }}<small>{{ row.request.requestedAt }}</small></td>
+                  <td class="num">{{ show(row.qty, g) }}</td>
+                  @if (tab === 'TO_SHIP') {
+                    <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="pickQty[row.key]" [disabled]="busy || !picked.has(row.key)"
+                      [attr.aria-label]="row.request.storeName + ' ' + g.name + ' 本次出貨數量'"><span class="unit">{{ lineUnit(g) }}</span></span></td>
+                  }
+                  @if (tab === 'TO_RECEIVE') { <td class="muted-cell">{{ shipmentText(row.shipments) }}</td> }
+                  @if (tab === 'PENDING') {
+                    <td class="num"><button type="button" class="button secondary small" (click)="openReview(row.request)" [disabled]="busy">核准／退回</button></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </article>
+      } @empty {
+        <div class="card state-box">目前無資料。</div>
+      }
+    </div>
+    @if (tab === 'TO_SHIP' && picked.size) {
+      <div class="action-bar" role="region" aria-label="一併出貨">
+        <span>已勾選 <strong>{{ pickedRows.length }}</strong> 項・{{ pickedStores }} 間分店</span>
+        <button type="button" class="button secondary" (click)="picked.clear()" [disabled]="busy">清除</button>
+        <button type="button" class="button primary" (click)="openBatch()" [disabled]="busy">出貨所選項目</button>
+      </div>
+    }
+  }
+  @else if (openTab && grouping === 'store') {
+    <!-- 依分店：每間分店底下列出它的申請單 -->
+    <div class="group-list">
+      @for (g of storeGroups; track g.storeId) {
+        <section class="store-group">
+          <h3 class="store-title">{{ g.storeName }}<small>{{ g.storeCode }}・{{ g.region }}・{{ g.requests.length }} 張</small></h3>
+          <div class="request-list">
+            @for (r of g.requests; track r.requestId) {
+              <app-purchase-card [r]="r">
+                @if (r.status === 'PENDING') {
+                  <button type="button" class="button primary small" (click)="openReview(r)" [disabled]="busy">核准／退回</button>
+                }
+                @if (tab === 'TO_SHIP' && (r.status === 'APPROVED' || r.status === 'PARTIAL')) {
+                  <button type="button" class="button primary small" (click)="openShip(r)" [disabled]="busy">出貨／結案</button>
+                }
+              </app-purchase-card>
+            }
+          </div>
+        </section>
+      } @empty {
+        <div class="card state-box">目前無資料。</div>
+      }
+    </div>
+  }
   @else {
     <div class="request-list">
-      @for (r of requests; track r.requestId) {
+      @for (r of visible; track r.requestId) {
         <app-purchase-card [r]="r" [showStore]="true">
           @if (r.status === 'PENDING') {
             <button type="button" class="button primary small" (click)="openReview(r)" [disabled]="busy">核准／退回</button>
           }
-          @if (r.status === 'APPROVED') {
-            <button type="button" class="button primary small" (click)="ship(r)" [disabled]="busy">標記已出貨</button>
+          @if (r.status === 'APPROVED' || r.status === 'PARTIAL') {
+            <button type="button" class="button primary small" (click)="openShip(r)" [disabled]="busy">出貨／結案</button>
           }
         </app-purchase-card>
       } @empty {
-        <div class="card state-box">{{ tab === 'HISTORY' ? '這段期間沒有進貨申請。' : '目前無資料。' }}</div>
+        <div class="card state-box">{{ tab === 'HISTORY' ? '此期間無進貨申請。' : '目前無資料。' }}</div>
       }
     </div>
+  }
   }
 </section>
 
@@ -83,6 +178,78 @@
       <button type="button" class="button secondary" (click)="rejecting = false; reviewError = ''" [disabled]="busy">返回</button>
       <button type="button" class="button danger" (click)="reject()" [disabled]="busy">{{ busy ? '處理中…' : '確定退回' }}</button>
     }
+  </div>
+</app-modal>
+}
+
+<!-- 出一批貨（每項這次出多少，預設剩下的全部）或結案剩下的量 -->
+@if (shipping; as r) {
+<app-modal title="出貨" [subtitle]="'#' + r.requestId + '・' + r.storeName" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="shipping = null">
+  <div class="modal-body">
+    @if (r.shipments.length) { <p class="hint">已出貨 {{ r.shipments.length }} 批，本次為第 {{ r.shipments.length + 1 }} 批。</p> }
+    <table class="receive-table">
+      <thead><tr><th>原料</th><th class="num">核准</th><th class="num">已出貨</th><th class="num">剩餘</th>@if (!closing) { <th>本次出貨</th> }</tr></thead>
+      <tbody>
+        @for (l of shippableLines; track l.lineId) {
+          <tr>
+            <td>{{ l.name }}</td>
+            <td class="num">{{ show(l.approvedQty, l) }}</td>
+            <td class="num">{{ show(l.shippedQty ?? 0, l) }}</td>
+            <td class="num">{{ show(l.remainingQty, l) }}</td>
+            @if (!closing) {
+              <td><span class="qty-input"><input type="number" min="0" step="1" [(ngModel)]="shipQty[l.lineId]" [attr.aria-label]="l.name + ' 本次出貨數量'"><span class="unit">{{ lineUnit(l) }}</span></span></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (!closing) {
+      <p class="hint">本次不出貨的品項請填 0 或留空；剩餘數量可於下次再出貨。</p>
+      <label class="field">出貨說明（選填，店長可檢視）<input maxlength="200" [(ngModel)]="shipNote" placeholder="例如：週二物流車"></label>
+    } @else {
+      <p class="alert warning">結案後，上列剩餘數量將不再出貨；已出貨的批次仍由店長確認收貨。</p>
+      <label class="field">結案原因（必填，店長可檢視）<input maxlength="200" [(ngModel)]="closeReason" placeholder="例如：紅茶包缺貨，本次不再補出"></label>
+    }
+    @if (shipError) { <p class="alert error" role="alert">{{ shipError }}</p> }
+  </div>
+  <div class="modal-footer">
+    @if (!closing) {
+      <button type="button" class="button danger-outline" (click)="closing = true; shipError = ''" [disabled]="busy">結案剩餘…</button>
+      <span class="spacer"></span>
+      <button type="button" class="button secondary" (click)="shipping = null" [disabled]="busy">取消</button>
+      <button type="button" class="button primary" (click)="ship()" [disabled]="busy">{{ busy ? '處理中…' : '確認出貨' }}</button>
+    } @else {
+      <button type="button" class="button secondary" (click)="closing = false; shipError = ''" [disabled]="busy">返回</button>
+      <button type="button" class="button danger" (click)="close()" [disabled]="busy">{{ busy ? '處理中…' : '確定結案' }}</button>
+    }
+  </div>
+</app-modal>
+}
+
+<!-- 依品項一併出貨：確認清單 -->
+@if (batchOpen) {
+<app-modal title="一併出貨" [subtitle]="pickedRows.length + ' 項・' + pickedStores + ' 間分店'" [closeOnBackdrop]="false" [busy]="busy" (dismissed)="batchOpen = false">
+  <div class="modal-body">
+    <p class="hint">每張申請單將各建立一張出貨單。</p>
+    <table class="receive-table">
+      <thead><tr><th>分店</th><th>原料</th><th class="num">本次出貨</th><th class="num">剩餘</th></tr></thead>
+      <tbody>
+        @for (row of pickedRows; track row.key) {
+          <tr>
+            <td>{{ row.request.storeName }}<small> #{{ row.request.requestId }}</small></td>
+            <td>{{ row.line.name }}</td>
+            <td class="num">{{ pickQty[row.key] ?? '—' }} {{ lineUnit(row.line) }}</td>
+            <td class="num">{{ show(row.qty, row.line) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <label class="field">出貨說明（選填，店長可檢視）<input maxlength="200" [(ngModel)]="batchNote" placeholder="例如：週二物流車"></label>
+    @if (batchError) { <p class="alert error" role="alert">{{ batchError }}</p> }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button secondary" (click)="batchOpen = false" [disabled]="busy">返回</button>
+    <button type="button" class="button primary" (click)="confirmBatch()" [disabled]="busy">{{ busy ? '處理中…' : '確認出貨' }}</button>
   </div>
 </app-modal>
 }

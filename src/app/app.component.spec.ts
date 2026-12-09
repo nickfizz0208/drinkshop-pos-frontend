@@ -302,7 +302,7 @@ describe('POS 工作台', () => {
     expect(pos.selectedToppingsPrice).toBe(30); expect(pos.selectedUnitCents).toBe(5500);   // 中杯 25 ＋ 珍珠 10×2 ＋ 茶凍 10
     expect(pos.toppingsText(pos.selection.toppingIds)).toBe('珍珠×2、茶凍');
     expect(pos.addedToppings).toEqual([{ id: 1, name: '珍珠', qty: 2, price: 20 }, { id: 2, name: '茶凍', qty: 1, price: 10 }]);
-    expect(pos.toppingReason(1)).toContain('最多加 2 份');
+    expect(pos.toppingReason(1)).toContain('最多可加 2 份');
     pos.addTopping(1); expect(pos.toppingCount(1)).toBe(2);
     pos.removeTopping(1); expect(pos.selection.toppingIds).toEqual([1, 2]);
   });
@@ -320,7 +320,7 @@ describe('POS 工作台', () => {
   it('每種加料的上限照資料庫 max_qty，一杯最多 5 份', () => {
     pos.menu = { ...PREVIEW_MENU, toppings: [{ topping_id: 1, name: '珍珠', price: 10, max_qty: 5 }, { topping_id: 2, name: '茶凍', price: 10, max_qty: 1 }] };
     pos.openProduct(PREVIEW_MENU.products[0]);
-    pos.addTopping(2); expect(pos.toppingReason(2)).toContain('最多加 1 份');
+    pos.addTopping(2); expect(pos.toppingReason(2)).toContain('最多可加 1 份');
     for (let i = 0; i < 6; i++) pos.addTopping(1);
     expect(pos.selection.toppingIds.length).toBe(5); expect(pos.toppingCount(1)).toBe(4);
     expect(pos.toppingReason(1)).toContain('每杯最多可加 5 份');

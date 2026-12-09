@@ -5,25 +5,29 @@ import { errorMessage } from '../../services/pos-api.service';
 import { PurchaseApiService } from '../../services/purchase-api.service';
 import { UiStateService } from '../../shared/ui-state.service';
 import {
-  PURCHASE_STATUS_LABELS, PurchaseItem, PurchaseLine, PurchaseRequest, PurchaseStatus,
+  PURCHASE_STATUS_LABELS, PurchaseFilter, PurchaseItem, PurchaseRequest, PurchaseShipment, PurchaseShipmentLine,
   inputUnit, purchaseQty, toBaseQty, toInputQty, usesPack
 } from '../../models/purchase';
 import { PurchaseCardComponent } from './purchase-card.component';
+import { PurchaseHistoryComponent } from './purchase-history.component';
 import { WarehouseHandoffService } from '../warehouse/warehouse-handoff.service';
 
-/** 狀態篩選：null＝全部。 */
-const FILTERS: { status: PurchaseStatus | null; label: string }[] = [
-  { status: null, label: '全部' }, { status: 'PENDING', label: '待總部處理' }, { status: 'APPROVED', label: '待出貨' },
-  { status: 'SHIPPED', label: '待收貨' }, { status: 'RECEIVED', label: '已收貨' }, { status: 'REJECTED', label: '退回' }, { status: 'CANCELLED', label: '已取消' }
+/** 狀態篩選：null＝全部。待出貨含部分出貨；待收貨＝有任何一批還沒收貨。 */
+const FILTERS: { status: PurchaseFilter | null; label: string }[] = [
+  { status: null, label: '全部' }, { status: 'PENDING', label: '待總部處理' }, { status: 'TO_SHIP', label: '待出貨' },
+  { status: 'TO_RECEIVE', label: '待收貨' }, { status: 'RECEIVED', label: '已收貨' }, { status: 'REJECTED', label: '退回' },
+  { status: 'CANCELLED', label: '已取消' }, { status: 'CLOSED', label: '已結案' }
 ];
+/** 這幾種是還沒結束的，不限日期全部列出。 */
+const OPEN_FILTERS: (PurchaseFilter | null)[] = ['PENDING', 'TO_SHIP', 'TO_RECEIVE'];
 
 /**
- * 店長的進貨頁（065）：新增進貨申請、看自己店的申請紀錄、取消還沒處理的、確認收貨。
- * 有包裝單位的原料用「幾箱」申請（送出時換成基本單位）。確認收貨時實收數會加進這間店的帳面（068）。
+ * 店長的進貨頁（065、076）：新增進貨申請、看自己店的申請紀錄、取消還沒處理的、逐批確認收貨，以及品項進貨紀錄。
+ * 有包裝單位的原料用「幾箱」申請（送出時換成基本單位）。每批確認收貨時實收數會加進這間店的帳面（068）。
  */
 @Component({
   selector: 'app-purchase',
-  imports: [FormsModule, ModalComponent, PurchaseCardComponent],
+  imports: [FormsModule, ModalComponent, PurchaseCardComponent, PurchaseHistoryComponent],
   templateUrl: './purchase.component.html',
   styleUrl: './purchase.component.scss'
 })
@@ -34,8 +38,10 @@ export class PurchaseComponent implements OnInit {
   readonly filters = FILTERS;
   readonly labels = PURCHASE_STATUS_LABELS;
 
+  /** requests：申請紀錄；history：品項進貨紀錄。 */
+  view: 'requests' | 'history' = 'requests';
   requests: PurchaseRequest[] = [];
-  status: PurchaseStatus | null = null;
+  status: PurchaseFilter | null = null;
   from = '';
   to = '';
   loading = false;
@@ -53,8 +59,8 @@ export class PurchaseComponent implements OnInit {
   category: string | null = null;
   createError = '';
 
-  // 確認收貨
-  receiving: PurchaseRequest | null = null;
+  // 確認一批收貨
+  receiving: { request: PurchaseRequest; shipment: PurchaseShipment } | null = null;
   received: Record<number, number | null> = {};
   receiveNote = '';
   receiveError = '';
@@ -75,14 +81,15 @@ export class PurchaseComponent implements OnInit {
     this.loading = true; this.error = '';
     try {
       // 待處理、待出貨、待收貨不限日期；全部和已結束的照日期
-      const open = this.status === 'PENDING' || this.status === 'APPROVED' || this.status === 'SHIPPED';
+      const open = this.openStatus;
       this.requests = await this.api.storeList({ status: this.status, from: open ? undefined : this.from, to: open ? undefined : this.to });
     } catch (e) { this.error = errorMessage(e); }
     finally { this.loading = false; }
   }
 
-  async selectStatus(status: PurchaseStatus | null): Promise<void> { this.status = status; await this.load(); }
-  get openStatus(): boolean { return this.status === 'PENDING' || this.status === 'APPROVED' || this.status === 'SHIPPED'; }
+  async selectStatus(status: PurchaseFilter | null): Promise<void> { this.status = status; await this.load(); }
+  get openStatus(): boolean { return OPEN_FILTERS.includes(this.status); }
+  get statusLabel(): string { return FILTERS.find(f => f.status === this.status)?.label ?? ''; }
 
   // ---- 新增申請 ----
 
@@ -159,27 +166,29 @@ export class PurchaseComponent implements OnInit {
     finally { this.busy = false; }
   }
 
-  openReceive(r: PurchaseRequest): void {
-    this.receiving = r; this.receiveNote = ''; this.receiveError = '';
+  /** 打開一批的收貨視窗：實收數預設照這批出貨數。 */
+  openReceive(request: PurchaseRequest, shipment: PurchaseShipment): void {
+    this.receiving = { request, shipment }; this.receiveNote = ''; this.receiveError = '';
     this.received = {};
-    for (const l of r.lines) this.received[l.lineId] = toInputQty(Number(l.approvedQty ?? 0), l);
+    for (const l of shipment.lines) this.received[l.shipmentLineId] = toInputQty(Number(l.shippedQty), l);
   }
-  lineUnit(l: PurchaseLine): string { return inputUnit(l); }
+  lineUnit(l: PurchaseShipmentLine): string { return inputUnit(l); }
 
   async confirmReceive(): Promise<void> {
-    const r = this.receiving;
-    if (!r || this.busy) return;
-    const lines: { lineId: number; receivedQty: number }[] = [];
-    for (const l of r.lines) {
-      const v = this.received[l.lineId];
+    const target = this.receiving;
+    if (!target || this.busy) return;
+    const { request: r, shipment: s } = target;
+    const lines: { shipmentLineId: number; receivedQty: number }[] = [];
+    for (const l of s.lines) {
+      const v = this.received[l.shipmentLineId];
       if (v === null || v === undefined || !Number.isFinite(v) || v < 0) { this.receiveError = `請填「${l.name}」的實收數量（未收到請填 0）`; return; }
-      lines.push({ lineId: l.lineId, receivedQty: toBaseQty(v, l) });
+      lines.push({ shipmentLineId: l.shipmentLineId, receivedQty: toBaseQty(v, l) });
     }
     this.busy = true; this.receiveError = '';
     try {
-      await this.api.receive(r.requestId, { note: this.receiveNote.trim() || null, lines });
+      await this.api.receiveShipment(r.requestId, s.shipmentId, { note: this.receiveNote.trim() || null, lines });
       this.receiving = null;
-      this.flash(`已確認收貨 #${r.requestId}，實收數量已計入帳面庫存。`);
+      this.flash(`已確認收貨 #${r.requestId} 第 ${s.seq} 批，實收數量已計入帳面庫存。`);
       await this.load();
     } catch (e) { this.receiveError = errorMessage(e); }
     finally { this.busy = false; }

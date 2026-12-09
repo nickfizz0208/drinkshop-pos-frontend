@@ -22,7 +22,7 @@ describe('預估 vs 實際', () => {
     expect(c.totalOver).toBe(2);
     expect(c.totalUnder).toBe(1);
     expect(c.rate(c.rows[1])).toBe('+30%');
-    expect(c.hint(c.rows[2])).toContain('漏登記');
+    expect(c.hint(c.rows[2])).toContain('未登記');
     c.filter = 'all';
     expect(c.visibleRows.length).toBe(4);
   });

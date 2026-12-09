@@ -63,7 +63,7 @@ describe('MaterialAdminComponent', () => {
     c.openInventory(null);
     c.inventoryForm = { ...c.inventoryForm, name: '檸檬', baseUnit: '顆', packUnit: '箱', perPack: null };
     await c.saveInventory();
-    expect(c.formError).toContain('一起');
+    expect(c.formError).toContain('同時');
     expect(api.createAdminInventory).not.toHaveBeenCalled();
     api.createAdminInventory.and.resolveTo(inv(9, '檸檬', null));
     c.inventoryForm = { ...c.inventoryForm, packUnit: '', perPack: null, displayByPack: true, category: '  ' };
@@ -82,7 +82,7 @@ describe('MaterialAdminComponent', () => {
     c.lines[1].key = 'i:1';
     expect(c.takenByOther('i:1', 1)).toBeTrue();
     await c.savePrep();
-    expect(c.formError).toContain('兩次');
+    expect(c.formError).toContain('重複');
     api.updateAdminPrep.and.resolveTo(prep(1, '茶凍'));
     c.lines[1] = { key: 'p:2', qty: 0.5, link: false };
     await c.savePrep();
